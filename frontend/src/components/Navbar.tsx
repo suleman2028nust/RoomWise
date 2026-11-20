@@ -1,0 +1,252 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { motion, useScroll, useSpring } from "framer-motion";
+
+const NAV_ITEMS = [
+  { name: "Explore", href: "#story", id: "story" },
+  { name: "How It Works", href: "#how", id: "how" },
+  { name: "Features", href: "#features", id: "features" },
+  { name: "About", href: "#faq", id: "faq" },
+];
+
+export default function Navbar() {
+  const { scrollYProgress } = useScroll();
+  const scaleX = useSpring(scrollYProgress, {
+    stiffness: 140,
+    damping: 30,
+    mass: 0.4,
+  });
+
+  const [scrolled, setScrolled] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [activeSection, setActiveSection] = useState("story");
+  const [hoveredNav, setHoveredNav] = useState<string | null>(null);
+  const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      setScrolled(window.scrollY > 50);
+      setIsMobile(window.innerWidth < 960);
+    };
+
+    handleScroll();
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    window.addEventListener("resize", handleScroll);
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileOpen(false);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            setActiveSection(entry.target.id);
+          }
+        });
+      },
+      { rootMargin: "-40% 0px -50% 0px" }
+    );
+
+    NAV_ITEMS.forEach((item) => {
+      const el = document.getElementById(item.id);
+      if (el) observer.observe(el);
+    });
+
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+      window.removeEventListener("resize", handleScroll);
+      window.removeEventListener("keydown", handleKeyDown);
+      observer.disconnect();
+    };
+  }, []);
+
+  const closeMenu = () => setMobileOpen(false);
+
+  return (
+    <>
+      <header
+        className="fixed top-3 md:top-4 left-4 right-4 md:left-8 md:right-8 z-50 max-w-[1240px] mx-auto transition-all duration-300"
+      >
+        <div
+          style={{
+            backgroundColor: scrolled
+              ? "rgba(244, 241, 234, 0.82)"
+              : "rgba(22, 21, 19, 0.55)",
+            backdropFilter: "blur(16px)",
+            WebkitBackdropFilter: "blur(16px)",
+            borderColor: scrolled
+              ? "rgba(22, 21, 19, 0.12)"
+              : "rgba(244, 241, 234, 0.15)",
+            color: scrolled ? "#161513" : "#F4F1EA",
+            boxShadow: scrolled
+              ? "0 10px 30px -5px rgba(22, 21, 19, 0.08), 0 0 0 1px rgba(22, 21, 19, 0.04)"
+              : "0 14px 40px -10px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.08)",
+          }}
+          className="relative h-[62px] md:h-[66px] rounded-full px-4 md:px-7 flex items-center justify-between border transition-all duration-300"
+        >
+          {/* Brand Logo with Luxury Dot Accent */}
+          <a
+            href="#top"
+            onClick={closeMenu}
+            aria-label="RoomWise home"
+            className="group flex items-center gap-1.5 text-decoration-none select-none"
+          >
+            <span className="font-serif text-[26px] md:text-[29px] tracking-tight leading-none group-hover:opacity-90 transition-opacity">
+              RoomWise
+            </span>
+            <span className="w-1.5 h-1.5 rounded-full bg-[#B5744C] animate-pulse" />
+          </a>
+
+          {/* Desktop Navigation with Gliding Pill Highlight */}
+          {!isMobile && (
+            <nav
+              aria-label="Primary"
+              className="flex items-center gap-1 p-1 rounded-full bg-black/[0.04] dark:bg-white/[0.04] relative"
+              onMouseLeave={() => setHoveredNav(null)}
+            >
+              {NAV_ITEMS.map((item) => {
+                const isActive = activeSection === item.id;
+                const isHovered = hoveredNav === item.id;
+
+                return (
+                  <a
+                    key={item.name}
+                    href={item.href}
+                    onMouseEnter={() => setHoveredNav(item.id)}
+                    className="relative px-4 py-2 rounded-full text-[13.5px] font-sans font-medium flex items-center gap-1.5 transition-colors duration-200 z-10"
+                    style={{
+                      color:
+                        isActive || isHovered
+                          ? scrolled
+                            ? "#161513"
+                            : "#F4F1EA"
+                          : scrolled
+                          ? "rgba(22, 21, 19, 0.7)"
+                          : "rgba(244, 241, 234, 0.7)",
+                    }}
+                  >
+                    {/* Smooth sliding pill backdrop */}
+                    {(isHovered || (isActive && !hoveredNav)) && (
+                      <motion.div
+                        layoutId="navPillHighlight"
+                        transition={{
+                          type: "spring",
+                          stiffness: 380,
+                          damping: 32,
+                        }}
+                        style={{
+                          backgroundColor: scrolled
+                            ? "rgba(22, 21, 19, 0.08)"
+                            : "rgba(244, 241, 234, 0.12)",
+                        }}
+                        className="absolute inset-0 rounded-full z-[-1]"
+                      />
+                    )}
+
+                    <span>{item.name}</span>
+                  </a>
+                );
+              })}
+            </nav>
+          )}
+
+          {/* Right Action: Button & Mobile Toggle */}
+          <div className="flex items-center gap-3">
+            <a
+              href="#cta"
+              style={{
+                backgroundColor: scrolled ? "#161513" : "#F4F1EA",
+                color: scrolled ? "#F4F1EA" : "#161513",
+                boxShadow: scrolled
+                  ? "0 4px 14px rgba(22, 21, 19, 0.25)"
+                  : "0 4px 16px rgba(244, 241, 234, 0.35)",
+              }}
+              className="group font-sans text-xs md:text-sm font-medium px-5 md:px-6 py-2.5 md:py-3 rounded-full flex items-center gap-2 transition-all duration-300 hover:scale-[1.03] active:scale-[0.98]"
+            >
+              <span>Start Designing</span>
+              <span className="transition-transform duration-300 group-hover:translate-x-1">
+                →
+              </span>
+            </a>
+
+            {/* Mobile Hamburger Button */}
+            {isMobile && (
+              <button
+                type="button"
+                aria-label={mobileOpen ? "Close menu" : "Open menu"}
+                aria-expanded={mobileOpen}
+                onClick={() => setMobileOpen(!mobileOpen)}
+                style={{
+                  borderColor: scrolled
+                    ? "rgba(22, 21, 19, 0.25)"
+                    : "rgba(244, 241, 234, 0.25)",
+                }}
+                className="w-10 h-10 rounded-full border flex flex-col gap-1 items-center justify-center p-0 cursor-pointer hover:opacity-80 transition-opacity"
+              >
+                <span
+                  className="w-4 h-[1.5px] bg-current transition-transform duration-300"
+                  style={{
+                    transform: mobileOpen
+                      ? "translateY(2.5px) rotate(45deg)"
+                      : "none",
+                  }}
+                />
+                <span
+                  className="w-4 h-[1.5px] bg-current transition-transform duration-300"
+                  style={{
+                    transform: mobileOpen
+                      ? "translateY(-2.5px) rotate(-45deg)"
+                      : "none",
+                  }}
+                />
+              </button>
+            )}
+          </div>
+
+          {/* Top scroll progress micro-indicator at the bottom of the pill dock */}
+          <div className="absolute left-6 right-6 bottom-0 h-[2px] overflow-hidden rounded-full pointer-events-none opacity-60">
+            <motion.div
+              style={{ scaleX }}
+              className="h-full w-full bg-[#B5744C] origin-left"
+            />
+          </div>
+        </div>
+
+        {/* Mobile Fullscreen Glassmorphic Menu */}
+        {isMobile && mobileOpen && (
+          <motion.div
+            initial={{ opacity: 0, y: -10, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -10, scale: 0.98 }}
+            transition={{ duration: 0.25 }}
+            style={{
+              backgroundColor: "rgba(244, 241, 234, 0.95)",
+              backdropFilter: "blur(20px)",
+              WebkitBackdropFilter: "blur(20px)",
+              borderColor: "rgba(22, 21, 19, 0.12)",
+              color: "#161513",
+            }}
+            className="mt-2.5 rounded-3xl p-6 border shadow-2xl flex flex-col gap-2"
+          >
+            {NAV_ITEMS.map((item) => (
+              <a
+                key={item.name}
+                href={item.href}
+                onClick={closeMenu}
+                className="font-serif text-3xl py-3 border-b border-[#161513]/10 flex items-center justify-between group hover:opacity-80 transition-opacity"
+              >
+                <span>{item.name}</span>
+                <span className="text-sm font-sans text-[#161513]/40 group-hover:translate-x-1 transition-transform">
+                  →
+                </span>
+              </a>
+            ))}
+          </motion.div>
+        )}
+      </header>
+    </>
+  );
+}
