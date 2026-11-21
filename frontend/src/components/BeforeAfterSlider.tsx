@@ -34,7 +34,7 @@ export default function BeforeAfterSlider() {
           <div className="font-sans text-[12px] font-semibold tracking-[0.16em] uppercase text-[#6B7048] mb-3">
             SEE IT BEFORE IT’S BOUGHT
           </div>
-          <h2 className="font-serif font-normal text-[clamp(36px,5.5vw,72px)] leading-[0.98] tracking-[-0.02em] text-[#161513] m-0">
+          <h2 className="font-display font-medium text-[clamp(29px,4.4vw,58px)] leading-[1.02] tracking-[-0.03em] text-[#161513] m-0">
             Drag across to turn the plan into the finished room.
           </h2>
         </motion.div>

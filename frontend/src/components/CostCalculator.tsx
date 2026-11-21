@@ -43,7 +43,7 @@ export default function CostCalculator() {
           <div className="font-sans text-[12px] font-semibold tracking-[0.16em] uppercase text-[#6B7048] mb-3">
             BUDGET-AWARE DESIGN
           </div>
-          <h2 className="font-serif font-normal text-[clamp(36px,5.2vw,68px)] leading-[0.98] tracking-[-0.02em] text-[#161513] m-0 mb-6">
+          <h2 className="font-display font-medium text-[clamp(29px,4.2vw,54px)] leading-[1.02] tracking-[-0.03em] text-[#161513] m-0 mb-6">
             What will it cost?
           </h2>
           <p className="font-sans text-[16px] leading-[1.6] text-[#4A453D] max-w-[420px]">
@@ -128,7 +128,7 @@ export default function CostCalculator() {
           <div className="border-t border-[#161513]/15 pt-6 space-y-4 font-sans text-[15px] text-[#4A453D]">
             <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1 pb-3 border-b border-[#161513]/10">
               <span className="font-medium text-[#161513]">Furniture and décor budget</span>
-              <span className="font-serif text-[28px] sm:text-[32px] text-[#161513] leading-none transition-all">
+              <span className="font-display font-medium text-[22px] sm:text-[26px] text-[#161513] leading-none transition-all tracking-tight">
                 {lowEst} to {highEst}
               </span>
             </div>

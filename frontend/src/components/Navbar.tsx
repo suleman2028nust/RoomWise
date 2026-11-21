@@ -94,7 +94,7 @@ export default function Navbar() {
             aria-label="RoomWise home"
             className="group flex items-center gap-1.5 text-decoration-none select-none"
           >
-            <span className="font-serif text-[26px] md:text-[29px] tracking-tight leading-none group-hover:opacity-90 transition-opacity">
+            <span className="font-display font-medium text-[21px] md:text-[24px] tracking-tight leading-none group-hover:opacity-90 transition-opacity">
               RoomWise
             </span>
             <span className="w-1.5 h-1.5 rounded-full bg-[#B5744C] animate-pulse" />

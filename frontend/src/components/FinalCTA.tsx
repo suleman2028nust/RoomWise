@@ -17,7 +17,7 @@ export default function FinalCTA() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.2 }}
           transition={{ duration: 0.85, ease: [0.16, 1, 0.3, 1] }}
-          className="font-serif font-normal text-[clamp(44px,7.5vw,112px)] leading-[0.98] tracking-[-0.02em] text-[#F4F1EA] m-0 max-w-[1000px]"
+          className="font-display font-medium text-[clamp(35px,6vw,90px)] leading-[1.02] tracking-[-0.03em] text-[#F4F1EA] m-0 max-w-[1000px]"
         >
           Your dream space is closer than you think.
         </motion.h2>

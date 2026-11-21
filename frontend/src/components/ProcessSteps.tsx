@@ -34,7 +34,7 @@ export default function ProcessSteps() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.2 }}
           transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
-          className="font-serif font-normal text-[clamp(36px,5.5vw,72px)] leading-[0.98] tracking-[-0.02em] text-[#F4F1EA] m-0 mb-16 max-w-[800px]"
+          className="font-display font-medium text-[clamp(29px,4.4vw,58px)] leading-[1.02] tracking-[-0.03em] text-[#F4F1EA] m-0 mb-16 max-w-[800px]"
         >
           From measuring tape to finished room.
         </motion.h2>
@@ -49,10 +49,10 @@ export default function ProcessSteps() {
               transition={{ duration: 0.7, delay: idx * 0.12, ease: [0.16, 1, 0.3, 1] }}
               className="flex flex-col group"
             >
-              <div className="font-serif text-[clamp(52px,6vw,68px)] leading-none text-[#B5744C] mb-4 group-hover:scale-105 transition-transform duration-300 origin-left">
+              <div className="font-display font-medium text-[clamp(42px,4.8vw,54px)] leading-none text-[#B5744C] mb-4 group-hover:scale-105 transition-transform duration-300 origin-left">
                 {step.num}
               </div>
-              <h3 className="font-serif text-[clamp(22px,2.4vw,28px)] font-normal text-[#F4F1EA] m-0 mb-3 tracking-tight">
+              <h3 className="font-display text-[clamp(18px,2vw,23px)] font-medium text-[#F4F1EA] m-0 mb-3 tracking-tight">
                 {step.title}
               </h3>
               <p className="font-sans text-[15px] leading-[1.6] text-[#F4F1EA]/75 m-0">

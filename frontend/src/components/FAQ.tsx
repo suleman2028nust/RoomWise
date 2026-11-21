@@ -50,7 +50,7 @@ export default function FAQ() {
           <div className="font-sans text-[12px] font-semibold tracking-[0.16em] uppercase text-[#6B7048] mb-3">
             QUESTIONS WE GET ASKED
           </div>
-          <h2 className="font-serif font-normal text-[clamp(36px,5.5vw,72px)] leading-[0.98] tracking-[-0.02em] text-[#161513] m-0">
+          <h2 className="font-display font-medium text-[clamp(29px,4.4vw,58px)] leading-[1.02] tracking-[-0.03em] text-[#161513] m-0">
             Good to know.
           </h2>
         </motion.div>
@@ -70,7 +70,7 @@ export default function FAQ() {
                 <button
                   type="button"
                   onClick={() => toggle(idx)}
-                  className="w-full text-left font-serif text-[clamp(24px,3vw,34px)] font-normal text-[#161513] tracking-tight leading-[1.1] m-0 cursor-pointer flex items-center justify-between group"
+                  className="w-full text-left font-display text-[clamp(19px,2.4vw,27px)] font-medium text-[#161513] tracking-tight leading-[1.15] m-0 cursor-pointer flex items-center justify-between group"
                 >
                   <span className="group-hover:opacity-80 transition-opacity">
                     {faq.q}

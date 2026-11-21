@@ -691,7 +691,7 @@ export default function ScrollStory() {
               </div>
 
               {/* Title */}
-              <h2 className="font-serif font-normal text-[clamp(34px,4.6vw,64px)] leading-[1.02] m-0 text-[#161513] tracking-[-0.015em]">
+              <h2 className="font-display font-medium text-[clamp(27px,3.7vw,51px)] leading-[1.04] m-0 text-[#161513] tracking-[-0.03em]">
                 {title}
               </h2>
 

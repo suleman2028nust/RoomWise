@@ -54,7 +54,7 @@ export default function FeaturesRules() {
             <div className="font-sans text-[12px] font-semibold tracking-[0.16em] uppercase text-[#6B7048] mb-3">
               WHAT THE ASSISTANT CHECKS
             </div>
-            <h2 className="font-serif font-normal text-[clamp(36px,5.5vw,72px)] leading-[0.98] tracking-[-0.02em] text-[#161513] m-0">
+            <h2 className="font-display font-medium text-[clamp(29px,4.4vw,58px)] leading-[1.02] tracking-[-0.03em] text-[#161513] m-0">
               Six rules. Every one explained.
             </h2>
           </div>
@@ -78,7 +78,7 @@ export default function FeaturesRules() {
                 <span className="font-sans text-xs tracking-wider text-[#6B7048] font-medium w-8">
                   {rule.num}
                 </span>
-                <h3 className="font-serif text-[clamp(26px,3.2vw,36px)] font-normal text-[#161513] m-0 tracking-tight">
+                <h3 className="font-display text-[clamp(21px,2.5vw,29px)] font-medium text-[#161513] m-0 tracking-tight">
                   {rule.title}
                 </h3>
               </div>

@@ -29,7 +29,7 @@ export default function Statement() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.3 }}
           transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
-          className="font-serif font-normal text-[clamp(38px,5.5vw,76px)] leading-[1.02] tracking-[-0.02em] mb-[clamp(48px,7vh,80px)] max-w-[800px]"
+          className="font-display font-medium text-[clamp(30px,4.4vw,61px)] leading-[1.04] tracking-[-0.03em] mb-[clamp(48px,7vh,80px)] max-w-[800px]"
         >
           Plan rooms you can actually walk through.
         </motion.h2>
@@ -44,7 +44,7 @@ export default function Statement() {
               transition={{ duration: 0.7, delay: idx * 0.15, ease: [0.16, 1, 0.3, 1] }}
               className="flex flex-col"
             >
-              <div className="font-serif text-[clamp(44px,5vw,68px)] leading-none text-[#161513] tracking-tight mb-3">
+              <div className="font-display font-medium text-[clamp(35px,4vw,54px)] leading-none text-[#161513] tracking-tight mb-3">
                 {card.metric}
               </div>
               <div className="font-sans text-[12px] font-semibold tracking-[0.16em] uppercase text-[#6B7048] mb-3">

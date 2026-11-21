@@ -54,13 +54,13 @@ export default function Hero() {
               initial={{ opacity: 0, y: 24 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.9, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
-              className="font-serif font-normal text-[clamp(46px,8.2vw,124px)] leading-[0.94] tracking-[-0.02em] m-0"
+              className="font-display font-medium text-[clamp(37px,6.6vw,100px)] leading-[0.96] tracking-[-0.03em] m-0"
             >
               Your space.
               <br />
               Your vision.
               <br />
-              <em className="italic">Perfectly placed.</em>
+              <span className="text-[#DEC8A8]">Perfectly placed.</span>
             </motion.h1>
 
             <motion.p

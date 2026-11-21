@@ -1,8 +1,10 @@
+@import url('https://api.fontshare.com/v2/css?f[]=cabinet-grotesk@400,500,700,800,900&f[]=switzer@300,400,500,600,700&display=swap');
 @import "tailwindcss";
 
 :root {
-  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
-  --font-serif: 'Instrument Serif', Georgia, serif;
+  --font-sans: 'Switzer', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-display: 'Cabinet Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-serif: var(--font-display);
 }
 
 html {
@@ -17,12 +19,13 @@ body {
   padding: 0;
 }
 
+.font-display,
 .font-serif {
-  font-family: var(--font-serif), Georgia, serif;
+  font-family: var(--font-display), 'Cabinet Grotesk', sans-serif;
 }
 
 .font-sans {
-  font-family: var(--font-sans), system-ui, sans-serif;
+  font-family: var(--font-sans), 'Switzer', sans-serif;
 }
 
 /* Custom header link underline effect */

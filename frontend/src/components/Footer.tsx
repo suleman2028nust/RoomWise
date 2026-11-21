@@ -96,7 +96,7 @@ export default function Footer() {
           {/* Brand Info */}
           <div className="lg:col-span-5 flex flex-col justify-between">
             <div>
-              <div className="font-serif text-[40px] leading-none mb-4 tracking-tight">
+              <div className="font-display text-[32px] font-medium leading-none mb-4 tracking-tight">
                 RoomWise
               </div>
               <p className="font-sans text-[15px] leading-[1.6] text-[#F4F1EA]/75 max-w-[360px] m-0">
@@ -167,7 +167,7 @@ export default function Footer() {
           {/* Letter by Letter Large Name */}
           <div
             key={waveKey}
-            className="font-serif text-[clamp(90px,18vw,280px)] leading-[0.88] tracking-[-0.03em] whitespace-nowrap inline-flex justify-center items-center w-full relative z-10"
+            className="font-display font-medium text-[clamp(72px,14.5vw,224px)] leading-[0.88] tracking-[-0.03em] whitespace-nowrap inline-flex justify-center items-center w-full relative z-10"
           >
             {LETTERS.map((char, index) => {
               return (
