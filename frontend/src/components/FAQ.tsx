@@ -47,7 +47,7 @@ export default function FAQ() {
           transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
           className="mb-14"
         >
-          <div className="font-sans text-[12px] font-semibold tracking-[0.16em] uppercase text-[#6B7048] mb-3">
+          <div className="font-sans text-[12px] font-semibold tracking-[0.16em] uppercase text-[#596034] mb-3">
             QUESTIONS WE GET ASKED
           </div>
           <h2 className="font-display font-medium text-[clamp(29px,4.4vw,58px)] leading-[1.02] tracking-[-0.03em] text-[#161513] m-0">
@@ -69,19 +69,27 @@ export default function FAQ() {
               <div className="md:w-1/2">
                 <button
                   type="button"
+                  id={`faq-btn-${idx}`}
+                  aria-expanded={openIdx === idx}
+                  aria-controls={`faq-answer-${idx}`}
                   onClick={() => toggle(idx)}
-                  className="w-full text-left font-display text-[clamp(19px,2.4vw,27px)] font-medium text-[#161513] tracking-tight leading-[1.15] m-0 cursor-pointer flex items-center justify-between group"
+                  className="w-full text-left font-display text-[clamp(19px,2.4vw,27px)] font-medium text-[#161513] tracking-tight leading-[1.15] m-0 cursor-pointer flex items-center justify-between group focus-visible:ring-2 focus-visible:ring-[#161513] focus-visible:ring-offset-4 rounded-lg p-1 -m-1"
                 >
                   <span className="group-hover:opacity-80 transition-opacity">
                     {faq.q}
                   </span>
-                  <span className="md:hidden text-xl text-[#6B7048]">
+                  <span className="md:hidden text-xl text-[#596034]" aria-hidden="true">
                     {openIdx === idx ? "−" : "+"}
                   </span>
                 </button>
               </div>
 
-              <div className={`md:w-1/2 ${openIdx === idx ? "block" : "hidden md:block"}`}>
+              <div
+                id={`faq-answer-${idx}`}
+                role="region"
+                aria-labelledby={`faq-btn-${idx}`}
+                className={`md:w-1/2 ${openIdx === idx ? "block" : "hidden md:block"}`}
+              >
                 <p className="font-sans text-[16px] leading-[1.6] text-[#4A453D] m-0">
                   {faq.a}
                 </p>

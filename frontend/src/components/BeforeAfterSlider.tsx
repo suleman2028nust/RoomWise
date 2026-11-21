@@ -31,7 +31,7 @@ export default function BeforeAfterSlider() {
           transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
           className="mb-12 max-w-[800px]"
         >
-          <div className="font-sans text-[12px] font-semibold tracking-[0.16em] uppercase text-[#6B7048] mb-3">
+          <div className="font-sans text-[12px] font-semibold tracking-[0.16em] uppercase text-[#596034] mb-3">
             SEE IT BEFORE IT’S BOUGHT
           </div>
           <h2 className="font-display font-medium text-[clamp(29px,4.4vw,58px)] leading-[1.02] tracking-[-0.03em] text-[#161513] m-0">
@@ -48,10 +48,11 @@ export default function BeforeAfterSlider() {
           ref={containerRef}
           role="slider"
           tabIndex={0}
-          aria-label="Drag to reveal the finished room"
+          aria-label="Drag across to compare wireframe and finished room"
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.round(sliderPos)}
+          aria-valuetext={`${Math.round(sliderPos)}% finished room, ${Math.round(100 - sliderPos)}% wireframe blueprint`}
           onPointerDown={(e) => {
             e.currentTarget.setPointerCapture(e.pointerId);
             updatePosition(e.clientX);
@@ -60,10 +61,27 @@ export default function BeforeAfterSlider() {
             if (e.buttons) updatePosition(e.clientX);
           }}
           onKeyDown={(e) => {
-            if (e.key === "ArrowLeft") setSliderPos((p) => Math.max(0, p - 5));
-            if (e.key === "ArrowRight") setSliderPos((p) => Math.min(100, p + 5));
+            if (e.key === "ArrowLeft") {
+              e.preventDefault();
+              setSliderPos((p) => Math.max(0, p - 5));
+            } else if (e.key === "ArrowRight") {
+              e.preventDefault();
+              setSliderPos((p) => Math.min(100, p + 5));
+            } else if (e.key === "Home") {
+              e.preventDefault();
+              setSliderPos(0);
+            } else if (e.key === "End") {
+              e.preventDefault();
+              setSliderPos(100);
+            } else if (e.key === "PageDown") {
+              e.preventDefault();
+              setSliderPos((p) => Math.max(0, p - 20));
+            } else if (e.key === "PageUp") {
+              e.preventDefault();
+              setSliderPos((p) => Math.min(100, p + 20));
+            }
           }}
-          className="relative w-full aspect-[16/9] max-h-[680px] overflow-hidden cursor-ew-resize touch-pan-y bg-[#14110f] rounded-xl sm:rounded-2xl select-none outline-none shadow-xl transition-shadow duration-300 hover:shadow-2xl"
+          className="relative w-full aspect-[16/9] max-h-[680px] overflow-hidden cursor-ew-resize touch-pan-y bg-[#14110f] rounded-xl sm:rounded-2xl select-none outline-none shadow-xl transition-shadow duration-300 hover:shadow-2xl focus-visible:ring-2 focus-visible:ring-[#B5744C] focus-visible:ring-offset-4 focus-visible:ring-offset-[#F4F1EA]"
         >
           {/* SVG edge convolution filter for architectural wireframe drawing */}
           <svg width="0" height="0" className="absolute">
@@ -132,6 +150,11 @@ export default function BeforeAfterSlider() {
             </div>
           </div>
         </motion.div>
+
+        {/* Accessible Interaction Cue */}
+        <p className="font-sans text-xs text-center text-[#4A453D]/70 mt-3 select-none" aria-hidden="true">
+          Drag divider horizontally · Use ← / → arrow keys to adjust when focused
+        </p>
       </div>
     </section>
   );

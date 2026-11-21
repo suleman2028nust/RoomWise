@@ -140,16 +140,16 @@ export default function Footer() {
 
             {/* Column 2: Start */}
             <div className="flex flex-col gap-3 font-sans">
-              <div className="text-xs font-semibold tracking-[0.16em] uppercase text-[#6B7048] mb-1">
+              <div className="text-xs font-semibold tracking-[0.16em] uppercase text-[#B5744C] mb-1">
                 START
               </div>
               <a
                 href="#cta"
-                className="text-[14px] text-[#F4F1EA] font-medium hover:underline"
+                className="text-[14px] text-[#F4F1EA] font-medium hover:underline focus-visible:ring-2 focus-visible:ring-[#F4F1EA] rounded"
               >
                 Start Designing
               </a>
-              <span className="text-xs text-[#F4F1EA]/50">
+              <span className="text-xs text-[#F4F1EA]/75">
                 The studio opens soon.
               </span>
             </div>
@@ -159,10 +159,18 @@ export default function Footer() {
         {/* Large Name with Smooth GPU-accelerated Yellow Light Wave */}
         <div
           ref={watermarkRef}
+          role="button"
+          tabIndex={0}
+          aria-label="Illuminate RoomWise watermark"
           onClick={triggerWave}
           onMouseEnter={triggerWave}
-          title="RoomWise"
-          className="relative w-full py-12 md:py-20 text-center select-none overflow-hidden cursor-pointer"
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              triggerWave();
+            }
+          }}
+          className="relative w-full py-12 md:py-20 text-center select-none overflow-hidden cursor-pointer focus-visible:ring-2 focus-visible:ring-[#F4F1EA]/30 rounded-2xl"
         >
           {/* Letter by Letter Large Name */}
           <div
@@ -199,7 +207,7 @@ export default function Footer() {
           <button
             type="button"
             onClick={scrollToTop}
-            className="hover:text-[#F4F1EA] transition-colors cursor-pointer flex items-center gap-1.5 p-0 bg-transparent border-0 text-inherit"
+            className="hover:text-[#F4F1EA] transition-colors cursor-pointer flex items-center gap-1.5 p-1 bg-transparent border-0 text-inherit focus-visible:ring-2 focus-visible:ring-[#F4F1EA] focus-visible:ring-offset-2 focus-visible:ring-offset-[#161513] rounded"
           >
             Back to top ↑
           </button>

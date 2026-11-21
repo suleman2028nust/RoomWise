@@ -47,7 +47,7 @@ export default function Statement() {
               <div className="font-display font-medium text-[clamp(35px,4vw,54px)] leading-none text-[#161513] tracking-tight mb-3">
                 {card.metric}
               </div>
-              <div className="font-sans text-[12px] font-semibold tracking-[0.16em] uppercase text-[#6B7048] mb-3">
+              <div className="font-sans text-[12px] font-semibold tracking-[0.16em] uppercase text-[#596034] mb-3">
                 {card.label}
               </div>
               <p className="font-sans text-[16px] leading-[1.55] text-[#4A453D] m-0">

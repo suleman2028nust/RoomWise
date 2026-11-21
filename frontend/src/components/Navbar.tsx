@@ -115,8 +115,9 @@ export default function Navbar() {
                   <a
                     key={item.name}
                     href={item.href}
+                    aria-current={isActive ? "page" : undefined}
                     onMouseEnter={() => setHoveredNav(item.id)}
-                    className="relative px-4 py-2 rounded-full text-[13.5px] font-sans font-medium flex items-center gap-1.5 transition-colors duration-200 z-10"
+                    className="relative px-4 py-2 rounded-full text-[13.5px] font-sans font-medium flex items-center gap-1.5 transition-colors duration-200 z-10 focus-visible:ring-2 focus-visible:ring-[#B5744C] focus-visible:ring-offset-1"
                     style={{
                       color:
                         isActive || isHovered
@@ -164,7 +165,7 @@ export default function Navbar() {
                   ? "0 4px 14px rgba(22, 21, 19, 0.25)"
                   : "0 4px 16px rgba(244, 241, 234, 0.35)",
               }}
-              className="group font-sans text-xs md:text-sm font-medium px-5 md:px-6 py-2.5 md:py-3 rounded-full flex items-center gap-2 transition-all duration-300 hover:scale-[1.03] active:scale-[0.98]"
+              className="group font-sans text-xs md:text-sm font-medium px-5 md:px-6 py-2.5 md:py-3 rounded-full flex items-center gap-2 transition-all duration-300 hover:scale-[1.03] active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[#B5744C] focus-visible:ring-offset-2"
             >
               <span>Start Designing</span>
               <span className="transition-transform duration-300 group-hover:translate-x-1">
@@ -172,7 +173,7 @@ export default function Navbar() {
               </span>
             </a>
 
-            {/* Mobile Hamburger Button */}
+            {/* Mobile Hamburger Button (44x44px minimum touch target for Fitts's Law) */}
             {isMobile && (
               <button
                 type="button"
@@ -184,7 +185,7 @@ export default function Navbar() {
                     ? "rgba(22, 21, 19, 0.25)"
                     : "rgba(244, 241, 234, 0.25)",
                 }}
-                className="w-10 h-10 rounded-full border flex flex-col gap-1 items-center justify-center p-0 cursor-pointer hover:opacity-80 transition-opacity"
+                className="w-11 h-11 rounded-full border flex flex-col gap-1 items-center justify-center p-0 cursor-pointer hover:opacity-80 transition-opacity focus-visible:ring-2 focus-visible:ring-[#B5744C] focus-visible:ring-offset-2"
               >
                 <span
                   className="w-4 h-[1.5px] bg-current transition-transform duration-300"

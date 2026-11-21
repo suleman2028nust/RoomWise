@@ -40,7 +40,7 @@ export default function CostCalculator() {
           transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
           className="lg:col-span-5"
         >
-          <div className="font-sans text-[12px] font-semibold tracking-[0.16em] uppercase text-[#6B7048] mb-3">
+          <div className="font-sans text-[12px] font-semibold tracking-[0.16em] uppercase text-[#596034] mb-3">
             BUDGET-AWARE DESIGN
           </div>
           <h2 className="font-display font-medium text-[clamp(29px,4.2vw,54px)] leading-[1.02] tracking-[-0.03em] text-[#161513] m-0 mb-6">
@@ -60,23 +60,24 @@ export default function CostCalculator() {
           className="lg:col-span-7 bg-[#F4F1EA] p-6 sm:p-9 rounded-2xl border border-[#161513]/10 shadow-sm"
         >
           {/* Room Type Selector */}
-          <div className="font-sans text-[12px] font-semibold tracking-[0.14em] uppercase text-[#6B7048] mb-3">
+          <div className="font-sans text-[12px] font-semibold tracking-[0.14em] uppercase text-[#596034] mb-3">
             Room type
           </div>
-          <div className="flex flex-wrap gap-2.5 mb-6">
+          <div className="flex flex-wrap gap-2.5 mb-6" role="radiogroup" aria-label="Select room type">
             {Object.keys(ROOM_RATES).map((type) => {
               const active = roomType === type;
               return (
                 <button
                   key={type}
                   type="button"
-                  aria-pressed={active}
+                  role="radio"
+                  aria-checked={active}
                   onClick={() => setRoomType(type)}
                   style={{
                     backgroundColor: active ? "#161513" : "transparent",
                     color: active ? "#F4F1EA" : "#161513",
                   }}
-                  className="font-sans text-sm font-medium px-4 py-2.5 rounded-full border border-[#161513] transition-all duration-200 cursor-pointer hover:scale-105 active:scale-95"
+                  className="font-sans text-sm font-medium px-4 py-2.5 min-h-[44px] rounded-full border border-[#161513] transition-all duration-200 cursor-pointer hover:scale-105 active:scale-95 focus-visible:ring-2 focus-visible:ring-[#161513] focus-visible:ring-offset-2"
                 >
                   {type}
                 </button>
@@ -85,7 +86,7 @@ export default function CostCalculator() {
           </div>
 
           {/* Size Range Slider */}
-          <div className="flex justify-between items-baseline font-sans text-[12px] font-semibold tracking-[0.14em] uppercase text-[#6B7048] mb-3">
+          <div className="flex justify-between items-baseline font-sans text-[12px] font-semibold tracking-[0.14em] uppercase text-[#596034] mb-3">
             <span>Size: {sqFt} sq ft</span>
           </div>
           <input
@@ -96,27 +97,32 @@ export default function CostCalculator() {
             value={sqFt}
             onChange={(e) => setSqFt(+e.target.value)}
             aria-label="Room size in square feet"
-            className="w-full accent-[#161513] cursor-pointer h-2 bg-[#161513]/15 rounded-lg mb-8"
+            className="w-full accent-[#161513] cursor-pointer h-2 bg-[#161513]/15 rounded-lg mb-2 focus-visible:ring-2 focus-visible:ring-[#161513] focus-visible:ring-offset-2"
           />
+          <div className="flex justify-between text-xs text-[#4A453D]/70 mb-8 select-none" aria-hidden="true">
+            <span>60 sq ft (Compact)</span>
+            <span>500 sq ft (Spacious)</span>
+          </div>
 
           {/* Finish Level Selector */}
-          <div className="font-sans text-[12px] font-semibold tracking-[0.14em] uppercase text-[#6B7048] mb-3">
+          <div className="font-sans text-[12px] font-semibold tracking-[0.14em] uppercase text-[#596034] mb-3">
             Finish level
           </div>
-          <div className="flex flex-wrap gap-2.5 mb-8">
+          <div className="flex flex-wrap gap-2.5 mb-8" role="radiogroup" aria-label="Select finish level">
             {Object.keys(FINISH_MULTIPLIERS).map((lvl) => {
               const active = finish === lvl;
               return (
                 <button
                   key={lvl}
                   type="button"
-                  aria-pressed={active}
+                  role="radio"
+                  aria-checked={active}
                   onClick={() => setFinish(lvl)}
                   style={{
                     backgroundColor: active ? "#161513" : "transparent",
                     color: active ? "#F4F1EA" : "#161513",
                   }}
-                  className="font-sans text-sm font-medium px-4 py-2.5 rounded-full border border-[#161513] transition-all duration-200 cursor-pointer hover:scale-105 active:scale-95"
+                  className="font-sans text-sm font-medium px-4 py-2.5 min-h-[44px] rounded-full border border-[#161513] transition-all duration-200 cursor-pointer hover:scale-105 active:scale-95 focus-visible:ring-2 focus-visible:ring-[#161513] focus-visible:ring-offset-2"
                 >
                   {lvl}
                 </button>
@@ -125,7 +131,7 @@ export default function CostCalculator() {
           </div>
 
           {/* Results Summary Box */}
-          <div className="border-t border-[#161513]/15 pt-6 space-y-4 font-sans text-[15px] text-[#4A453D]">
+          <div className="border-t border-[#161513]/15 pt-6 space-y-4 font-sans text-[15px] text-[#4A453D]" aria-live="polite" aria-atomic="true">
             <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1 pb-3 border-b border-[#161513]/10">
               <span className="font-medium text-[#161513]">Furniture and décor budget</span>
               <span className="font-display font-medium text-[22px] sm:text-[26px] text-[#161513] leading-none transition-all tracking-tight">

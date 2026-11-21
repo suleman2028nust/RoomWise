@@ -51,7 +51,7 @@ export default function FeaturesRules() {
           className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-16 pb-8 border-b border-[#161513]/15"
         >
           <div className="max-w-[700px]">
-            <div className="font-sans text-[12px] font-semibold tracking-[0.16em] uppercase text-[#6B7048] mb-3">
+            <div className="font-sans text-[12px] font-semibold tracking-[0.16em] uppercase text-[#596034] mb-3">
               WHAT THE ASSISTANT CHECKS
             </div>
             <h2 className="font-display font-medium text-[clamp(29px,4.4vw,58px)] leading-[1.02] tracking-[-0.03em] text-[#161513] m-0">
@@ -75,10 +75,10 @@ export default function FeaturesRules() {
               className="py-7 md:py-8 flex flex-col md:flex-row md:items-baseline justify-between gap-4 group hover:bg-[#161513]/[0.02] transition-colors px-2 md:px-4"
             >
               <div className="flex items-baseline gap-6 md:w-[380px] shrink-0">
-                <span className="font-sans text-xs tracking-wider text-[#6B7048] font-medium w-8">
+                <span className="font-sans text-xs tracking-wider text-[#596034] font-medium w-8">
                   {rule.num}
                 </span>
-                <h3 className="font-display text-[clamp(21px,2.5vw,29px)] font-medium text-[#161513] m-0 tracking-tight">
+                <h3 className="font-display text-[clamp(21px,2.5vw,29px)] font-medium text-[#161513] m-0 tracking-tight group-hover:text-[#596034] transition-colors">
                   {rule.title}
                 </h3>
               </div>

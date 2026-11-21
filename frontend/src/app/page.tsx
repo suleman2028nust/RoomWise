@@ -13,19 +13,29 @@ import Footer from "@/components/Footer";
 
 export default function Home() {
   return (
-    <main className="min-h-screen bg-[#F4F1EA] text-[#161513] relative selection:bg-[#B5744C] selection:text-[#F4F1EA]">
-      <Navbar />
-      <Hero />
-      <Ticker />
-      <ScrollStory />
-      <Statement />
-      <FeaturesRules />
-      <CostCalculator />
-      <BeforeAfterSlider />
-      <ProcessSteps />
-      <FAQ />
-      <FinalCTA />
-      <Footer />
-    </main>
+    <>
+      {/* Skip to Main Content Link for Keyboard Accessibility (WCAG 2.4.1) */}
+      <a href="#main-content" className="skip-to-content">
+        Skip to main content
+      </a>
+
+      <main
+        id="main-content"
+        className="min-h-screen bg-[#F4F1EA] text-[#161513] relative selection:bg-[#B5744C] selection:text-[#F4F1EA]"
+      >
+        <Navbar />
+        <Hero />
+        <Ticker />
+        <ScrollStory />
+        <Statement />
+        <FeaturesRules />
+        <CostCalculator />
+        <BeforeAfterSlider />
+        <ProcessSteps />
+        <FAQ />
+        <FinalCTA />
+        <Footer />
+      </main>
+    </>
   );
 }

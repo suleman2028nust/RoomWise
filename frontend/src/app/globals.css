@@ -28,6 +28,37 @@ body {
   font-family: var(--font-sans), 'Switzer', sans-serif;
 }
 
+/* Accessible global focus rings (WCAG 2.4.7 Focus Visible) */
+:focus-visible {
+  outline: 2px solid #B5744C;
+  outline-offset: 3px;
+}
+
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* Skip to content link for keyboard users (WCAG 2.4.1 Bypass Blocks) */
+.skip-to-content {
+  position: absolute;
+  top: -100px;
+  left: 1.5rem;
+  background: #161513;
+  color: #F4F1EA;
+  padding: 0.75rem 1.25rem;
+  border-radius: 9999px;
+  z-index: 9999;
+  font-weight: 500;
+  font-size: 0.875rem;
+  text-decoration: none;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+  transition: top 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.skip-to-content:focus {
+  top: 1rem;
+}
+
 /* Custom header link underline effect */
 .rwl {
   position: relative;
@@ -105,4 +136,14 @@ body {
 }
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(22, 21, 19, 0.45);
+}
+
+/* Motion Sensitivity / Vestibular Accommodation (WCAG 2.2.2 & 2.3.3) */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+  .animate-marquee {
+    animation-play-state: paused !important;
+  }
 }

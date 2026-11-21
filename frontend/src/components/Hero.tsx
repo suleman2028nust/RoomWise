@@ -80,13 +80,13 @@ export default function Hero() {
             >
               <a
                 href="#cta"
-                className="rwb font-sans text-[15px] font-medium px-7 py-[15px] rounded-full bg-[#F4F1EA] text-[#161513] no-underline hover:scale-105 active:scale-95 transition-transform"
+                className="rwb font-sans text-[15px] font-medium px-7 py-[15px] rounded-full bg-[#F4F1EA] text-[#161513] no-underline hover:scale-105 active:scale-95 transition-transform focus-visible:ring-2 focus-visible:ring-[#F4F1EA] focus-visible:ring-offset-2 focus-visible:ring-offset-[#161513]"
               >
                 Design Your Room
               </a>
               <a
                 href="#story"
-                className="rwb font-sans text-[15px] font-medium px-7 py-[15px] rounded-full border border-[rgba(244,241,234,0.6)] text-[#F4F1EA] no-underline hover:bg-white/10 hover:scale-105 active:scale-95 transition-all"
+                className="rwb font-sans text-[15px] font-medium px-7 py-[15px] rounded-full border border-[rgba(244,241,234,0.6)] text-[#F4F1EA] no-underline hover:bg-white/10 hover:scale-105 active:scale-95 transition-all focus-visible:ring-2 focus-visible:ring-[#F4F1EA] focus-visible:ring-offset-2 focus-visible:ring-offset-[#161513]"
               >
                 Explore the Experience ↓
               </a>

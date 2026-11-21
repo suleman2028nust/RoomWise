@@ -686,7 +686,7 @@ export default function ScrollStory() {
               className="absolute left-[clamp(24px,5vw,72px)] bottom-[clamp(56px,12vh,120px)] w-[min(500px,calc(100%-48px))] select-none"
             >
               {/* Scene Number */}
-              <div className="font-sans text-xs tracking-[0.18em] text-[#6B7048] mb-4.5 font-medium">
+              <div className="font-sans text-xs tracking-[0.18em] text-[#596034] mb-4.5 font-medium">
                 0{idx + 1} / 05
               </div>
 
@@ -720,19 +720,20 @@ export default function ScrollStory() {
 
               {/* Scene 4: Interactive style pills */}
               {idx === 3 && (
-                <div className="mt-[22px] flex gap-2 flex-wrap">
+                <div className="mt-[22px] flex gap-2 flex-wrap" role="group" aria-label="Room style palettes">
                   {STYLE_NAMES.map((styleName, styleIdx) => {
                     const isSelected = activeStyleIdx === styleIdx;
                     return (
                       <button
                         key={styleName}
                         type="button"
+                        aria-pressed={isSelected}
                         onClick={() => scrollToStyle(styleIdx)}
                         style={{
                           background: isSelected ? "#161513" : "transparent",
                           color: isSelected ? "#F4F1EA" : "#161513",
                         }}
-                        className="font-sans text-[13px] px-3.5 py-2 rounded-full border border-[#161513] transition-all duration-300 font-medium cursor-pointer hover:opacity-80 active:scale-95"
+                        className="font-sans text-[13px] px-3.5 py-2 min-h-[38px] rounded-full border border-[#161513] transition-all duration-300 font-medium cursor-pointer hover:opacity-80 active:scale-95 focus-visible:ring-2 focus-visible:ring-[#161513] focus-visible:ring-offset-2"
                       >
                         {styleName}
                       </button>
@@ -747,17 +748,26 @@ export default function ScrollStory() {
                   <button
                     type="button"
                     onClick={() => setShowMilestone(true)}
-                    className="rwb font-sans text-base font-medium bg-[#161513] text-[#F4F1EA] border-0 rounded-full px-[30px] py-4 cursor-pointer hover:scale-105 active:scale-95 transition-transform"
+                    className="rwb font-sans text-base font-medium bg-[#161513] text-[#F4F1EA] border-0 rounded-full px-[30px] py-4 cursor-pointer hover:scale-105 active:scale-95 transition-transform focus-visible:ring-2 focus-visible:ring-[#161513] focus-visible:ring-offset-2"
                   >
                     Start Designing
                   </button>
                   {showMilestone && (
-                    <p
+                    <div
                       role="status"
-                      className="font-sans text-sm text-[#4A453D] mt-3.5"
+                      aria-live="polite"
+                      className="mt-3.5 flex items-center justify-between gap-3 text-sm text-[#4A453D] bg-[#161513]/5 border border-[#161513]/10 px-4 py-2.5 rounded-xl max-w-[380px]"
                     >
-                      The studio is coming soon. This landing page is the first milestone.
-                    </p>
+                      <span>The studio is coming soon. This landing page is the first milestone.</span>
+                      <button
+                        type="button"
+                        onClick={() => setShowMilestone(false)}
+                        aria-label="Dismiss message"
+                        className="text-xs text-[#161513]/60 hover:text-[#161513] p-1 cursor-pointer focus-visible:ring-1 focus-visible:ring-[#161513] rounded"
+                      >
+                        ✕
+                      </button>
+                    </div>
                   )}
                 </div>
               )}
@@ -765,10 +775,10 @@ export default function ScrollStory() {
           );
         })}
 
-        {/* Right vertical dot scene navigation */}
+        {/* Right vertical dot scene navigation (Fitts's Law generous hit target & keyboard accessible) */}
         <nav
           aria-label="Story scenes"
-          className="absolute right-6 top-1/2 -translate-y-1/2 flex flex-col gap-2.5 z-20"
+          className="absolute right-4 sm:right-6 top-1/2 -translate-y-1/2 flex flex-col gap-1 z-20"
         >
           {SCENES.map((_, idx) => {
             const isCurrent = activeSceneIdx === idx;
@@ -776,15 +786,19 @@ export default function ScrollStory() {
               <button
                 key={idx}
                 type="button"
-                aria-label={`Go to scene ${idx + 1}`}
-                aria-current={isCurrent}
+                aria-label={`Go to scene ${idx + 1}: ${SCENES[idx][0]}`}
+                aria-current={isCurrent ? "step" : undefined}
                 onClick={() => scrollToScene(idx)}
-                style={{
-                  height: isCurrent ? 28 : 10,
-                  backgroundColor: isCurrent ? "#161513" : "rgba(22,21,19,.25)",
-                }}
-                className="w-2.5 rounded-md border-0 p-0 cursor-pointer transition-[height,background-color] duration-300 hover:opacity-75"
-              />
+                className="w-8 h-8 flex items-center justify-center p-0 bg-transparent border-0 cursor-pointer focus-visible:ring-2 focus-visible:ring-[#161513] focus-visible:ring-offset-2 rounded-full group"
+              >
+                <span
+                  style={{
+                    height: isCurrent ? 28 : 10,
+                    backgroundColor: isCurrent ? "#161513" : "rgba(22,21,19,.28)",
+                  }}
+                  className="w-2.5 rounded-md transition-[height,background-color] duration-300 group-hover:bg-[#161513]/70"
+                />
+              </button>
             );
           })}
         </nav>
