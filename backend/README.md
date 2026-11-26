@@ -1,6 +1,6 @@
 # RoomWise AI Backend
 
-A small Node.js/TypeScript API that sits beside the frontend and provides **AI-assisted interior layout proposals** powered by xAI Grok.
+A small Node.js/TypeScript API that sits beside the frontend and provides **AI-assisted interior layout proposals** powered by Groq (Llama 3.3).
 
 ## Architecture
 
@@ -18,7 +18,7 @@ d:\RoomWise\
     │   ├── routes/
     │   │   └── design.ts      POST /api/design/generate
     │   └── services/
-    │       └── grok.ts        xAI Grok API client
+    │       └── groq.ts        Groq API client (Llama 3.3)
     └── examples/
         ├── request.json       sample curl payload
         └── frontend-client.ts frontend helper (copy to your app)
@@ -30,7 +30,7 @@ d:\RoomWise\
 |---|---|
 | UI, 2D editing, 3D visualization | Frontend |
 | Zustand state, LocalStorage projects | Frontend |
-| Grok API key (secret) | **Backend** |
+| Groq API key (secret) | **Backend** |
 | Style/palette/furniture proposals | **Backend** |
 | Geometry validation (SAT) | **Backend** |
 
@@ -40,7 +40,7 @@ d:\RoomWise\
 cd backend
 npm install
 cp .env.example .env
-# Edit .env → add your GROK_API_KEY from https://console.x.ai/
+# Edit .env → add your GROQ_API_KEY from https://console.groq.com/keys
 npm run dev
 ```
 
@@ -64,9 +64,9 @@ curl -X POST http://localhost:3001/api/design/generate \
 
 | Variable | Required | Default | Description |
 |---|---|---|---|
-| `GROK_API_KEY` | ✅ | — | From https://console.x.ai/ |
-| `GROK_MODEL` | | `grok-2-latest` | Default model (or `grok-2-vision-1212` for multimodal) |
-| `GROK_BASE_URL` | | `https://api.x.ai/v1` | xAI API base URL |
+| `GROQ_API_KEY` | ✅ | — | From https://console.groq.com/keys |
+| `GROQ_MODEL` | | `llama-3.3-70b-versatile` | Default model |
+| `GROQ_BASE_URL` | | `https://api.groq.com/openai/v1` | Groq API base URL |
 | `PORT` | | `3001` | HTTP port |
 | `FRONTEND_ORIGIN` | | `http://localhost:3000` | CORS allowed origin |
 | `RATE_LIMIT_MAX` | | `120` | Max design requests per IP per 15 min |

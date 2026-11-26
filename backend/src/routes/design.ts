@@ -1,14 +1,14 @@
 /**
  * POST /api/design/generate
  *
- * Validates the request, calls xAI Grok, runs geometry + budget checks,
+ * Validates the request, calls Groq (groq.com), runs geometry + budget checks,
  * and returns the validated design proposal.
  */
 
 import { Router, type Request, type Response } from 'express';
 import { ZodError } from 'zod';
 import { GenerateDesignRequestSchema } from '../schemas.js';
-import { generateDesign } from '../services/grok.js';
+import { generateDesign } from '../services/groq.js';
 import { validateGeometry } from '../geometry.js';
 import type { ValidationResult, GenerateDesignResponse, FurnitureInstance } from '../types.js';
 
@@ -32,18 +32,18 @@ designRouter.post('/generate', async (req: Request, res: Response) => {
     parsed = { ...parsed, images: parsed.images.slice(0, 4) };
   }
 
-  // ── 3. Call Grok (xAI) ────────────────────────────────────────────────────────
-  let grokResult;
+  // ── 3. Call Groq ─────────────────────────────────────────────────────────────
+  let groqResult;
   try {
-    grokResult = await generateDesign(parsed);
+    groqResult = await generateDesign(parsed);
   } catch (err) {
-    console.error('[design/generate] Grok error:', err);
+    console.error('[design/generate] Groq error:', err);
     const message = err instanceof Error ? err.message : String(err);
     res.status(502).json({ error: 'AI generation failed', details: message });
     return;
   }
 
-  const { design, imagesUsed, model } = grokResult;
+  const { design, imagesUsed, model } = groqResult;
 
   // ── 4. Trim to maxFurnitureItems ──────────────────────────────────────────────
   const max = parsed.preferences.maxFurnitureItems;

@@ -1,7 +1,7 @@
 /**
- * Grok service (xAI) – builds the prompt, calls the xAI API, and parses the response.
+ * Groq service (groq.com) – ultra-fast, free inference using Llama 3.3.
  *
- * Uses xAI's OpenAI-compatible API endpoint (https://api.x.ai/v1).
+ * Uses Groq's OpenAI-compatible API endpoint (https://api.groq.com/openai/v1).
  *
  * The model is strictly instructed to:
  *  - Use only catalogue IDs supplied in the request.
@@ -19,7 +19,7 @@ import { v4 as uuidv4 } from 'uuid';
 // ─── Prompt builder ───────────────────────────────────────────────────────────
 
 function buildSystemInstruction(): string {
-  return `You are an expert interior designer assistant for the RoomWise application, powered by Grok.
+  return `You are an expert interior designer assistant for the RoomWise application, powered by Groq.
 Your task is to propose furniture layouts and design styles for a room.
 
 COORDINATE SYSTEM:
@@ -130,15 +130,14 @@ interface RawDesign {
   designNotes?: string[];
 }
 
-function parseGrokResponse(raw: string, catalogue: CatalogueItem[]): Design {
-  // Strip markdown code fences if wrapped
+function parseGroqResponse(raw: string, catalogue: CatalogueItem[]): Design {
   const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '').trim();
 
   let parsed: RawDesign;
   try {
     parsed = JSON.parse(cleaned) as RawDesign;
   } catch {
-    throw new Error(`Grok returned non-JSON response: ${cleaned.slice(0, 200)}`);
+    throw new Error(`Groq returned non-JSON response: ${cleaned.slice(0, 200)}`);
   }
 
   const catalogueMap = new Map(catalogue.map((c) => [c.id, c]));
@@ -190,7 +189,7 @@ function parseGrokResponse(raw: string, catalogue: CatalogueItem[]): Design {
 
 // ─── Public API ───────────────────────────────────────────────────────────────
 
-export interface GrokCallResult {
+export interface GroqCallResult {
   design: Design;
   imagesUsed: number;
   model: string;
@@ -407,61 +406,29 @@ function generateFallbackDesign(req: GenerateDesignRequest): Design {
   };
 }
 
-export async function generateDesign(req: GenerateDesignRequest): Promise<GrokCallResult> {
-  const targetModel =
-    req.images.length > 0 && !config.grokModel.includes('vision')
-      ? 'grok-2-vision-1212'
-      : config.grokModel;
+export async function generateDesign(req: GenerateDesignRequest): Promise<GroqCallResult> {
+  const model = config.groqModel;
 
-  // Fallback layout if no API key is set yet
-  if (!config.grokApiKey || config.grokApiKey === 'your_api_key_here') {
-    console.log('[GrokService] No GROK_API_KEY provided; generating intelligent layout via RoomWise rule-based engine');
+  if (!config.groqApiKey || config.groqApiKey === 'your_groq_api_key_here') {
+    console.log('[GroqService] No GROQ_API_KEY provided; generating intelligent layout via RoomWise rule-based engine');
     const design = generateFallbackDesign(req);
     return {
       design,
       imagesUsed: req.images.length,
-      model: `${targetModel} (rule-engine preview; add GROK_API_KEY for live xAI Grok)`,
+      model: `${model} (rule-engine preview; add GROQ_API_KEY for live Groq)`,
     };
   }
 
   const client = new OpenAI({
-    apiKey: config.grokApiKey,
-    baseURL: config.grokBaseUrl,
+    apiKey: config.groqApiKey,
+    baseURL: config.groqBaseUrl,
   });
 
   const promptText = buildUserPrompt(req);
 
-  // Construct message content (multimodal if images exist)
-  type ChatMessageContent =
-    | string
-    | Array<
-        | { type: 'text'; text: string }
-        | { type: 'image_url'; image_url: { url: string; detail?: 'auto' | 'low' | 'high' } }
-      >;
-
-  let userContent: ChatMessageContent = promptText;
-
-  if (req.images.length > 0) {
-    const parts: Array<
-      | { type: 'text'; text: string }
-      | { type: 'image_url'; image_url: { url: string; detail?: 'auto' | 'low' | 'high' } }
-    > = [{ type: 'text', text: promptText }];
-
-    for (const img of req.images) {
-      parts.push({
-        type: 'image_url',
-        image_url: {
-          url: `data:${img.mimeType};base64,${img.data}`,
-          detail: 'auto',
-        },
-      });
-    }
-    userContent = parts;
-  }
-
   try {
     const response = await client.chat.completions.create({
-      model: targetModel,
+      model,
       messages: [
         {
           role: 'system',
@@ -469,32 +436,32 @@ export async function generateDesign(req: GenerateDesignRequest): Promise<GrokCa
         },
         {
           role: 'user',
-          content: userContent as any,
+          content: promptText,
         },
       ],
-      temperature: 0.7,
+      temperature: 0.6,
       max_tokens: 4096,
       response_format: { type: 'json_object' },
     });
 
     const rawText = response.choices[0]?.message?.content ?? '';
-    const design = parseGrokResponse(rawText, req.catalogue);
+    const design = parseGroqResponse(rawText, req.catalogue);
 
     return {
       design,
       imagesUsed: req.images.length,
-      model: targetModel,
+      model,
     };
   } catch (err) {
-    console.warn('[GrokService] xAI Grok API call failed, falling back to layout engine:', err);
+    console.warn('[GroqService] Groq API call failed, falling back to layout engine:', err);
     const design = generateFallbackDesign(req);
     design.designNotes.push(
-      `Notice: Generated using RoomWise fallback layout engine because Grok API returned: ${err instanceof Error ? err.message : String(err)}`,
+      `Notice: Generated using RoomWise fallback layout engine because Groq API returned: ${err instanceof Error ? err.message : String(err)}`,
     );
     return {
       design,
       imagesUsed: req.images.length,
-      model: `${targetModel} (fallback)`,
+      model: `${model} (fallback)`,
     };
   }
 }

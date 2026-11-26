@@ -111,7 +111,7 @@ export default function AIDesignerPanel() {
                 </span>
               </div>
               <span className="text-[11px] text-white/50 font-mono">
-                {generationMeta?.model || 'Grok'}
+                {generationMeta?.model || 'Groq'}
               </span>
             </div>
 

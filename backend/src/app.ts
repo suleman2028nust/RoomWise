@@ -42,8 +42,8 @@ export function createApp() {
   app.get('/api/health', (_req, res) => {
     res.json({
       status: 'ok',
-      provider: 'xai-grok',
-      model: config.grokModel,
+      provider: 'groq',
+      model: config.groqModel,
       timestamp: new Date().toISOString(),
     });
   });
