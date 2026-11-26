@@ -36,12 +36,14 @@ export interface RoomState {
   validationReport: ValidationReport | null;
   generationMeta: { model: string; generatedAt: string; imagesUsed: number } | null;
   isPreviewing: boolean;
+  previousFurniture: FurnitureInstance[] | null;
 
   // Actions
   openStudio: () => void;
   closeStudio: () => void;
   setActiveView: (view: '3d' | '2d') => void;
   checkBackend: () => Promise<boolean>;
+  initFromStorage: () => void;
 
   setRoomDimensions: (dims: Partial<RoomDimensions>) => void;
   addOpening: (opening: Omit<RoomOpening, 'id'>) => void;
@@ -58,6 +60,7 @@ export interface RoomState {
 
   requestAIDesign: () => Promise<void>;
   applyProposedDesign: () => void;
+  undoApplyDesign: () => void;
   discardProposedDesign: () => void;
   togglePreviewMode: (preview: boolean) => void;
   resetProject: () => void;
@@ -194,8 +197,23 @@ export const useRoomStore = create<RoomState>((set, get) => ({
   validationReport: null,
   generationMeta: null,
   isPreviewing: false,
+  previousFurniture: null,
+
+  initFromStorage: () => {
+    const saved = loadPersistedState();
+    if (saved) {
+      set((state) => ({
+        room: saved.room ?? state.room,
+        openings: saved.openings ?? state.openings,
+        furniture: saved.furniture ?? state.furniture,
+        preferences: saved.preferences ? { ...state.preferences, ...saved.preferences } : state.preferences,
+        activePalette: saved.activePalette ?? state.activePalette,
+      }));
+    }
+  },
 
   openStudio: () => {
+    get().initFromStorage();
     set({ isStudioOpen: true });
     get().checkBackend();
   },
@@ -352,11 +370,28 @@ export const useRoomStore = create<RoomState>((set, get) => ({
 
       const newState = {
         ...state,
+        previousFurniture: [...state.furniture],
         furniture: updatedFurniture,
         activePalette: updatedPalette,
         isPreviewing: false,
         proposedDesign: null,
         validationReport: null,
+        selectedFurnitureId: null,
+      };
+      persistState(newState);
+      return newState;
+    });
+  },
+
+  undoApplyDesign: () => {
+    const { previousFurniture } = get();
+    if (!previousFurniture) return;
+
+    set((state) => {
+      const newState = {
+        ...state,
+        furniture: previousFurniture,
+        previousFurniture: null,
         selectedFurnitureId: null,
       };
       persistState(newState);

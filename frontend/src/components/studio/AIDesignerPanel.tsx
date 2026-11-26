@@ -44,7 +44,9 @@ export default function AIDesignerPanel() {
     isPreviewing,
     requestAIDesign,
     applyProposedDesign,
+    undoApplyDesign,
     discardProposedDesign,
+    previousFurniture,
     backendOnline,
     checkBackend,
   } = useRoomStore();
@@ -233,6 +235,24 @@ export default function AIDesignerPanel() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Undo Applied Layout Banner */}
+      {previousFurniture && !isPreviewing && (
+        <div className="bg-[#DEC8A8]/20 border border-[#DEC8A8]/60 p-3 rounded-xl flex items-center justify-between text-xs">
+          <div className="flex items-center gap-2 text-[#161513]">
+            <CheckCircle2 className="w-4 h-4 text-[#596034]" />
+            <span className="font-medium">Design applied to room</span>
+          </div>
+          <button
+            type="button"
+            onClick={undoApplyDesign}
+            className="text-xs font-semibold text-[#B5744C] hover:underline flex items-center gap-1 cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>Undo</span>
+          </button>
+        </div>
+      )}
 
       {/* Main Generation Form (Visible when not reviewing proposal) */}
       {(!isPreviewing || !proposedDesign) && (

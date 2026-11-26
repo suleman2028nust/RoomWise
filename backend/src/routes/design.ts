@@ -9,6 +9,7 @@ import { Router, type Request, type Response } from 'express';
 import { ZodError } from 'zod';
 import { GenerateDesignRequestSchema } from '../schemas.js';
 import { generateDesign } from '../services/groq.js';
+import { generateFallbackDesign } from '../services/fallback.js';
 import { validateGeometry } from '../geometry.js';
 import type { ValidationResult, GenerateDesignResponse, FurnitureInstance } from '../types.js';
 
@@ -32,15 +33,13 @@ designRouter.post('/generate', async (req: Request, res: Response) => {
     parsed = { ...parsed, images: parsed.images.slice(0, 4) };
   }
 
-  // ── 3. Call Groq ─────────────────────────────────────────────────────────────
+  // ── 3. Call Groq (with automatic rule-based fallback on error) ─────────────
   let groqResult;
   try {
     groqResult = await generateDesign(parsed);
   } catch (err) {
-    console.error('[design/generate] Groq error:', err);
-    const message = err instanceof Error ? err.message : String(err);
-    res.status(502).json({ error: 'AI generation failed', details: message });
-    return;
+    console.warn('[design/generate] Groq inference error, switching to rule-based fallback:', err);
+    groqResult = generateFallbackDesign(parsed);
   }
 
   const { design, imagesUsed, model } = groqResult;
