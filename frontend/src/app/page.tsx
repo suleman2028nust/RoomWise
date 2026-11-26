@@ -10,6 +10,7 @@ import ProcessSteps from "@/components/ProcessSteps";
 import FAQ from "@/components/FAQ";
 import FinalCTA from "@/components/FinalCTA";
 import Footer from "@/components/Footer";
+import RoomWiseStudio from "@/components/studio/RoomWiseStudio";
 
 export default function Home() {
   return (
@@ -35,6 +36,7 @@ export default function Home() {
         <FAQ />
         <FinalCTA />
         <Footer />
+        <RoomWiseStudio />
       </main>
     </>
   );

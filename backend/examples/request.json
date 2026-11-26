@@ -1,0 +1,103 @@
+{
+  "room": {
+    "width": 5,
+    "length": 6,
+    "height": 2.6,
+    "openings": [
+      { "type": "door",   "wall": "south", "offsetFromCorner": 0.5, "width": 0.9 },
+      { "type": "window", "wall": "east",  "offsetFromCorner": 1.5, "width": 1.2 },
+      { "type": "window", "wall": "west",  "offsetFromCorner": 2.0, "width": 1.2 }
+    ]
+  },
+  "preferences": {
+    "roomType": "bedroom",
+    "style": "warm modern",
+    "brief": "A calm, cosy master bedroom for two adults. Prioritise natural textures, muted earth tones, and ample storage. Good bedside lighting is essential.",
+    "budget": 500000,
+    "currency": "NGN",
+    "maxFurnitureItems": 8
+  },
+  "catalogue": [
+    {
+      "id": "bed-queen-01",
+      "name": "Queen bed",
+      "category": "bed",
+      "dimensions": { "width": 1.6, "depth": 2.0, "height": 0.55 },
+      "modelPath": "/assets/furniture/queen-bed.glb",
+      "price": 85000,
+      "defaultColor": "#CBBBA7",
+      "isResizable": false
+    },
+    {
+      "id": "nightstand-01",
+      "name": "Nightstand",
+      "category": "table",
+      "dimensions": { "width": 0.5, "depth": 0.4, "height": 0.6 },
+      "modelPath": "/assets/furniture/nightstand.glb",
+      "price": 18000,
+      "defaultColor": "#9E8B75",
+      "isResizable": false
+    },
+    {
+      "id": "wardrobe-3door-01",
+      "name": "3-door wardrobe",
+      "category": "storage",
+      "dimensions": { "width": 1.8, "depth": 0.6, "height": 2.1 },
+      "modelPath": "/assets/furniture/wardrobe-3door.glb",
+      "price": 120000,
+      "defaultColor": "#D6CFC4",
+      "isResizable": false
+    },
+    {
+      "id": "dresser-01",
+      "name": "Dresser with mirror",
+      "category": "storage",
+      "dimensions": { "width": 1.1, "depth": 0.45, "height": 1.4 },
+      "modelPath": "/assets/furniture/dresser.glb",
+      "price": 65000,
+      "defaultColor": "#B8A898",
+      "isResizable": false
+    },
+    {
+      "id": "armchair-01",
+      "name": "Accent armchair",
+      "category": "seating",
+      "dimensions": { "width": 0.75, "depth": 0.8, "height": 0.85 },
+      "modelPath": "/assets/furniture/armchair.glb",
+      "price": 45000,
+      "defaultColor": "#8D7B68",
+      "isResizable": false
+    },
+    {
+      "id": "floor-lamp-01",
+      "name": "Floor lamp",
+      "category": "lighting",
+      "dimensions": { "width": 0.3, "depth": 0.3, "height": 1.6 },
+      "modelPath": "/assets/furniture/floor-lamp.glb",
+      "price": 22000,
+      "defaultColor": "#C8A97E",
+      "isResizable": false
+    },
+    {
+      "id": "rug-rect-01",
+      "name": "Rectangular rug 2×3 m",
+      "category": "decor",
+      "dimensions": { "width": 2.0, "depth": 3.0, "height": 0.02 },
+      "modelPath": "/assets/furniture/rug-rect.glb",
+      "price": 30000,
+      "defaultColor": "#C4A882",
+      "isResizable": true
+    },
+    {
+      "id": "bench-end-01",
+      "name": "End-of-bed bench",
+      "category": "seating",
+      "dimensions": { "width": 1.2, "depth": 0.4, "height": 0.45 },
+      "modelPath": "/assets/furniture/bench.glb",
+      "price": 28000,
+      "defaultColor": "#9C8A78",
+      "isResizable": false
+    }
+  ],
+  "images": []
+}

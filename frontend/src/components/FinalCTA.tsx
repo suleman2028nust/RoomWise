@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
 import { motion } from "framer-motion";
+import { useRoomStore } from "@/store/roomStore";
 
 export default function FinalCTA() {
-  const [showToast, setShowToast] = useState(false);
+  const openStudio = useRoomStore((state) => state.openStudio);
 
   return (
     <section
@@ -40,31 +40,11 @@ export default function FinalCTA() {
         >
           <button
             type="button"
-            onClick={() => setShowToast(true)}
+            onClick={() => openStudio()}
             className="rwb font-sans text-base font-medium bg-[#F4F1EA] text-[#161513] px-9 py-4.5 rounded-full border-0 cursor-pointer shadow-lg hover:scale-105 active:scale-95 transition-transform focus-visible:ring-2 focus-visible:ring-[#F4F1EA] focus-visible:ring-offset-2 focus-visible:ring-offset-[#161513]"
           >
             Start Designing
           </button>
-
-          {showToast && (
-            <motion.div
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              role="status"
-              aria-live="polite"
-              className="mt-4 flex items-center justify-between gap-3 text-sm text-[#F4F1EA]/90 bg-white/10 border border-white/15 px-4 py-2.5 rounded-xl max-w-[420px]"
-            >
-              <span>The studio is coming soon. This landing page is the first milestone.</span>
-              <button
-                type="button"
-                onClick={() => setShowToast(false)}
-                aria-label="Dismiss notification"
-                className="text-xs text-[#F4F1EA]/60 hover:text-[#F4F1EA] p-1 cursor-pointer focus-visible:ring-1 focus-visible:ring-[#F4F1EA] rounded"
-              >
-                ✕
-              </button>
-            </motion.div>
-          )}
         </motion.div>
       </div>
     </section>

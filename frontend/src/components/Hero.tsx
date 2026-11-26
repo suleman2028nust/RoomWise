@@ -1,8 +1,10 @@
 "use client";
 
 import { motion, useScroll, useTransform } from "framer-motion";
+import { useRoomStore } from "@/store/roomStore";
 
 export default function Hero() {
+  const openStudio = useRoomStore((state) => state.openStudio);
   const { scrollY } = useScroll();
   const overlayOpacity = useTransform(scrollY, [0, 650], [0.7, 0.06]);
   const imgScale = useTransform(scrollY, [0, 900], [1.1, 1]);
@@ -78,12 +80,13 @@ export default function Hero() {
               transition={{ duration: 0.8, delay: 0.45, ease: [0.16, 1, 0.3, 1] }}
               className="flex items-center gap-3 flex-wrap"
             >
-              <a
-                href="#cta"
-                className="rwb font-sans text-[15px] font-medium px-7 py-[15px] rounded-full bg-[#F4F1EA] text-[#161513] no-underline hover:scale-105 active:scale-95 transition-transform focus-visible:ring-2 focus-visible:ring-[#F4F1EA] focus-visible:ring-offset-2 focus-visible:ring-offset-[#161513]"
+              <button
+                type="button"
+                onClick={() => openStudio()}
+                className="rwb font-sans text-[15px] font-medium px-7 py-[15px] rounded-full bg-[#F4F1EA] text-[#161513] border-0 cursor-pointer hover:scale-105 active:scale-95 transition-transform focus-visible:ring-2 focus-visible:ring-[#F4F1EA] focus-visible:ring-offset-2 focus-visible:ring-offset-[#161513] shadow-md"
               >
                 Design Your Room
-              </a>
+              </button>
               <a
                 href="#story"
                 className="rwb font-sans text-[15px] font-medium px-7 py-[15px] rounded-full border border-[rgba(244,241,234,0.6)] text-[#F4F1EA] no-underline hover:bg-white/10 hover:scale-105 active:scale-95 transition-all focus-visible:ring-2 focus-visible:ring-[#F4F1EA] focus-visible:ring-offset-2 focus-visible:ring-offset-[#161513]"

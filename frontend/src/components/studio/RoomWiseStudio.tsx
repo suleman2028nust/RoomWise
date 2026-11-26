@@ -1,0 +1,363 @@
+'use client';
+
+import React, { useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { useRoomStore } from '@/store/roomStore';
+import RoomViewport from './RoomViewport';
+import AIDesignerPanel from './AIDesignerPanel';
+import { FURNITURE_CATALOG } from '@/data/furnitureCatalog';
+import {
+  Sparkles,
+  Layers,
+  Settings2,
+  X,
+  Plus,
+  Trash2,
+  Check,
+  RotateCcw,
+  Maximize2,
+  ShieldCheck,
+  DoorOpen,
+  HelpCircle,
+} from 'lucide-react';
+
+export default function RoomWiseStudio() {
+  const {
+    isStudioOpen,
+    closeStudio,
+    room,
+    setRoomDimensions,
+    openings,
+    addOpening,
+    removeOpening,
+    addFurnitureFromCatalog,
+    backendOnline,
+    checkBackend,
+    isPreviewing,
+    resetProject,
+  } = useRoomStore();
+
+  const [activeTab, setActiveTab] = useState<'ai' | 'catalog' | 'room'>('ai');
+  const [catalogCategory, setCatalogCategory] = useState<string>('all');
+
+  if (!isStudioOpen) return null;
+
+  const categories = ['all', 'bed', 'seating', 'storage', 'table', 'lighting', 'decor'];
+  const filteredCatalog =
+    catalogCategory === 'all'
+      ? FURNITURE_CATALOG
+      : FURNITURE_CATALOG.filter((c) => c.category === catalogCategory);
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="RoomWise Studio - AI Interior Planner"
+      className="fixed inset-0 z-50 flex flex-col bg-[#F4F1EA] text-[#161513] select-none overflow-hidden"
+    >
+      {/* Studio Header Bar */}
+      <header className="h-16 px-6 border-b border-[#161513]/10 bg-[#F4F1EA]/90 backdrop-blur-md flex items-center justify-between shrink-0">
+        <div className="flex items-center gap-3">
+          <span className="font-display font-medium text-2xl tracking-tight leading-none">
+            RoomWise
+          </span>
+          <span className="w-1.5 h-1.5 rounded-full bg-[#B5744C]" />
+          <span className="font-sans text-xs tracking-wider uppercase text-[#596034] font-semibold">
+            Studio
+          </span>
+
+          {/* Backend Health Indicator */}
+          <div
+            className={`hidden sm:flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full border ${
+              backendOnline
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                : 'bg-amber-50 border-amber-200 text-amber-800'
+            }`}
+          >
+            <span
+              className={`w-1.5 h-1.5 rounded-full ${
+                backendOnline ? 'bg-emerald-500' : 'bg-amber-500 animate-pulse'
+              }`}
+            />
+            <span className="text-[11px] font-medium">
+              {backendOnline ? 'AI Backend Online (3001)' : 'Local AI Engine'}
+            </span>
+          </div>
+        </div>
+
+        {/* Center: Quick Room Summary */}
+        <div className="hidden md:flex items-center gap-2 text-xs text-[#4A453D] font-mono bg-[#161513]/5 px-3 py-1.5 rounded-full border border-[#161513]/10">
+          <span>
+            {room.width}m × {room.length}m × {room.height}m
+          </span>
+          <span>·</span>
+          <span>{Math.round(room.width * room.length * 10.764)} sq ft</span>
+        </div>
+
+        {/* Right Action: Close Studio */}
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={resetProject}
+            className="text-xs text-[#4A453D] hover:text-[#161513] px-3 py-1.5 rounded-full hover:bg-black/5 transition-colors cursor-pointer hidden sm:block"
+          >
+            Reset Room
+          </button>
+
+          <button
+            type="button"
+            onClick={closeStudio}
+            aria-label="Close studio"
+            className="w-9 h-9 rounded-full border border-[#161513]/15 flex items-center justify-center hover:bg-black/5 transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-[#B5744C]"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      </header>
+
+      {/* Main Studio Body: Viewport + Inspector Sidebar */}
+      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
+        {/* Left: Interactive 2D & 3D Room Viewport */}
+        <main className="flex-1 p-4 lg:p-6 overflow-hidden flex flex-col">
+          <RoomViewport className="w-full h-full" />
+        </main>
+
+        {/* Right: Sidebar Panel */}
+        <aside className="w-full lg:w-[440px] xl:w-[480px] border-t lg:border-t-0 lg:border-l border-[#161513]/10 bg-[#EFECE3] flex flex-col shrink-0 overflow-hidden shadow-2xl">
+          {/* Navigation Tabs */}
+          <div className="flex border-b border-[#161513]/10 bg-[#F4F1EA] px-4 pt-2 gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => setActiveTab('ai')}
+              className={`flex-1 py-3 px-2 rounded-t-xl text-xs font-sans font-semibold tracking-wide transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                activeTab === 'ai'
+                  ? 'bg-[#EFECE3] text-[#161513] border-t-2 border-[#B5744C]'
+                  : 'text-[#4A453D] hover:text-[#161513]'
+              }`}
+            >
+              <Sparkles className="w-3.5 h-3.5 text-[#B5744C]" />
+              <span>AI Designer</span>
+              {isPreviewing && (
+                <span className="w-1.5 h-1.5 rounded-full bg-[#B5744C] animate-pulse" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('catalog')}
+              className={`flex-1 py-3 px-2 rounded-t-xl text-xs font-sans font-semibold tracking-wide transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                activeTab === 'catalog'
+                  ? 'bg-[#EFECE3] text-[#161513] border-t-2 border-[#B5744C]'
+                  : 'text-[#4A453D] hover:text-[#161513]'
+              }`}
+            >
+              <Layers className="w-3.5 h-3.5 text-[#596034]" />
+              <span>Catalog</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('room')}
+              className={`flex-1 py-3 px-2 rounded-t-xl text-xs font-sans font-semibold tracking-wide transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                activeTab === 'room'
+                  ? 'bg-[#EFECE3] text-[#161513] border-t-2 border-[#B5744C]'
+                  : 'text-[#4A453D] hover:text-[#161513]'
+              }`}
+            >
+              <Settings2 className="w-3.5 h-3.5" />
+              <span>Room Specs</span>
+            </button>
+          </div>
+
+          {/* Tab Content Container */}
+          <div className="flex-1 p-5 overflow-y-auto">
+            {/* Tab 1: AI Designer */}
+            {activeTab === 'ai' && <AIDesignerPanel />}
+
+            {/* Tab 2: Furniture Catalog */}
+            {activeTab === 'catalog' && (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-display font-medium text-lg m-0">Furniture Catalog</h3>
+                  <span className="text-xs text-[#596034] font-medium font-mono">
+                    {filteredCatalog.length} items
+                  </span>
+                </div>
+
+                {/* Category Pills */}
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+                  {categories.map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setCatalogCategory(cat)}
+                      className={`text-xs capitalize px-3 py-1.5 rounded-full border transition-all shrink-0 cursor-pointer ${
+                        catalogCategory === cat
+                          ? 'bg-[#161513] text-[#F4F1EA] border-[#161513]'
+                          : 'bg-white/60 text-[#161513] border-[#161513]/15 hover:border-[#161513]/30'
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Catalog Grid */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {filteredCatalog.map((item) => (
+                    <div
+                      key={item.id}
+                      className="bg-white/80 p-3 rounded-xl border border-[#161513]/10 hover:border-[#B5744C] transition-all flex flex-col justify-between group"
+                    >
+                      <div>
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="text-[11px] uppercase tracking-wider text-[#596034] font-semibold">
+                            {item.category}
+                          </span>
+                          <span className="text-xs font-mono font-medium text-[#161513]">
+                            ${item.price?.toLocaleString()}
+                          </span>
+                        </div>
+                        <h4 className="text-xs font-semibold text-[#161513] m-0 mb-1 leading-snug">
+                          {item.name}
+                        </h4>
+                        <div className="text-[11px] font-mono text-[#4A453D]">
+                          {item.dimensions.width}m × {item.dimensions.depth}m ×{' '}
+                          {item.dimensions.height}m
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => addFurnitureFromCatalog(item.id)}
+                        className="mt-3 w-full py-1.5 px-2.5 bg-[#161513] text-[#F4F1EA] rounded-lg text-xs font-medium flex items-center justify-center gap-1 hover:bg-[#B5744C] transition-colors cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Place in Room</span>
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Tab 3: Room Specs */}
+            {activeTab === 'room' && (
+              <div className="space-y-6">
+                <div>
+                  <h3 className="font-display font-medium text-lg m-0 mb-1">Room Dimensions</h3>
+                  <p className="text-xs text-[#4A453D] m-0">
+                    Set room boundary dimensions in metres (origin at South-West corner).
+                  </p>
+                </div>
+
+                {/* Dimension Inputs */}
+                <div className="space-y-3 bg-white/70 p-4 rounded-xl border border-[#161513]/10">
+                  <div>
+                    <div className="flex justify-between text-xs font-medium mb-1">
+                      <span>Width (x-axis, East-West)</span>
+                      <span className="font-mono">{room.width} m</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={3}
+                      max={12}
+                      step={0.1}
+                      value={room.width}
+                      onChange={(e) => setRoomDimensions({ width: Number(e.target.value) })}
+                      className="w-full accent-[#161513] cursor-pointer"
+                    />
+                  </div>
+
+                  <div>
+                    <div className="flex justify-between text-xs font-medium mb-1">
+                      <span>Length (z-axis, North-South)</span>
+                      <span className="font-mono">{room.length} m</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={3}
+                      max={12}
+                      step={0.1}
+                      value={room.length}
+                      onChange={(e) => setRoomDimensions({ length: Number(e.target.value) })}
+                      className="w-full accent-[#161513] cursor-pointer"
+                    />
+                  </div>
+
+                  <div>
+                    <div className="flex justify-between text-xs font-medium mb-1">
+                      <span>Ceiling Height</span>
+                      <span className="font-mono">{room.height} m</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={2.2}
+                      max={4.5}
+                      step={0.1}
+                      value={room.height}
+                      onChange={(e) => setRoomDimensions({ height: Number(e.target.value) })}
+                      className="w-full accent-[#161513] cursor-pointer"
+                    />
+                  </div>
+                </div>
+
+                {/* Openings (Doors & Windows) */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-xs font-semibold uppercase tracking-wider text-[#596034] m-0">
+                      Doors & Windows ({openings.length})
+                    </h4>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        addOpening({
+                          type: 'window',
+                          wall: 'east',
+                          offsetFromCorner: 1.0,
+                          width: 1.2,
+                        })
+                      }
+                      className="text-xs text-[#B5744C] font-semibold hover:underline flex items-center gap-1 cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Add Opening</span>
+                    </button>
+                  </div>
+
+                  <div className="space-y-2">
+                    {openings.map((op) => (
+                      <div
+                        key={op.id}
+                        className="bg-white/80 p-3 rounded-xl border border-[#161513]/10 flex items-center justify-between text-xs"
+                      >
+                        <div className="flex items-center gap-2">
+                          <span className="capitalize font-semibold text-[#161513]">
+                            {op.type}
+                          </span>
+                          <span className="text-[#4A453D]">on {op.wall} wall</span>
+                          <span className="text-[11px] font-mono text-[#596034]">
+                            ({op.offsetFromCorner}m offset, {op.width}m wide)
+                          </span>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => removeOpening(op.id)}
+                          className="p-1 text-red-500 hover:bg-red-50 rounded cursor-pointer transition-colors"
+                          title="Remove opening"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}

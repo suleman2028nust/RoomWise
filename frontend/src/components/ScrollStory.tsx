@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { useScroll } from "framer-motion";
+import { useRoomStore } from "@/store/roomStore";
 
 type Rgb = [number, number, number];
 
@@ -194,6 +195,7 @@ export default function ScrollStory() {
   const [f, setF] = useState<number>(0);
   const [dims, setDims] = useState<[number, number]>([1200, 800]);
   const [showMilestone, setShowMilestone] = useState(false);
+  const openStudio = useRoomStore((state) => state.openStudio);
 
   const { scrollYProgress } = useScroll({
     target: containerRef,
@@ -747,28 +749,11 @@ export default function ScrollStory() {
                 <div className="mt-7">
                   <button
                     type="button"
-                    onClick={() => setShowMilestone(true)}
-                    className="rwb font-sans text-base font-medium bg-[#161513] text-[#F4F1EA] border-0 rounded-full px-[30px] py-4 cursor-pointer hover:scale-105 active:scale-95 transition-transform focus-visible:ring-2 focus-visible:ring-[#161513] focus-visible:ring-offset-2"
+                    onClick={() => openStudio()}
+                    className="rwb font-sans text-base font-medium bg-[#161513] text-[#F4F1EA] border-0 rounded-full px-[30px] py-4 cursor-pointer hover:scale-105 active:scale-95 transition-transform focus-visible:ring-2 focus-visible:ring-[#161513] focus-visible:ring-offset-2 shadow-lg"
                   >
                     Start Designing
                   </button>
-                  {showMilestone && (
-                    <div
-                      role="status"
-                      aria-live="polite"
-                      className="mt-3.5 flex items-center justify-between gap-3 text-sm text-[#4A453D] bg-[#161513]/5 border border-[#161513]/10 px-4 py-2.5 rounded-xl max-w-[380px]"
-                    >
-                      <span>The studio is coming soon. This landing page is the first milestone.</span>
-                      <button
-                        type="button"
-                        onClick={() => setShowMilestone(false)}
-                        aria-label="Dismiss message"
-                        className="text-xs text-[#161513]/60 hover:text-[#161513] p-1 cursor-pointer focus-visible:ring-1 focus-visible:ring-[#161513] rounded"
-                      >
-                        ✕
-                      </button>
-                    </div>
-                  )}
                 </div>
               )}
             </div>

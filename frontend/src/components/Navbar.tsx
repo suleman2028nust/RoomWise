@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { motion, useScroll, useSpring } from "framer-motion";
+import { useRoomStore } from "@/store/roomStore";
 
 const NAV_ITEMS = [
   { name: "Explore", href: "#story", id: "story" },
@@ -23,6 +24,7 @@ export default function Navbar() {
   const [activeSection, setActiveSection] = useState("story");
   const [hoveredNav, setHoveredNav] = useState<string | null>(null);
   const [isMobile, setIsMobile] = useState(false);
+  const openStudio = useRoomStore((state) => state.openStudio);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -156,8 +158,9 @@ export default function Navbar() {
 
           {/* Right Action: Button & Mobile Toggle */}
           <div className="flex items-center gap-3">
-            <a
-              href="#cta"
+            <button
+              type="button"
+              onClick={() => openStudio()}
               style={{
                 backgroundColor: scrolled ? "#161513" : "#F4F1EA",
                 color: scrolled ? "#F4F1EA" : "#161513",
@@ -165,13 +168,13 @@ export default function Navbar() {
                   ? "0 4px 14px rgba(22, 21, 19, 0.25)"
                   : "0 4px 16px rgba(244, 241, 234, 0.35)",
               }}
-              className="group font-sans text-xs md:text-sm font-medium px-5 md:px-6 py-2.5 md:py-3 rounded-full flex items-center gap-2 transition-all duration-300 hover:scale-[1.03] active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[#B5744C] focus-visible:ring-offset-2"
+              className="group font-sans text-xs md:text-sm font-medium px-5 md:px-6 py-2.5 md:py-3 rounded-full flex items-center gap-2 transition-all duration-300 hover:scale-[1.03] active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[#B5744C] focus-visible:ring-offset-2 cursor-pointer"
             >
               <span>Start Designing</span>
               <span className="transition-transform duration-300 group-hover:translate-x-1">
                 →
               </span>
-            </a>
+            </button>
 
             {/* Mobile Hamburger Button (44x44px minimum touch target for Fitts's Law) */}
             {isMobile && (
