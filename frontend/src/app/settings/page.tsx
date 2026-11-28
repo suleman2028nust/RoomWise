@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useRoomStore } from '@/store/roomStore';
+import { useAuthStore } from '@/store/authStore';
 import AppHeader from '@/components/navigation/AppHeader';
 import AppFooter from '@/components/navigation/AppFooter';
 import RoomWiseStudio from '@/components/studio/RoomWiseStudio';
@@ -31,6 +33,7 @@ const TABS = [
 ];
 
 export default function SettingsPage() {
+  const router = useRouter();
   const {
     settings,
     updateSettings,
@@ -58,8 +61,13 @@ export default function SettingsPage() {
   const [defaultCurrency, setDefaultCurrency] = useState(settings.defaultCurrency);
 
   useEffect(() => {
+    useAuthStore.getState().initAuth();
+    if (!useAuthStore.getState().currentUser) {
+      router.replace('/');
+      return;
+    }
     initFromStorage();
-  }, [initFromStorage]);
+  }, [initFromStorage, router]);
 
   useEffect(() => {
     setDesignerName(settings.designerName);

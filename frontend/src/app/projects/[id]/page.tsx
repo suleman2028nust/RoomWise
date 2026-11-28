@@ -4,6 +4,7 @@ import React, { use, useEffect, useState, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRoomStore } from '@/store/roomStore';
+import { useAuthStore } from '@/store/authStore';
 import AppHeader from '@/components/navigation/AppHeader';
 import AppFooter from '@/components/navigation/AppFooter';
 import RoomViewport from '@/components/studio/RoomViewport';
@@ -42,6 +43,11 @@ function ProjectDetailContent({ params }: ProjectDetailPageProps) {
   } = useRoomStore();
 
   useEffect(() => {
+    useAuthStore.getState().initAuth();
+    if (!useAuthStore.getState().currentUser) {
+      router.replace('/');
+      return;
+    }
     initFromStorage();
   }, [initFromStorage]);
 

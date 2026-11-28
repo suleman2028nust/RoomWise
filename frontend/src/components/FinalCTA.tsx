@@ -1,10 +1,21 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { useRoomStore } from "@/store/roomStore";
+import { useAuthStore } from "@/store/authStore";
 
 export default function FinalCTA() {
-  const openStudio = useRoomStore((state) => state.openStudio);
+  const router = useRouter();
+  const currentUser = useAuthStore((state) => state.currentUser);
+  const openAuthModal = useAuthStore((state) => state.openAuthModal);
+
+  const handleStartDesigning = () => {
+    if (currentUser) {
+      router.push("/projects");
+    } else {
+      openAuthModal("login");
+    }
+  };
 
   return (
     <section
@@ -40,7 +51,7 @@ export default function FinalCTA() {
         >
           <button
             type="button"
-            onClick={() => openStudio()}
+            onClick={handleStartDesigning}
             className="rwb font-sans text-base font-medium bg-[#F4F1EA] text-[#161513] px-9 py-4.5 rounded-full border-0 cursor-pointer shadow-lg hover:scale-105 active:scale-95 transition-transform focus-visible:ring-2 focus-visible:ring-[#F4F1EA] focus-visible:ring-offset-2 focus-visible:ring-offset-[#161513]"
           >
             Start Designing

@@ -22,6 +22,9 @@ import {
   HelpCircle,
   Save,
   CheckCircle2,
+  ChevronDown,
+  Copy,
+  FolderOpen,
 } from 'lucide-react';
 
 export default function RoomWiseStudio() {
@@ -30,6 +33,10 @@ export default function RoomWiseStudio() {
     closeStudio,
     activeProjectId,
     activeProjectName,
+    projects,
+    loadProject,
+    createProject,
+    saveAsNewProject,
     renameProject,
     saveCurrentProject,
     room,
@@ -55,6 +62,13 @@ export default function RoomWiseStudio() {
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [titleInput, setTitleInput] = useState(activeProjectName);
   const [savedBanner, setSavedBanner] = useState(false);
+  const [isProjectMenuOpen, setIsProjectMenuOpen] = useState(false);
+  const [isNewInteriorOpen, setIsNewInteriorOpen] = useState(false);
+  const [newInteriorName, setNewInteriorName] = useState('New Living Room');
+  const [newInteriorType, setNewInteriorType] = useState('Living room');
+  const [newInteriorWidth, setNewInteriorWidth] = useState(5.5);
+  const [newInteriorLength, setNewInteriorLength] = useState(6.0);
+  const [newInteriorHeight, setNewInteriorHeight] = useState(2.8);
 
   if (!isStudioOpen) return null;
 
@@ -88,6 +102,36 @@ export default function RoomWiseStudio() {
     setTimeout(() => setSavedBanner(false), 2000);
   };
 
+  const handleClose = () => {
+    closeStudio();
+    // If opened from /studio route, navigate to projects instead of showing blank fallback
+    if (typeof window !== 'undefined' && window.location.pathname === '/studio') {
+      window.location.href = '/projects';
+    }
+  };
+
+  const handleSaveAsNew = () => {
+    saveAsNewProject();
+    setIsProjectMenuOpen(false);
+    setSavedBanner(true);
+    setTimeout(() => setSavedBanner(false), 2000);
+  };
+
+  const handleCreateNewInterior = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newInteriorName.trim()) return;
+    saveCurrentProject();
+    createProject({
+      name: newInteriorName.trim(),
+      roomType: newInteriorType,
+      width: Number(newInteriorWidth),
+      length: Number(newInteriorLength),
+      height: Number(newInteriorHeight),
+    });
+    setIsNewInteriorOpen(false);
+    setIsProjectMenuOpen(false);
+  };
+
   return (
     <div
       role="dialog"
@@ -103,33 +147,118 @@ export default function RoomWiseStudio() {
           </span>
           <span className="w-1.5 h-1.5 rounded-full bg-[#B5744C]" />
 
-          {/* Project Title with inline rename */}
-          {isEditingTitle ? (
-            <input
-              type="text"
-              value={titleInput}
-              autoFocus
-              onChange={(e) => setTitleInput(e.target.value)}
-              onBlur={handleTitleSubmit}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') handleTitleSubmit();
-                if (e.key === 'Escape') setIsEditingTitle(false);
-              }}
-              className="bg-white border border-[#161513]/20 rounded px-2 py-0.5 text-xs font-semibold text-[#161513] focus:outline-none focus:ring-1 focus:ring-[#B5744C]"
-            />
-          ) : (
+          {/* Project Title with inline rename & saved interiors switcher */}
+          <div className="relative flex items-center gap-1">
+            {isEditingTitle ? (
+              <input
+                type="text"
+                value={titleInput}
+                autoFocus
+                onChange={(e) => setTitleInput(e.target.value)}
+                onBlur={handleTitleSubmit}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleTitleSubmit();
+                  if (e.key === 'Escape') setIsEditingTitle(false);
+                }}
+                className="bg-white border border-[#161513]/20 rounded px-2 py-0.5 text-xs font-semibold text-[#161513] focus:outline-none focus:ring-1 focus:ring-[#B5744C]"
+              />
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setTitleInput(activeProjectName);
+                  setIsEditingTitle(true);
+                }}
+                className="font-sans text-xs tracking-wider uppercase text-[#596034] font-semibold hover:underline cursor-pointer flex items-center gap-1.5"
+                title="Click to rename project"
+              >
+                <span>{activeProjectName}</span>
+              </button>
+            )}
+
             <button
               type="button"
-              onClick={() => {
-                setTitleInput(activeProjectName);
-                setIsEditingTitle(true);
-              }}
-              className="font-sans text-xs tracking-wider uppercase text-[#596034] font-semibold hover:underline cursor-pointer flex items-center gap-1.5"
-              title="Click to rename project"
+              onClick={() => setIsProjectMenuOpen((prev) => !prev)}
+              className="p-1 rounded-full hover:bg-black/5 text-[#4A453D] hover:text-[#161513] cursor-pointer transition-colors flex items-center gap-1 text-[11px] font-medium"
+              title="Switch or create interiors"
             >
-              <span>{activeProjectName}</span>
+              <ChevronDown className="w-3.5 h-3.5" />
+              <span className="hidden xl:inline text-[11px] text-[#4A453D]">
+                ({projects.length})
+              </span>
             </button>
-          )}
+
+            {isProjectMenuOpen && (
+              <>
+                <div
+                  className="fixed inset-0 z-40"
+                  onClick={() => setIsProjectMenuOpen(false)}
+                />
+                <div className="absolute left-0 top-full mt-2 w-72 bg-[#F4F1EA] border border-[#161513]/15 rounded-2xl shadow-2xl z-50 overflow-hidden">
+                  <div className="px-3.5 py-2.5 border-b border-[#161513]/10 flex items-center justify-between bg-[#EFECE3]">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-[#596034] flex items-center gap-1.5">
+                      <FolderOpen className="w-3.5 h-3.5" />
+                      Saved Interiors ({projects.length})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNewInteriorName(`Interior ${projects.length + 1}`);
+                        setIsNewInteriorOpen(true);
+                        setIsProjectMenuOpen(false);
+                      }}
+                      className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[#161513] text-[#F4F1EA] hover:bg-[#B5744C] transition-colors flex items-center gap-1 cursor-pointer"
+                    >
+                      <Plus className="w-3 h-3" />
+                      <span>New</span>
+                    </button>
+                  </div>
+
+                  <div className="max-h-60 overflow-y-auto divide-y divide-[#161513]/5">
+                    {projects.map((p) => {
+                      const isActive = p.id === activeProjectId;
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => {
+                            if (!isActive) {
+                              loadProject(p.id);
+                            }
+                            setIsProjectMenuOpen(false);
+                          }}
+                          className={`w-full text-left px-3.5 py-2.5 flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                            isActive ? 'bg-[#B5744C]/10' : 'hover:bg-black/5'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <div className="text-xs font-semibold text-[#161513] truncate flex items-center gap-1.5">
+                              <span>{p.name}</span>
+                            </div>
+                            <div className="text-[11px] text-[#4A453D] font-mono">
+                              {p.room.width}m × {p.room.length}m · {p.furniture.length} items
+                            </div>
+                          </div>
+                          {isActive && <Check className="w-3.5 h-3.5 text-[#B5744C] shrink-0" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="p-2 border-t border-[#161513]/10 bg-[#EFECE3]/60">
+                    <button
+                      type="button"
+                      onClick={handleSaveAsNew}
+                      className="w-full py-2 px-3 rounded-xl bg-white border border-[#161513]/10 hover:border-[#B5744C] text-xs font-medium text-[#161513] flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                    >
+                      <Copy className="w-3.5 h-3.5 text-[#596034]" />
+                      <span>Save Current as New Interior</span>
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
 
           {/* Backend Health Indicator */}
           <div
@@ -161,8 +290,21 @@ export default function RoomWiseStudio() {
           </span>
         </div>
 
-        {/* Right Actions: Save, Reset & Exit */}
+        {/* Right Actions: New Interior, Save, Reset & Exit */}
         <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              setNewInteriorName(`Interior ${projects.length + 1}`);
+              setIsNewInteriorOpen(true);
+            }}
+            className="text-xs font-medium px-3 py-1.5 rounded-full bg-[#161513] text-[#F4F1EA] hover:bg-[#B5744C] flex items-center gap-1.5 cursor-pointer transition-colors shadow-2xs"
+            title="Create a new interior without losing this one"
+          >
+            <Plus className="w-3.5 h-3.5 text-[#DEC8A8]" />
+            <span className="hidden sm:inline">New Interior</span>
+          </button>
+
           <button
             type="button"
             onClick={handleManualSave}
@@ -192,7 +334,7 @@ export default function RoomWiseStudio() {
 
           <button
             type="button"
-            onClick={closeStudio}
+            onClick={handleClose}
             aria-label="Close studio"
             className="w-9 h-9 rounded-full border border-[#161513]/15 flex items-center justify-center hover:bg-black/5 transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-[#B5744C]"
           >
@@ -549,6 +691,130 @@ export default function RoomWiseStudio() {
                     className="py-2 px-5 rounded-lg bg-[#161513] text-[#F4F1EA] hover:bg-[#B5744C] text-xs font-semibold cursor-pointer transition-colors"
                   >
                     Add Opening
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Modal for Creating a New Interior */}
+      <AnimatePresence>
+        {isNewInteriorOpen && (
+          <div className="fixed inset-0 z-50 bg-[#161513]/40 backdrop-blur-xs flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-[#F4F1EA] rounded-2xl border border-[#161513]/15 max-w-md w-full p-6 shadow-2xl"
+            >
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="font-display font-medium text-lg m-0">Create New Interior</h3>
+                <button
+                  type="button"
+                  onClick={() => setIsNewInteriorOpen(false)}
+                  className="p-1 rounded-full hover:bg-black/5 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <form onSubmit={handleCreateNewInterior} className="space-y-4 text-xs">
+                <div>
+                  <label className="block font-semibold mb-1.5 uppercase tracking-wider text-[11px] text-[#596034]">
+                    Interior Name
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={newInteriorName}
+                    onChange={(e) => setNewInteriorName(e.target.value)}
+                    placeholder="e.g., Guest Bedroom, Cozy Lounge"
+                    className="w-full bg-white border border-[#161513]/20 rounded-lg p-2.5 text-xs focus:ring-1 focus:ring-[#B5744C] outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-semibold mb-1.5 uppercase tracking-wider text-[11px] text-[#596034]">
+                    Room Type
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {['Bedroom', 'Living room', 'Study / Home Office', 'Kids room'].map((t) => (
+                      <button
+                        key={t}
+                        type="button"
+                        onClick={() => setNewInteriorType(t)}
+                        className={`py-2 px-3 rounded-lg border text-left font-medium transition-all cursor-pointer ${
+                          newInteriorType === t
+                            ? 'bg-[#161513] text-[#F4F1EA] border-[#161513]'
+                            : 'bg-white border-[#161513]/15 text-[#161513]'
+                        }`}
+                      >
+                        {t}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2.5">
+                  <div>
+                    <label className="block font-semibold mb-1 uppercase tracking-wider text-[11px] text-[#596034]">
+                      Width (m)
+                    </label>
+                    <input
+                      type="number"
+                      step={0.1}
+                      min={2.5}
+                      max={15}
+                      value={newInteriorWidth}
+                      onChange={(e) => setNewInteriorWidth(Number(e.target.value))}
+                      className="w-full bg-white border border-[#161513]/20 rounded-lg p-2 font-mono text-xs focus:ring-1 focus:ring-[#B5744C] outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1 uppercase tracking-wider text-[11px] text-[#596034]">
+                      Length (m)
+                    </label>
+                    <input
+                      type="number"
+                      step={0.1}
+                      min={2.5}
+                      max={15}
+                      value={newInteriorLength}
+                      onChange={(e) => setNewInteriorLength(Number(e.target.value))}
+                      className="w-full bg-white border border-[#161513]/20 rounded-lg p-2 font-mono text-xs focus:ring-1 focus:ring-[#B5744C] outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1 uppercase tracking-wider text-[11px] text-[#596034]">
+                      Height (m)
+                    </label>
+                    <input
+                      type="number"
+                      step={0.1}
+                      min={2.0}
+                      max={5.0}
+                      value={newInteriorHeight}
+                      onChange={(e) => setNewInteriorHeight(Number(e.target.value))}
+                      className="w-full bg-white border border-[#161513]/20 rounded-lg p-2 font-mono text-xs focus:ring-1 focus:ring-[#B5744C] outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="pt-3 flex items-center justify-end gap-2 border-t border-[#161513]/10">
+                  <button
+                    type="button"
+                    onClick={() => setIsNewInteriorOpen(false)}
+                    className="py-2 px-4 rounded-lg border border-[#161513]/20 hover:bg-black/5 text-xs font-medium cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="py-2 px-5 rounded-lg bg-[#161513] text-[#F4F1EA] hover:bg-[#B5744C] text-xs font-semibold cursor-pointer transition-colors"
+                  >
+                    Create &amp; Open
                   </button>
                 </div>
               </form>

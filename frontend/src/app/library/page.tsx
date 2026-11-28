@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useRoomStore } from '@/store/roomStore';
+import { useAuthStore } from '@/store/authStore';
 import { DESIGN_CONCEPTS } from '@/data/designConcepts';
 import { DesignConcept } from '@/types/roomwise';
 import AppHeader from '@/components/navigation/AppHeader';
@@ -23,6 +24,13 @@ import {
 export default function DesignLibraryPage() {
   const router = useRouter();
   const { applyDesignConcept, createProject, openStudio } = useRoomStore();
+
+  useEffect(() => {
+    useAuthStore.getState().initAuth();
+    if (!useAuthStore.getState().currentUser) {
+      router.replace('/');
+    }
+  }, [router]);
 
   const [selectedStyle, setSelectedStyle] = useState<string>('All');
   const [appliedConceptId, setAppliedConceptId] = useState<string | null>(null);

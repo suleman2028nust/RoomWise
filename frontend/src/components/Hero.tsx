@@ -1,13 +1,24 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { motion, useScroll, useTransform } from "framer-motion";
-import { useRoomStore } from "@/store/roomStore";
+import { useAuthStore } from "@/store/authStore";
 
 export default function Hero() {
-  const openStudio = useRoomStore((state) => state.openStudio);
+  const router = useRouter();
+  const currentUser = useAuthStore((state) => state.currentUser);
+  const openAuthModal = useAuthStore((state) => state.openAuthModal);
   const { scrollY } = useScroll();
   const overlayOpacity = useTransform(scrollY, [0, 650], [0.7, 0.06]);
   const imgScale = useTransform(scrollY, [0, 900], [1.1, 1]);
+
+  const handleStartDesigning = () => {
+    if (currentUser) {
+      router.push("/projects");
+    } else {
+      openAuthModal("login");
+    }
+  };
 
   return (
     <section
@@ -82,7 +93,7 @@ export default function Hero() {
             >
               <button
                 type="button"
-                onClick={() => openStudio()}
+                onClick={handleStartDesigning}
                 className="rwb font-sans text-[15px] font-medium px-7 py-[15px] rounded-full bg-[#F4F1EA] text-[#161513] border-0 cursor-pointer hover:scale-105 active:scale-95 transition-transform focus-visible:ring-2 focus-visible:ring-[#F4F1EA] focus-visible:ring-offset-2 focus-visible:ring-offset-[#161513] shadow-md"
               >
                 Design Your Room
@@ -95,21 +106,6 @@ export default function Hero() {
               </a>
             </motion.div>
           </div>
-
-          {/* This Room Floating Spec Card */}
-          <motion.div
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.8, delay: 0.4, ease: [0.16, 1, 0.3, 1] }}
-            className="font-sans text-[14px] leading-[1.6] border border-[rgba(244,241,234,0.35)] p-4 sm:p-5 backdrop-blur-[8px] bg-[rgba(12,11,10,0.35)] min-w-[240px] rounded-none shadow-xl"
-          >
-            <div className="opacity-70 text-[12px] tracking-[0.12em] uppercase mb-1">
-              This room
-            </div>
-            <div>6 items placed · 0 conflicts</div>
-            <div>0.9 m clear walking space</div>
-            <div>Estimated Rs 412,000</div>
-          </motion.div>
         </div>
       </div>
     </section>

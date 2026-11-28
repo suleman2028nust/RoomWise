@@ -1,16 +1,15 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { motion, useScroll, useSpring } from "framer-motion";
-import { useRoomStore } from "@/store/roomStore";
+import { useAuthStore } from "@/store/authStore";
 
 const NAV_ITEMS = [
   { name: "Explore", href: "#story", id: "story", isRoute: false },
-  { name: "How It Works", href: "#how", id: "how", isRoute: false },
-  { name: "Projects", href: "/projects", id: "projects", isRoute: true },
-  { name: "Library", href: "/library", id: "library", isRoute: true },
   { name: "Features", href: "#features", id: "features", isRoute: false },
+  { name: "How It Works", href: "#how", id: "how", isRoute: false },
   { name: "About", href: "#faq", id: "faq", isRoute: false },
 ];
 
@@ -22,12 +21,27 @@ export default function Navbar() {
     mass: 0.4,
   });
 
+  const router = useRouter();
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [activeSection, setActiveSection] = useState("story");
   const [hoveredNav, setHoveredNav] = useState<string | null>(null);
   const [isMobile, setIsMobile] = useState(false);
-  const openStudio = useRoomStore((state) => state.openStudio);
+  const currentUser = useAuthStore((state) => state.currentUser);
+  const initAuth = useAuthStore((state) => state.initAuth);
+  const openAuthModal = useAuthStore((state) => state.openAuthModal);
+
+  useEffect(() => {
+    initAuth();
+  }, [initAuth]);
+
+  const handleStartDesigning = () => {
+    if (currentUser) {
+      router.push("/projects");
+    } else {
+      openAuthModal("login");
+    }
+  };
 
   useEffect(() => {
     const handleScroll = () => {
@@ -176,7 +190,7 @@ export default function Navbar() {
           <div className="flex items-center gap-3">
             <button
               type="button"
-              onClick={() => openStudio()}
+              onClick={handleStartDesigning}
               style={{
                 backgroundColor: scrolled ? "#161513" : "#F4F1EA",
                 color: scrolled ? "#F4F1EA" : "#161513",

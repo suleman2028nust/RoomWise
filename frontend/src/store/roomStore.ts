@@ -19,6 +19,7 @@ import { generateAIDesign, checkBackendHealth } from '@/lib/roomwiseApi';
 export interface RoomState {
   // Studio UI state
   isStudioOpen: boolean;
+  hasInitialized: boolean;
   activeView: '3d' | '2d';
   backendOnline: boolean | null;
 
@@ -91,6 +92,7 @@ export interface RoomState {
   }) => string;
   loadProject: (id: string) => boolean;
   saveCurrentProject: (updates?: Partial<RoomProject>) => void;
+  saveAsNewProject: (name?: string) => string;
   renameProject: (id: string, name: string) => void;
   duplicateProject: (id: string) => string;
   deleteProject: (id: string) => void;
@@ -293,11 +295,28 @@ const DEFAULT_PROJECTS: RoomProject[] = [
   },
 ];
 
-// Storage keys
+// Storage keys — base (legacy / user-scoped)
 const STORAGE_KEY = 'roomwise_project_v1';
 const PROJECTS_STORAGE_KEY = 'roomwise_projects_v2';
+const ACTIVE_PROJECT_STORAGE_KEY = 'roomwise_active_project_v1';
 const SETTINGS_STORAGE_KEY = 'roomwise_settings_v1';
 const ACTIVITY_STORAGE_KEY = 'roomwise_activity_v1';
+
+// Per-user key helpers
+function getUserId(): string {
+  // Avoid circular dep by reading from localStorage directly
+  if (typeof window === 'undefined') return 'guest';
+  try {
+    const session = localStorage.getItem('roomwise_session_v1');
+    return session ? JSON.parse(session) : 'guest';
+  } catch {
+    return 'guest';
+  }
+}
+const projectsKey = (uid: string) => `roomwise_projects_v2_${uid}`;
+const activeKey = (uid: string) => `roomwise_active_project_v1_${uid}`;
+const settingsKey = (uid: string) => `roomwise_settings_v1_${uid}`;
+const activityKey = (uid: string) => `roomwise_activity_v1_${uid}`;
 
 function safeStorageGet<T>(key: string): T | null {
   if (typeof window === 'undefined') return null;
@@ -318,8 +337,21 @@ function safeStorageSet<T>(key: string, value: T): void {
   }
 }
 
+/** Save projects list to the current user's scoped key */
+function saveProjectsToStorage(projects: RoomProject[]): void {
+  const uid = getUserId();
+  safeStorageSet(uid !== 'guest' ? projectsKey(uid) : PROJECTS_STORAGE_KEY, projects);
+}
+
+/** Save active project id to the current user's scoped key */
+function saveActiveToStorage(id: string): void {
+  const uid = getUserId();
+  safeStorageSet(uid !== 'guest' ? activeKey(uid) : ACTIVE_PROJECT_STORAGE_KEY, id);
+}
+
 export const useRoomStore = create<RoomState>((set, get) => ({
   isStudioOpen: false,
+  hasInitialized: false,
   activeView: '3d',
   backendOnline: null,
 
@@ -373,23 +405,51 @@ export const useRoomStore = create<RoomState>((set, get) => ({
   previousFurniture: null,
 
   initFromStorage: () => {
+    if (get().hasInitialized) return;
+
+    const uid = getUserId();
+    const pKey = uid !== 'guest' ? projectsKey(uid) : PROJECTS_STORAGE_KEY;
+    const aKey = uid !== 'guest' ? activeKey(uid) : ACTIVE_PROJECT_STORAGE_KEY;
+    const sKey = uid !== 'guest' ? settingsKey(uid) : SETTINGS_STORAGE_KEY;
+    const acKey = uid !== 'guest' ? activityKey(uid) : ACTIVITY_STORAGE_KEY;
+
     // 1. Load Settings
-    const savedSettings = safeStorageGet<AppSettings>(SETTINGS_STORAGE_KEY);
+    const savedSettings = safeStorageGet<AppSettings>(sKey);
     if (savedSettings) {
       set({ settings: { ...DEFAULT_SETTINGS, ...savedSettings } });
     }
 
     // 2. Load Activity History
-    const savedActivities = safeStorageGet<ActivityItem[]>(ACTIVITY_STORAGE_KEY);
+    const savedActivities = safeStorageGet<ActivityItem[]>(acKey);
     if (savedActivities && Array.isArray(savedActivities)) {
       set({ activityHistory: savedActivities });
     }
 
-    // 3. Load Projects
-    const savedProjects = safeStorageGet<RoomProject[]>(PROJECTS_STORAGE_KEY);
-    if (savedProjects && Array.isArray(savedProjects) && savedProjects.length > 0) {
-      const activeProj = savedProjects[0];
+    // 3. Load Projects (user-scoped key first, then legacy global key for test user migration)
+    let savedProjects = safeStorageGet<RoomProject[]>(pKey);
+    if (!savedProjects || savedProjects.length === 0) {
+      // For test user: migrate old unscoped data on first login
+      if (uid === 'user-test') {
+        const legacyProjects = safeStorageGet<RoomProject[]>(PROJECTS_STORAGE_KEY);
+        if (legacyProjects && legacyProjects.length > 0) {
+          savedProjects = legacyProjects;
+          safeStorageSet(pKey, savedProjects);
+        }
+      }
+    }
+
+    if (savedProjects && Array.isArray(savedProjects)) {
+      if (savedProjects.length === 0) {
+        set({ hasInitialized: true, projects: [] });
+        return;
+      }
+      const savedActiveId = safeStorageGet<string>(aKey);
+      const activeProj =
+        (savedActiveId && savedProjects.find((p) => p.id === savedActiveId)) ||
+        savedProjects[0];
+
       set({
+        hasInitialized: true,
         projects: savedProjects,
         activeProjectId: activeProj.id,
         activeProjectName: activeProj.name,
@@ -399,44 +459,70 @@ export const useRoomStore = create<RoomState>((set, get) => ({
         preferences: activeProj.preferences,
         activePalette: activeProj.activePalette,
       });
+      safeStorageSet(aKey, activeProj.id);
       return;
     }
 
-    // 4. Backwards compatibility with single-project storage (v1)
-    const legacyState = safeStorageGet<Partial<RoomState>>(STORAGE_KEY);
-    if (legacyState && legacyState.room) {
-      const legacyProject: RoomProject = {
-        id: DEFAULT_PROJECT_ID,
-        name: 'Master Suite Sanctuary',
-        description: 'Restored from local workspace session.',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        room: legacyState.room,
-        openings: legacyState.openings || DEFAULT_OPENINGS,
-        furniture: legacyState.furniture || INITIAL_FURNITURE,
-        preferences: legacyState.preferences || {
-          roomType: 'Bedroom',
-          style: 'Warm Minimalist',
-          brief: 'A calm, cosy master bedroom with warm earth tones, spacious circulation.',
-        },
-        activePalette: legacyState.activePalette || DEFAULT_PALETTE,
-        thumbnail: DEFAULT_PROJECTS[0].thumbnail,
-        isFavorite: true,
-      };
+    // 4. Backwards compatibility with single-project storage (v1) — only for test/guest
+    if (uid === 'user-test' || uid === 'guest') {
+      const legacyState = safeStorageGet<Partial<RoomState>>(STORAGE_KEY);
+      if (legacyState && legacyState.room) {
+        const legacyProject: RoomProject = {
+          id: DEFAULT_PROJECT_ID,
+          name: 'Master Suite Sanctuary',
+          description: 'Restored from local workspace session.',
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          room: legacyState.room,
+          openings: legacyState.openings || DEFAULT_OPENINGS,
+          furniture: legacyState.furniture || INITIAL_FURNITURE,
+          preferences: legacyState.preferences || {
+            roomType: 'Bedroom',
+            style: 'Warm Minimalist',
+            brief: 'A calm, cosy master bedroom with warm earth tones, spacious circulation.',
+          },
+          activePalette: legacyState.activePalette || DEFAULT_PALETTE,
+          thumbnail: DEFAULT_PROJECTS[0].thumbnail,
+          isFavorite: true,
+        };
 
-      const projects = [legacyProject, DEFAULT_PROJECTS[1]];
+        const projects = [legacyProject, DEFAULT_PROJECTS[1]];
+        set({
+          hasInitialized: true,
+          projects,
+          activeProjectId: legacyProject.id,
+          activeProjectName: legacyProject.name,
+          room: legacyProject.room,
+          openings: legacyProject.openings,
+          furniture: legacyProject.furniture,
+          preferences: legacyProject.preferences,
+          activePalette: legacyProject.activePalette,
+        });
+        safeStorageSet(pKey, projects);
+        safeStorageSet(aKey, legacyProject.id);
+        return;
+      }
+
+      // First-ever visit for test/guest: seed default projects under test profile
+      safeStorageSet(pKey, DEFAULT_PROJECTS);
+      safeStorageSet(aKey, DEFAULT_PROJECT_ID);
       set({
-        projects,
-        activeProjectId: legacyProject.id,
-        activeProjectName: legacyProject.name,
-        room: legacyProject.room,
-        openings: legacyProject.openings,
-        furniture: legacyProject.furniture,
-        preferences: legacyProject.preferences,
-        activePalette: legacyProject.activePalette,
+        hasInitialized: true,
+        projects: DEFAULT_PROJECTS,
+        activeProjectId: DEFAULT_PROJECTS[0].id,
+        activeProjectName: DEFAULT_PROJECTS[0].name,
+        room: DEFAULT_PROJECTS[0].room,
+        openings: DEFAULT_PROJECTS[0].openings,
+        furniture: DEFAULT_PROJECTS[0].furniture,
+        preferences: DEFAULT_PROJECTS[0].preferences,
+        activePalette: DEFAULT_PROJECTS[0].activePalette,
       });
-      safeStorageSet(PROJECTS_STORAGE_KEY, projects);
+      return;
     }
+
+    // First-ever visit for a newly created user: start with an empty projects list
+    safeStorageSet(pKey, []);
+    set({ hasInitialized: true, projects: [] });
   },
 
   openStudio: () => {
@@ -776,8 +862,10 @@ export const useRoomStore = create<RoomState>((set, get) => ({
 
     set((state) => {
       const updatedProjects = [newProject, ...state.projects];
-      safeStorageSet(PROJECTS_STORAGE_KEY, updatedProjects);
+      saveProjectsToStorage(updatedProjects);
+      saveActiveToStorage(id);
       return {
+        hasInitialized: true,
         projects: updatedProjects,
         activeProjectId: id,
         activeProjectName: name,
@@ -790,6 +878,8 @@ export const useRoomStore = create<RoomState>((set, get) => ({
         proposedDesign: null,
         validationReport: null,
         isPreviewing: false,
+        previousFurniture: null,
+        generationError: null,
       };
     });
 
@@ -805,8 +895,12 @@ export const useRoomStore = create<RoomState>((set, get) => ({
   },
 
   loadProject: (id: string) => {
-    const { projects } = get();
-    const proj = projects.find((p) => p.id === id);
+    get().initFromStorage();
+    const { projects, activeProjectId } = get();
+    if (activeProjectId && activeProjectId !== id) {
+      get().saveCurrentProject();
+    }
+    const proj = get().projects.find((p) => p.id === id);
     if (!proj) return false;
 
     set({
@@ -821,9 +915,11 @@ export const useRoomStore = create<RoomState>((set, get) => ({
       proposedDesign: null,
       validationReport: null,
       isPreviewing: false,
+      previousFurniture: null,
       generationError: null,
     });
 
+    saveActiveToStorage(proj.id);
     safeStorageSet(STORAGE_KEY, {
       room: proj.room,
       openings: proj.openings,
@@ -836,32 +932,101 @@ export const useRoomStore = create<RoomState>((set, get) => ({
   },
 
   saveCurrentProject: (updates) => {
-    const { activeProjectId, room, openings, furniture, preferences, activePalette, projects } = get();
+    const { activeProjectId, activeProjectName, room, openings, furniture, preferences, activePalette, projects } = get();
+    const now = new Date().toISOString();
+    const exists = projects.some((p) => p.id === activeProjectId);
 
-    const updatedProjects = projects.map((p) => {
-      if (p.id === activeProjectId) {
-        return {
-          ...p,
-          ...updates,
-          room,
-          openings,
-          furniture,
-          preferences,
-          activePalette,
-          updatedAt: new Date().toISOString(),
-        };
-      }
-      return p;
-    });
+    const updatedProjects = exists
+      ? projects.map((p) =>
+          p.id === activeProjectId
+            ? {
+                ...p,
+                ...updates,
+                room,
+                openings,
+                furniture,
+                preferences,
+                activePalette,
+                updatedAt: now,
+              }
+            : p,
+        )
+      : [
+          {
+            id: activeProjectId,
+            name: activeProjectName,
+            description: `Custom ${preferences.roomType} layout created in RoomWise.`,
+            createdAt: now,
+            updatedAt: now,
+            room,
+            openings,
+            furniture,
+            preferences,
+            activePalette,
+            thumbnail: DEFAULT_PROJECTS[0].thumbnail,
+            isFavorite: false,
+            ...updates,
+          },
+          ...projects,
+        ];
 
     set({ projects: updatedProjects });
-    safeStorageSet(PROJECTS_STORAGE_KEY, updatedProjects);
+    saveProjectsToStorage(updatedProjects);
+    saveActiveToStorage(activeProjectId);
+  },
+
+  saveAsNewProject: (customName) => {
+    get().saveCurrentProject();
+    const { activeProjectName, room, openings, furniture, preferences, activePalette, projects } = get();
+    const id = `project-${Date.now()}`;
+    const now = new Date().toISOString();
+    const name = customName?.trim() || `${activeProjectName} (Copy)`;
+
+    const newProject: RoomProject = {
+      id,
+      name,
+      description: `Saved variation of ${activeProjectName}.`,
+      createdAt: now,
+      updatedAt: now,
+      room: { ...room },
+      openings: openings.map((o) => ({ ...o })),
+      furniture: furniture.map((f) => ({
+        ...f,
+        position: { ...f.position },
+        dimensions: { ...f.dimensions },
+      })),
+      preferences: { ...preferences },
+      activePalette: activePalette.map((p) => ({ ...p })),
+      thumbnail: DEFAULT_PROJECTS[0].thumbnail,
+      isFavorite: false,
+    };
+
+    const updatedProjects = [newProject, ...projects];
+    set({
+      projects: updatedProjects,
+      activeProjectId: id,
+      activeProjectName: name,
+      selectedFurnitureId: null,
+      previousFurniture: null,
+    });
+    saveProjectsToStorage(updatedProjects);
+    saveActiveToStorage(id);
+
+    get().logActivity({
+      type: 'project_created',
+      title: 'Saved As New Interior',
+      description: `Saved "${name}" as a separate interior project.`,
+      projectId: id,
+      projectName: name,
+    });
+
+    return id;
   },
 
   renameProject: (id, name) => {
     set((state) => {
       const updated = state.projects.map((p) => (p.id === id ? { ...p, name, updatedAt: new Date().toISOString() } : p));
-      safeStorageSet(PROJECTS_STORAGE_KEY, updated);
+      saveProjectsToStorage(updated);
       return {
         projects: updated,
         activeProjectName: state.activeProjectId === id ? name : state.activeProjectName,
@@ -886,7 +1051,7 @@ export const useRoomStore = create<RoomState>((set, get) => ({
 
     set((state) => {
       const updated = [clone, ...state.projects];
-      safeStorageSet(PROJECTS_STORAGE_KEY, updated);
+      saveProjectsToStorage(updated);
       return { projects: updated };
     });
 
@@ -904,7 +1069,7 @@ export const useRoomStore = create<RoomState>((set, get) => ({
   deleteProject: (id) => {
     set((state) => {
       const updated = state.projects.filter((p) => p.id !== id);
-      safeStorageSet(PROJECTS_STORAGE_KEY, updated);
+      saveProjectsToStorage(updated);
 
       if (state.activeProjectId === id) {
         const next = updated[0] || DEFAULT_PROJECTS[0];
@@ -926,7 +1091,7 @@ export const useRoomStore = create<RoomState>((set, get) => ({
   toggleFavoriteProject: (id) => {
     set((state) => {
       const updated = state.projects.map((p) => (p.id === id ? { ...p, isFavorite: !p.isFavorite } : p));
-      safeStorageSet(PROJECTS_STORAGE_KEY, updated);
+      saveProjectsToStorage(updated);
       return { projects: updated };
     });
   },
@@ -979,7 +1144,7 @@ export const useRoomStore = create<RoomState>((set, get) => ({
         activityHistory: parsed.activityHistory || get().activityHistory,
       });
 
-      safeStorageSet(PROJECTS_STORAGE_KEY, parsed.projects);
+      saveProjectsToStorage(parsed.projects);
       if (parsed.settings) safeStorageSet(SETTINGS_STORAGE_KEY, parsed.settings);
       if (parsed.activityHistory) safeStorageSet(ACTIVITY_STORAGE_KEY, parsed.activityHistory);
 
