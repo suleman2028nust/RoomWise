@@ -43,6 +43,7 @@ export default function RoomWiseStudio() {
     setRoomDimensions,
     openings,
     addOpening,
+    updateOpening,
     removeOpening,
     addFurnitureFromCatalog,
     backendOnline,
@@ -64,6 +65,7 @@ export default function RoomWiseStudio() {
   const [savedBanner, setSavedBanner] = useState(false);
   const [isProjectMenuOpen, setIsProjectMenuOpen] = useState(false);
   const [isNewInteriorOpen, setIsNewInteriorOpen] = useState(false);
+  const [selectedColorWall, setSelectedColorWall] = useState<'all' | WallOrientation>('all');
   const [newInteriorName, setNewInteriorName] = useState('New Living Room');
   const [newInteriorType, setNewInteriorType] = useState('Living room');
   const [newInteriorWidth, setNewInteriorWidth] = useState(5.5);
@@ -530,48 +532,276 @@ export default function RoomWiseStudio() {
                   </div>
                 </div>
 
+                {/* Room Colors */}
+                <div className="space-y-3 pb-4 border-b border-[#161513]/10">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-xs font-semibold uppercase tracking-wider text-[#596034] m-0">
+                      Room Colors
+                    </h4>
+                    {(room.wallColor || room.wallColors || room.floorColor) && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setRoomDimensions({
+                            wallColor: undefined,
+                            wallColors: undefined,
+                            floorColor: undefined,
+                          })
+                        }
+                        className="text-[11px] text-[#B5744C] hover:underline cursor-pointer"
+                      >
+                        Reset
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Wall Color */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-[#4A453D] font-medium">Walls</span>
+                      <div className="flex items-center gap-1">
+                        {(['all', 'north', 'south', 'west', 'east'] as const).map((w) => (
+                          <button
+                            key={w}
+                            type="button"
+                            onClick={() => setSelectedColorWall(w)}
+                            className={`px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase cursor-pointer transition-colors ${
+                              selectedColorWall === w
+                                ? 'bg-[#161513] text-[#F4F1EA]'
+                                : 'bg-[#161513]/5 text-[#4A453D] hover:bg-[#161513]/15'
+                            }`}
+                            title={w === 'all' ? 'All walls' : `${w} wall`}
+                          >
+                            {w === 'all' ? 'All' : w.charAt(0)}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    {(() => {
+                      const activeWallHex =
+                        selectedColorWall === 'all'
+                          ? room.wallColor || '#E9DFD0'
+                          : room.wallColors?.[selectedColorWall] || room.wallColor || '#E9DFD0';
+                      const applyWallHex = (hex: string) => {
+                        if (selectedColorWall === 'all') {
+                          setRoomDimensions({ wallColor: hex, wallColors: undefined });
+                        } else {
+                          setRoomDimensions({
+                            wallColors: { ...(room.wallColors || {}), [selectedColorWall]: hex },
+                          });
+                        }
+                      };
+                      return (
+                        <div className="flex items-center gap-2 flex-wrap">
+                          {['#E9DFD0', '#F4F1EA', '#D8CFC2', '#C9D1C8', '#C6D4DF', '#DFC7B8', '#3B3834'].map((hex) => (
+                            <button
+                              key={`wall-${hex}`}
+                              type="button"
+                              onClick={() => applyWallHex(hex)}
+                              className={`w-6 h-6 rounded-full border-2 cursor-pointer transition-transform hover:scale-110 ${
+                                activeWallHex === hex
+                                  ? 'border-[#161513] scale-110'
+                                  : 'border-[#161513]/15'
+                              }`}
+                              style={{ backgroundColor: hex }}
+                              title={`Wall color ${hex}`}
+                            />
+                          ))}
+                          <label
+                            className="w-6 h-6 rounded-full border border-[#161513]/25 bg-gradient-to-tr from-[#B5744C] via-[#DEC8A8] to-[#596034] cursor-pointer flex items-center justify-center overflow-hidden hover:scale-110 transition-transform"
+                            title="Custom wall color"
+                          >
+                            <input
+                              type="color"
+                              value={activeWallHex}
+                              onChange={(e) => applyWallHex(e.target.value)}
+                              className="opacity-0 w-0 h-0"
+                            />
+                          </label>
+                        </div>
+                      );
+                    })()}
+                  </div>
+
+                  {/* Floor Color */}
+                  <div className="space-y-1.5">
+                    <div className="flex justify-between text-xs">
+                      <span className="text-[#4A453D] font-medium">Floor</span>
+                      <span className="font-mono text-[11px] text-[#596034]">
+                        {room.floorColor || '#E8DFC8'}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {['#E8DFC8', '#D9C4A5', '#B99873', '#8C6D4F', '#D4D0C8', '#A8A39A', '#564E46'].map((hex) => (
+                        <button
+                          key={`floor-${hex}`}
+                          type="button"
+                          onClick={() => setRoomDimensions({ floorColor: hex })}
+                          className={`w-6 h-6 rounded-full border-2 cursor-pointer transition-transform hover:scale-110 ${
+                            (room.floorColor || '#E8DFC8') === hex
+                              ? 'border-[#161513] scale-110'
+                              : 'border-[#161513]/15'
+                          }`}
+                          style={{ backgroundColor: hex }}
+                          title={`Floor color ${hex}`}
+                        />
+                      ))}
+                      <label
+                        className="w-6 h-6 rounded-full border border-[#161513]/25 bg-gradient-to-tr from-[#8C6D4F] via-[#E8DFC8] to-[#564E46] cursor-pointer flex items-center justify-center overflow-hidden hover:scale-110 transition-transform"
+                        title="Custom floor color"
+                      >
+                        <input
+                          type="color"
+                          value={room.floorColor || '#E8DFC8'}
+                          onChange={(e) => setRoomDimensions({ floorColor: e.target.value })}
+                          className="opacity-0 w-0 h-0"
+                        />
+                      </label>
+                    </div>
+                  </div>
+                </div>
+
                 {/* Openings (Doors & Windows) */}
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <h4 className="text-xs font-semibold uppercase tracking-wider text-[#596034] m-0">
                       Doors & Windows ({openings.length})
                     </h4>
-                    <button
-                      type="button"
-                      onClick={() => setIsOpeningModalOpen(true)}
-                      className="text-xs text-[#B5744C] font-semibold hover:underline flex items-center gap-1 cursor-pointer"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>Add Opening</span>
-                    </button>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const w = 0.9;
+                          addOpening({
+                            type: 'door',
+                            wall: 'south',
+                            offsetFromCorner: Number(Math.max(0.2, room.width / 2 - w / 2).toFixed(2)),
+                            width: w,
+                          });
+                        }}
+                        className="px-2.5 py-1 rounded-full bg-[#161513] text-[#F4F1EA] hover:bg-[#B5744C] text-[11px] font-medium flex items-center gap-1 cursor-pointer transition-colors"
+                      >
+                        <Plus className="w-3 h-3" />
+                        <span>Door</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const w = 1.4;
+                          addOpening({
+                            type: 'window',
+                            wall: 'north',
+                            offsetFromCorner: Number(Math.max(0.2, room.width / 2 - w / 2).toFixed(2)),
+                            width: w,
+                          });
+                        }}
+                        className="px-2.5 py-1 rounded-full bg-white border border-[#161513]/20 text-[#161513] hover:border-[#B5744C] hover:text-[#B5744C] text-[11px] font-medium flex items-center gap-1 cursor-pointer transition-colors"
+                      >
+                        <Plus className="w-3 h-3" />
+                        <span>Window</span>
+                      </button>
+                    </div>
                   </div>
 
-                  <div className="space-y-2">
-                    {openings.map((op) => (
-                      <div
-                        key={op.id}
-                        className="bg-white/80 p-3 rounded-xl border border-[#161513]/10 flex items-center justify-between text-xs"
-                      >
-                        <div className="flex items-center gap-2">
-                          <span className="capitalize font-semibold text-[#161513]">
-                            {op.type}
-                          </span>
-                          <span className="text-[#4A453D]">on {op.wall} wall</span>
-                          <span className="text-[11px] font-mono text-[#596034]">
-                            ({op.offsetFromCorner}m offset, {op.width}m wide)
-                          </span>
-                        </div>
+                  <p className="text-[11px] text-[#4A453D] m-0">
+                    Tip: You can also use <strong>+ Door</strong> / <strong>+ Window</strong> in the canvas toolbar to click directly on any wall.
+                  </p>
 
-                        <button
-                          type="button"
-                          onClick={() => removeOpening(op.id)}
-                          className="p-1 text-red-500 hover:bg-red-50 rounded cursor-pointer transition-colors"
-                          title="Remove opening"
+                  <div className="space-y-2.5">
+                    {openings.map((op) => {
+                      const wallLen = op.wall === 'north' || op.wall === 'south' ? room.width : room.length;
+                      const maxOffset = Math.max(0.1, Number((wallLen - op.width - 0.1).toFixed(2)));
+                      return (
+                        <div
+                          key={op.id}
+                          className="bg-white/80 p-3 rounded-xl border border-[#161513]/10 space-y-2.5 text-xs"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    ))}
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <span className="capitalize font-semibold text-[#161513]">
+                                {op.type}
+                              </span>
+                              <div className="flex items-center gap-1">
+                                {(['south', 'north', 'west', 'east'] as WallOrientation[]).map((w) => (
+                                  <button
+                                    key={w}
+                                    type="button"
+                                    onClick={() => {
+                                      const nextWallLen = w === 'north' || w === 'south' ? room.width : room.length;
+                                      const nextMax = Math.max(0.1, nextWallLen - op.width - 0.1);
+                                      updateOpening(op.id, {
+                                        wall: w,
+                                        offsetFromCorner: Number(Math.min(op.offsetFromCorner, nextMax).toFixed(2)),
+                                      });
+                                    }}
+                                    className={`px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase cursor-pointer transition-colors ${
+                                      op.wall === w
+                                        ? 'bg-[#161513] text-[#F4F1EA]'
+                                        : 'bg-[#161513]/5 text-[#4A453D] hover:bg-[#161513]/15'
+                                    }`}
+                                    title={`${w} wall`}
+                                  >
+                                    {w.charAt(0)}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => removeOpening(op.id)}
+                              className="p-1 text-red-500 hover:bg-red-50 rounded cursor-pointer transition-colors"
+                              title="Remove opening"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-3">
+                            <div>
+                              <div className="flex justify-between text-[11px] text-[#4A453D] mb-0.5">
+                                <span>Height</span>
+                                <span className="font-mono text-[#596034]">{(op.height ?? (op.type === 'window' ? 1.4 : 2.1)).toFixed(1)}m</span>
+                              </div>
+                              <input
+                                type="range"
+                                min={0.8}
+                                max={room.height}
+                                step={0.1}
+                                value={op.height ?? (op.type === 'window' ? 1.4 : 2.1)}
+                                onChange={(e) =>
+                                  updateOpening(op.id, { height: Number(e.target.value) })
+                                }
+                                className="w-full accent-[#161513] cursor-pointer"
+                              />
+                            </div>
+
+                            <div>
+                              <div className="flex justify-between text-[11px] text-[#4A453D] mb-0.5">
+                                <span>Width</span>
+                                <span className="font-mono text-[#596034]">{op.width.toFixed(1)}m</span>
+                              </div>
+                              <input
+                                type="range"
+                                min={0.6}
+                                max={Math.min(2.8, Number((wallLen - 0.2).toFixed(1)))}
+                                step={0.1}
+                                value={op.width}
+                                onChange={(e) => {
+                                  const nextW = Number(e.target.value);
+                                  const nextMax = Math.max(0.1, wallLen - nextW - 0.1);
+                                  updateOpening(op.id, {
+                                    width: nextW,
+                                    offsetFromCorner: Number(Math.min(op.offsetFromCorner, nextMax).toFixed(2)),
+                                  });
+                                }}
+                                className="w-full accent-[#B5744C] cursor-pointer"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               </div>

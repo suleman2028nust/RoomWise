@@ -4,11 +4,63 @@ import React, { useRef, useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useRoomStore } from '@/store/roomStore';
 import { FURNITURE_CATALOG } from '@/data/furnitureCatalog';
-import { FurnitureInstance, PaletteSwatch } from '@/types/roomwise';
-import { Layers, Eye, RotateCw, RotateCcw, Trash2, CheckCircle2, AlertTriangle, Sparkles, Compass } from 'lucide-react';
+import { FurnitureInstance, OpeningType, PaletteSwatch, WallOrientation } from '@/types/roomwise';
+import { Layers, Eye, RotateCw, RotateCcw, Trash2, CheckCircle2, AlertTriangle, Sparkles, Compass, Palette, DoorOpen, Square, X } from 'lucide-react';
 
 const DEFAULT_YAW = Math.PI / 4;
 const DEFAULT_PITCH = 0.615;
+
+const FURNITURE_COLOR_PRESETS = [
+  { name: 'Warm Cream', hex: '#E4D9C6' },
+  { name: 'Terracotta', hex: '#B5744C' },
+  { name: 'Sage Olive', hex: '#596034' },
+  { name: 'Walnut', hex: '#7A5C43' },
+  { name: 'Charcoal', hex: '#36332E' },
+  { name: 'Slate Blue', hex: '#5C7388' },
+  { name: 'Dusty Rose', hex: '#B88682' },
+];
+
+/** Shade a #RRGGBB hex color by a luminance factor and return an rgba() string. */
+function shadeHex(hex: string, factor = 1, alpha = 1): string {
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return hex;
+  const r = Math.min(255, Math.max(0, Math.round(parseInt(clean.slice(0, 2), 16) * factor)));
+  const g = Math.min(255, Math.max(0, Math.round(parseInt(clean.slice(2, 4), 16) * factor)));
+  const b = Math.min(255, Math.max(0, Math.round(parseInt(clean.slice(4, 6), 16) * factor)));
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+/** Clamp an item's center (x, z) inside the room using its rotated bounding box. */
+function clampPositionToRoom(
+  x: number,
+  z: number,
+  width: number,
+  depth: number,
+  rotationY: number,
+  roomWidth: number,
+  roomLength: number,
+): { x: number; z: number } {
+  const hw = width / 2;
+  const hd = depth / 2;
+  const cosR = Math.cos(rotationY);
+  const sinR = Math.sin(rotationY);
+  const effHalfW = Math.abs(hw * cosR) + Math.abs(hd * sinR);
+  const effHalfD = Math.abs(hw * sinR) + Math.abs(hd * cosR);
+
+  const clampedX =
+    effHalfW * 2 >= roomWidth
+      ? roomWidth / 2
+      : Math.max(effHalfW, Math.min(roomWidth - effHalfW, x));
+  const clampedZ =
+    effHalfD * 2 >= roomLength
+      ? roomLength / 2
+      : Math.max(effHalfD, Math.min(roomLength - effHalfD, z));
+
+  return {
+    x: Number(clampedX.toFixed(2)),
+    z: Number(clampedZ.toFixed(2)),
+  };
+}
 
 interface RoomViewportProps {
   className?: string;
@@ -27,6 +79,9 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
     selectFurniture,
     updateFurniture,
     removeFurniture,
+    addOpening,
+    updateOpening,
+    removeOpening,
     activeView,
     setActiveView,
     isPreviewing,
@@ -45,6 +100,26 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
   const didOrbitRef = useRef(false);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const dragRef = useRef<{ clientX: number; clientY: number; itemX: number; itemZ: number } | null>(null);
+  const [placingOpening, setPlacingOpening] = useState<OpeningType | null>(null);
+  const [selectedOpeningId, setSelectedOpeningId] = useState<string | null>(null);
+  const [draggingOpeningId, setDraggingOpeningId] = useState<string | null>(null);
+  const openingDragRef = useRef<{ clientX: number; clientY: number; startOffset: number } | null>(null);
+  const [showColorPicker, setShowColorPicker] = useState(false);
+
+  // Close color picker when selection changes; Escape cancels opening placement
+  useEffect(() => {
+    setShowColorPicker(false);
+    if (selectedFurnitureId) setSelectedOpeningId(null);
+  }, [selectedFurnitureId]);
+
+  useEffect(() => {
+    if (!placingOpening) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPlacingOpening(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [placingOpening]);
 
   // Resize listener
   useEffect(() => {
@@ -76,7 +151,12 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
     ? proposedDesign.palette
     : activePalette;
 
-  const getMatColor = (mat: string, lum = 1, alpha = 1) => {
+  const getMatColor = (mat: string, lum = 1, alpha = 1, customColor?: string) => {
+    if (customColor) {
+      if (mat === 'fabric') return shadeHex(customColor, lum, alpha);
+      if (mat === 'wood') return shadeHex(customColor, lum * 0.86, alpha);
+      if (mat === 'accent') return shadeHex(customColor, lum * 0.92, alpha);
+    }
     switch (mat) {
       case 'wood':
         return `rgba(154, 116, 79, ${alpha})`;
@@ -162,6 +242,15 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
 
   const wallOpacity = 1 - se * 0.95;
 
+  const floorFill = room.floorColor || '#E8DFC8';
+  const getWallFill = (wall: WallOrientation) => {
+    const custom = room.wallColors?.[wall] || room.wallColor;
+    if (custom) {
+      return wall === 'west' || wall === 'east' ? shadeHex(custom, 0.91) : custom;
+    }
+    return wall === 'west' || wall === 'east' ? '#D5CAB8' : '#E9DFD0';
+  };
+
   // 1. Floor Polygon: corners [0,0], [width, 0], [width, length], [0, length]
   const floorPts = [
     projectPoint(0, 0, 0),
@@ -169,7 +258,7 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
     projectPoint(room.width, 0, room.length),
     projectPoint(0, 0, room.length),
   ];
-  addPoly(floorPts, '#E8DFC8', {
+  addPoly(floorPts, floorFill, {
     stroke: '#161513',
     strokeWidth: se === 1 ? 2.5 : 1.5,
     strokeOpacity: 0.35,
@@ -229,7 +318,7 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
           projectPoint(room.width, room.height, room.length),
           projectPoint(0, room.height, room.length),
         ],
-        '#E9DFD0',
+        getWallFill('north'),
         { opacity: wallOpacity * 0.95, stroke: 'rgba(22,21,19,0.1)', strokeWidth: 1 },
       );
     }
@@ -242,7 +331,7 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
           projectPoint(room.width, room.height, 0),
           projectPoint(0, room.height, 0),
         ],
-        '#E9DFD0',
+        getWallFill('south'),
         { opacity: wallOpacity * 0.95, stroke: 'rgba(22,21,19,0.1)', strokeWidth: 1 },
       );
     }
@@ -255,7 +344,7 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
           projectPoint(0, room.height, room.length),
           projectPoint(0, room.height, 0),
         ],
-        '#D5CAB8',
+        getWallFill('west'),
         { opacity: wallOpacity * 0.85, stroke: 'rgba(22,21,19,0.1)', strokeWidth: 1 },
       );
     }
@@ -268,84 +357,155 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
           projectPoint(room.width, room.height, room.length),
           projectPoint(room.width, room.height, 0),
         ],
-        '#D5CAB8',
+        getWallFill('east'),
         { opacity: wallOpacity * 0.85, stroke: 'rgba(22,21,19,0.1)', strokeWidth: 1 },
       );
     }
   }
 
-  // 3. Openings (Windows and Doors)
+  // 3. Openings (Interactive Windows, Doors, Archways in 2D and 3D)
   const openingElements: React.ReactNode[] = [];
   openings.forEach((op) => {
-    if (op.type === 'window') {
-      if (se < 0.9 && visibleWalls[op.wall]) {
-        const y1 = 0.9;
-        const y2 = Math.min(room.height - 0.2, 2.3);
-        let winPts: [number, number][] | null = null;
+    const isOpSelected = op.id === selectedOpeningId;
+    const wallLen = op.wall === 'north' || op.wall === 'south' ? room.width : room.length;
 
-        if (op.wall === 'north' || op.wall === 'south') {
-          const z = op.wall === 'north' ? room.length : 0;
-          const x1 = op.offsetFromCorner;
-          const x2 = Math.min(room.width, op.offsetFromCorner + op.width);
-          winPts = [
-            projectPoint(x1, y1, z),
-            projectPoint(x2, y1, z),
-            projectPoint(x2, y2, z),
-            projectPoint(x1, y2, z),
-          ];
-        } else if (op.wall === 'west' || op.wall === 'east') {
-          const x = op.wall === 'east' ? room.width : 0;
-          const z1 = op.offsetFromCorner;
-          const z2 = Math.min(room.length, op.offsetFromCorner + op.width);
-          winPts = [
-            projectPoint(x, y1, z1),
-            projectPoint(x, y1, z2),
-            projectPoint(x, y2, z2),
-            projectPoint(x, y2, z1),
-          ];
-        }
+    const getWallPoint = (along: number, y: number): [number, number] => {
+      if (op.wall === 'south') return projectPoint(along, y, 0);
+      if (op.wall === 'north') return projectPoint(along, y, room.length);
+      if (op.wall === 'west') return projectPoint(0, y, along);
+      return projectPoint(room.width, y, along);
+    };
 
-        if (winPts) {
-          addPoly(winPts, 'rgba(214, 232, 244, 0.85)', {
-            opacity: wallOpacity,
-            stroke: '#FAF6EE',
-            strokeWidth: 3,
-          });
-        }
-      }
-    } else if (op.type === 'door') {
-      // In 2D floorplan: draw 0.9m swing arc
-      if (se === 1) {
-        let doorP1: [number, number] = [0, 0];
-        let doorP2: [number, number] = [0, 0];
-        if (op.wall === 'south') {
-          doorP1 = projectPoint(op.offsetFromCorner, 0, 0);
-          doorP2 = projectPoint(op.offsetFromCorner + op.width, 0, 0);
-        } else if (op.wall === 'north') {
-          doorP1 = projectPoint(op.offsetFromCorner, 0, room.length);
-          doorP2 = projectPoint(op.offsetFromCorner + op.width, 0, room.length);
-        } else if (op.wall === 'west') {
-          doorP1 = projectPoint(0, 0, op.offsetFromCorner);
-          doorP2 = projectPoint(0, 0, op.offsetFromCorner + op.width);
-        } else if (op.wall === 'east') {
-          doorP1 = projectPoint(room.width, 0, op.offsetFromCorner);
-          doorP2 = projectPoint(room.width, 0, op.offsetFromCorner + op.width);
-        }
+    const startAlong = op.offsetFromCorner;
+    const endAlong = Math.min(wallLen, op.offsetFromCorner + op.width);
 
-        openingElements.push(
-          <g key={`door-${op.id}`}>
-            <line
-              x1={doorP1[0]}
-              y1={doorP1[1]}
-              x2={doorP2[0]}
-              y2={doorP2[1]}
-              stroke="#B5744C"
-              strokeWidth={4}
-            />
-          </g>,
-        );
-      }
+    const floorP1 = getWallPoint(startAlong, 0);
+    const floorP2 = getWallPoint(endAlong, 0);
+
+    // Compute 3D panel polygon when on a visible back wall
+    let panelPts: [number, number][] | null = null;
+    if (se < 0.9 && visibleWalls[op.wall]) {
+      const defaultHeight = op.type === 'window' ? 1.4 : 2.1;
+      const opHeight = op.height ?? defaultHeight;
+      const y1 = op.type === 'window' ? 0.9 : 0;
+      const y2 = op.type === 'window' ? Math.min(room.height - 0.2, y1 + opHeight) : Math.min(room.height - 0.1, opHeight);
+      panelPts = [
+        getWallPoint(startAlong, y1),
+        getWallPoint(endAlong, y1),
+        getWallPoint(endAlong, y2),
+        getWallPoint(startAlong, y2),
+      ];
     }
+
+    const handleOpeningPointerMove = (e: React.PointerEvent) => {
+      if (!openingDragRef.current || draggingOpeningId !== op.id || isPreviewing) return;
+      const deltaScreenX = e.clientX - openingDragRef.current.clientX;
+      const deltaScreenY = e.clientY - openingDragRef.current.clientY;
+
+      let dAlong = 0;
+      if (se === 1) {
+        dAlong =
+          op.wall === 'north' || op.wall === 'south'
+            ? deltaScreenX / S
+            : deltaScreenY / S;
+      } else {
+        const d_rx = deltaScreenX / (S * 1.2);
+        const d_rz = deltaScreenY / (S * 1.2 * Math.max(0.15, sinPitch));
+        const dxRoom = d_rx * cosYaw + d_rz * sinYaw;
+        const dzRoom = -d_rx * sinYaw + d_rz * cosYaw;
+        dAlong = op.wall === 'north' || op.wall === 'south' ? dxRoom : dzRoom;
+      }
+
+      const maxOff = Math.max(0.1, wallLen - op.width - 0.1);
+      const nextOff = Number(
+        Math.max(0.1, Math.min(maxOff, openingDragRef.current.startOffset + dAlong)).toFixed(2),
+      );
+      updateOpening(op.id, { offsetFromCorner: nextOff });
+    };
+
+    openingElements.push(
+      <g
+        key={`opening-${op.id}`}
+        className={isPreviewing ? 'cursor-default' : 'cursor-grab active:cursor-grabbing'}
+        onClick={(e) => {
+          e.stopPropagation();
+          selectFurniture(null);
+          setSelectedOpeningId(op.id);
+        }}
+        onPointerDown={(e) => {
+          e.stopPropagation();
+          selectFurniture(null);
+          setSelectedOpeningId(op.id);
+          if (!isPreviewing) {
+            setDraggingOpeningId(op.id);
+            openingDragRef.current = {
+              clientX: e.clientX,
+              clientY: e.clientY,
+              startOffset: op.offsetFromCorner,
+            };
+            try {
+              (e.currentTarget as SVGGElement).setPointerCapture(e.pointerId);
+            } catch {}
+          }
+        }}
+        onPointerMove={handleOpeningPointerMove}
+        onPointerUp={(e) => {
+          if (draggingOpeningId === op.id) {
+            setDraggingOpeningId(null);
+            openingDragRef.current = null;
+            try {
+              (e.currentTarget as SVGGElement).releasePointerCapture(e.pointerId);
+            } catch {}
+          }
+        }}
+      >
+        {/* 3D panel on visible back wall */}
+        {panelPts && (
+          <polygon
+            points={formatPoints(panelPts)}
+            fill={
+              op.type === 'window'
+                ? 'rgba(214, 232, 244, 0.85)'
+                : op.type === 'archway'
+                ? 'rgba(232, 223, 200, 0.7)'
+                : '#8B6244'
+            }
+            stroke={isOpSelected ? '#B5744C' : '#FAF6EE'}
+            strokeWidth={isOpSelected ? 3.5 : 2.5}
+            opacity={wallOpacity}
+          />
+        )}
+        {/* 2D Floorplan line (only shown in 2D view so 3D walls stay clean) */}
+        {se === 1 && (
+          <>
+            <line
+              x1={floorP1[0]}
+              y1={floorP1[1]}
+              x2={floorP2[0]}
+              y2={floorP2[1]}
+              stroke={
+                isOpSelected
+                  ? '#B5744C'
+                  : op.type === 'window'
+                  ? '#6BA3C8'
+                  : '#B5744C'
+              }
+              strokeWidth={6}
+              strokeLinecap="round"
+              opacity={0.95}
+            />
+            <line
+              x1={floorP1[0]}
+              y1={floorP1[1]}
+              x2={floorP2[0]}
+              y2={floorP2[1]}
+              stroke="transparent"
+              strokeWidth={18}
+            />
+          </>
+        )}
+      </g>,
+    );
   });
 
   // 4. Furniture processing & rendering
@@ -369,6 +529,7 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
 
   displayedFurniture.forEach((item) => {
     const catalogItem = FURNITURE_CATALOG.find((c) => c.id === item.catalogItemId);
+    const customColor = item.color && item.color !== catalogItem?.defaultColor ? item.color : undefined;
     const boxes = catalogItem?.boxes ?? [
       {
         bx: 0,
@@ -453,7 +614,7 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
         const lum = 0.58 + 0.42 * Math.max(dotCam, 0);
         sideFaces.push({
           pts,
-          fill: getMatColor(box.material, lum),
+          fill: getMatColor(box.material, lum, 1, customColor),
         });
       });
 
@@ -474,7 +635,7 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
         topPts,
         bottomPts,
         sideFaces,
-        topFill: getMatColor(box.material, 1.05),
+        topFill: getMatColor(box.material, 1.05, 1, customColor),
         price: item.price,
         centerScreen,
       });
@@ -543,6 +704,54 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
 
   // Render selection footprints, labels and quick-action toolbar
   const selectedItem = displayedFurniture.find((f) => f.id === selectedFurnitureId);
+  const selectedOpening = openings.find((o) => o.id === selectedOpeningId);
+
+  const handlePlaceOpeningAtClick = (clientX: number, clientY: number) => {
+    if (!placingOpening || !containerRef.current) return;
+    const rect = containerRef.current.getBoundingClientRect();
+    const screenX = clientX - rect.left;
+    const screenY = clientY - rect.top;
+    const screenCenterX = width / 2;
+    const screenCenterY = height / 2 + (se === 0 ? height * 0.05 : 0);
+
+    let cx = 0;
+    let cz = 0;
+    if (se === 1) {
+      cx = (screenX - screenCenterX) / S;
+      cz = (screenY - screenCenterY) / S;
+    } else {
+      const rx = (screenX - screenCenterX) / (S * 1.2);
+      const rz = (screenY - screenCenterY) / (S * 1.2 * Math.max(0.15, sinPitch));
+      cx = rx * cosYaw + rz * sinYaw;
+      cz = -rx * sinYaw + rz * cosYaw;
+    }
+
+    const roomX = Math.max(0, Math.min(room.width, cx + room.width / 2));
+    const roomZ = Math.max(0, Math.min(room.length, cz + room.length / 2));
+
+    const distances: Array<{ wall: WallOrientation; dist: number; along: number; len: number }> = [
+      { wall: 'south', dist: Math.abs(roomZ), along: roomX, len: room.width },
+      { wall: 'north', dist: Math.abs(room.length - roomZ), along: roomX, len: room.width },
+      { wall: 'west', dist: Math.abs(roomX), along: roomZ, len: room.length },
+      { wall: 'east', dist: Math.abs(room.width - roomX), along: roomZ, len: room.length },
+    ];
+    distances.sort((a, b) => a.dist - b.dist);
+    const nearest = distances[0];
+
+    const openingWidth = placingOpening === 'door' ? 0.9 : 1.4;
+    const maxOffset = Math.max(0.1, nearest.len - openingWidth - 0.1);
+    const offset = Number(
+      Math.max(0.1, Math.min(maxOffset, nearest.along - openingWidth / 2)).toFixed(2),
+    );
+
+    addOpening({
+      type: placingOpening,
+      wall: nearest.wall,
+      offsetFromCorner: offset,
+      width: Math.min(openingWidth, nearest.len - 0.2),
+    });
+    setPlacingOpening(null);
+  };
 
   return (
     <div
@@ -556,7 +765,15 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
         width={width}
         height={height}
         viewBox={`0 0 ${width} ${height}`}
-        className={`absolute inset-0 w-full h-full ${isOrbiting ? 'cursor-grabbing' : activeView === '3d' ? 'cursor-grab' : 'cursor-default'}`}
+        className={`absolute inset-0 w-full h-full ${
+          placingOpening
+            ? 'cursor-crosshair'
+            : isOrbiting
+            ? 'cursor-grabbing'
+            : activeView === '3d'
+            ? 'cursor-grab'
+            : 'cursor-default'
+        }`}
         onPointerDown={(e) => {
           if (activeView !== '3d') return;
           didOrbitRef.current = false;
@@ -599,20 +816,36 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
           setIsOrbiting(false);
           orbitRef.current = null;
         }}
-        onClick={() => {
+        onClick={(e) => {
           if (didOrbitRef.current) {
             didOrbitRef.current = false;
             return;
           }
+          if (placingOpening) {
+            handlePlaceOpeningAtClick(e.clientX, e.clientY);
+            return;
+          }
           selectFurniture(null);
+          setSelectedOpeningId(null);
         }}
       >
         {polygons}
         {gridLines}
         {openingElements}
 
-        {/* 2D / 3D Clickable Hit Areas for Furniture Selection */}
-        {displayedFurniture.map((item) => {
+        {/* 2D / 3D Clickable Hit Areas (flat/larger items first so smaller items on top win clicks) */}
+        {[...displayedFurniture]
+          .sort((a, b) => {
+            const aCat = FURNITURE_CATALOG.find((c) => c.id === a.catalogItemId);
+            const bCat = FURNITURE_CATALOG.find((c) => c.id === b.catalogItemId);
+            const aFlat = aCat?.flat || a.dimensions.height <= 0.05 ? 0 : 1;
+            const bFlat = bCat?.flat || b.dimensions.height <= 0.05 ? 0 : 1;
+            if (aFlat !== bFlat) return aFlat - bFlat;
+            const aArea = a.dimensions.width * a.dimensions.depth;
+            const bArea = b.dimensions.width * b.dimensions.depth;
+            return bArea - aArea;
+          })
+          .map((item) => {
           const hw = item.dimensions.width / 2;
           const hd = item.dimensions.depth / 2;
           const cosR = Math.cos(item.rotationY);
@@ -672,18 +905,17 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
                   dzRoom = -d_rx * sinYaw + d_rz * cosYaw;
                 }
 
-                const hw = item.dimensions.width / 2;
-                const hd = item.dimensions.depth / 2;
-                const nextX = Math.max(
-                  hw + 0.05,
-                  Math.min(room.width - hw - 0.05, Number((dragRef.current.itemX + dxRoom).toFixed(2)))
-                );
-                const nextZ = Math.max(
-                  hd + 0.05,
-                  Math.min(room.length - hd - 0.05, Number((dragRef.current.itemZ + dzRoom).toFixed(2)))
+                const clamped = clampPositionToRoom(
+                  dragRef.current.itemX + dxRoom,
+                  dragRef.current.itemZ + dzRoom,
+                  item.dimensions.width,
+                  item.dimensions.depth,
+                  item.rotationY,
+                  room.width,
+                  room.length,
                 );
 
-                updateFurniture(item.id, { position: { x: nextX, z: nextZ } });
+                updateFurniture(item.id, { position: clamped });
               }}
               onPointerUp={(e) => {
                 if (draggingId === item.id) {
@@ -815,7 +1047,62 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
             <span>Reset angle</span>
           </button>
         )}
+
+        {/* Quick-Place Door / Window */}
+        <div className="hidden sm:flex items-center gap-1 bg-[#161513]/85 backdrop-blur-md p-1 rounded-full border border-white/10 shadow-lg">
+          <button
+            type="button"
+            onClick={() => setPlacingOpening((p) => (p === 'door' ? null : 'door'))}
+            className={`px-2.5 py-1 rounded-full text-xs font-sans font-medium flex items-center gap-1 cursor-pointer transition-all ${
+              placingOpening === 'door'
+                ? 'bg-[#B5744C] text-[#F4F1EA]'
+                : 'text-white/85 hover:text-white hover:bg-white/10'
+            }`}
+            title="Click a wall to place a door"
+          >
+            <DoorOpen className="w-3.5 h-3.5" />
+            <span>+ Door</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setPlacingOpening((p) => (p === 'window' ? null : 'window'))}
+            className={`px-2.5 py-1 rounded-full text-xs font-sans font-medium flex items-center gap-1 cursor-pointer transition-all ${
+              placingOpening === 'window'
+                ? 'bg-[#B5744C] text-[#F4F1EA]'
+                : 'text-white/85 hover:text-white hover:bg-white/10'
+            }`}
+            title="Click a wall to place a window"
+          >
+            <Square className="w-3.5 h-3.5" />
+            <span>+ Window</span>
+          </button>
+        </div>
       </div>
+
+      {/* Placement Mode Banner */}
+      <AnimatePresence>
+        {placingOpening && (
+          <motion.div
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            className="absolute top-16 left-1/2 -translate-x-1/2 z-30 bg-[#161513] text-[#F4F1EA] px-4 py-2 rounded-full shadow-xl border border-[#B5744C]/50 flex items-center gap-3 text-xs font-sans"
+          >
+            <span className="w-2 h-2 rounded-full bg-[#B5744C] animate-pulse" />
+            <span>
+              Click near any wall to place a <strong className="capitalize">{placingOpening}</strong>
+            </span>
+            <button
+              type="button"
+              onClick={() => setPlacingOpening(null)}
+              className="p-0.5 rounded-full hover:bg-white/15 cursor-pointer"
+              title="Cancel"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Top Right: AI Preview Mode Badge & Compare Button */}
       <div className="absolute top-4 right-4 z-20 flex flex-col items-end gap-2">
@@ -865,12 +1152,86 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
 
             <div className="h-4 w-[1px] bg-white/20" />
 
+            {/* Color Picker */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setShowColorPicker((v) => !v)}
+                className={`p-1.5 rounded-full cursor-pointer transition-colors flex items-center gap-1.5 ${
+                  showColorPicker
+                    ? 'bg-white/20 text-white'
+                    : 'hover:bg-white/15 text-white/90 hover:text-white'
+                }`}
+                title="Change color"
+              >
+                <span
+                  className="w-3.5 h-3.5 rounded-full border border-white/40"
+                  style={{ backgroundColor: selectedItem.color || '#CBBBA7' }}
+                />
+                <span>Color</span>
+              </button>
+
+              {showColorPicker && (
+                <div className="absolute bottom-11 left-1/2 -translate-x-1/2 bg-[#161513]/95 backdrop-blur-md border border-white/15 rounded-2xl p-2.5 shadow-2xl flex items-center gap-2 whitespace-nowrap">
+                  {FURNITURE_COLOR_PRESETS.map((preset) => (
+                    <button
+                      key={preset.hex}
+                      type="button"
+                      onClick={() => {
+                        updateFurniture(selectedItem.id, { color: preset.hex });
+                        setShowColorPicker(false);
+                      }}
+                      className={`w-6 h-6 rounded-full border-2 cursor-pointer transition-transform hover:scale-110 ${
+                        selectedItem.color === preset.hex ? 'border-white scale-110' : 'border-white/25'
+                      }`}
+                      style={{ backgroundColor: preset.hex }}
+                      title={preset.name}
+                    />
+                  ))}
+                  <label
+                    className="w-6 h-6 rounded-full border border-white/30 bg-gradient-to-tr from-[#B5744C] via-[#DEC8A8] to-[#596034] cursor-pointer flex items-center justify-center overflow-hidden hover:scale-110 transition-transform"
+                    title="Custom color"
+                  >
+                    <input
+                      type="color"
+                      value={selectedItem.color || '#CBBBA7'}
+                      onChange={(e) => updateFurniture(selectedItem.id, { color: e.target.value })}
+                      className="opacity-0 w-0 h-0"
+                    />
+                    <Palette className="w-3 h-3 text-white drop-shadow" />
+                  </label>
+                  {selectedItem.color && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        updateFurniture(selectedItem.id, { color: undefined });
+                        setShowColorPicker(false);
+                      }}
+                      className="text-[11px] text-white/70 hover:text-white px-1.5 cursor-pointer"
+                      title="Reset to default color"
+                    >
+                      Reset
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
             {/* Rotate by 45 degrees */}
             <button
               type="button"
               onClick={() => {
                 const nextRot = (selectedItem.rotationY + Math.PI / 4) % (Math.PI * 2);
-                updateFurniture(selectedItem.id, { rotationY: nextRot });
+                const clamped = clampPositionToRoom(
+                  selectedItem.position.x,
+                  selectedItem.position.z,
+                  selectedItem.dimensions.width,
+                  selectedItem.dimensions.depth,
+                  nextRot,
+                  room.width,
+                  room.length,
+                );
+                updateFurniture(selectedItem.id, { rotationY: nextRot, position: clamped });
               }}
               className="p-1.5 hover:bg-white/15 rounded-full cursor-pointer transition-colors flex items-center gap-1 text-white/90 hover:text-white"
               title="Rotate 45°"
@@ -885,6 +1246,37 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
               onClick={() => removeFurniture(selectedItem.id)}
               className="p-1.5 hover:bg-red-500/30 text-red-300 hover:text-red-200 rounded-full cursor-pointer transition-colors flex items-center gap-1"
               title="Delete item"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Delete</span>
+            </button>
+          </motion.div>
+        )}
+
+        {!selectedItem && selectedOpening && (
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 16 }}
+            className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 bg-[#161513]/90 backdrop-blur-md text-[#F4F1EA] px-4 py-2.5 rounded-full shadow-2xl flex items-center gap-4 text-xs font-sans border border-white/10"
+          >
+            <div className="flex flex-col">
+              <span className="font-semibold text-white capitalize">{selectedOpening.type}</span>
+              <span className="text-[11px] text-white/60 font-mono">
+                {selectedOpening.wall} wall · {selectedOpening.width.toFixed(1)}m wide · drag to slide
+              </span>
+            </div>
+
+            <div className="h-4 w-[1px] bg-white/20" />
+
+            <button
+              type="button"
+              onClick={() => {
+                removeOpening(selectedOpening.id);
+                setSelectedOpeningId(null);
+              }}
+              className="p-1.5 hover:bg-red-500/30 text-red-300 hover:text-red-200 rounded-full cursor-pointer transition-colors flex items-center gap-1"
+              title="Delete opening"
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span>Delete</span>

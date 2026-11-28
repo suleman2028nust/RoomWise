@@ -63,6 +63,7 @@ export interface RoomState {
 
   setRoomDimensions: (dims: Partial<RoomDimensions>) => void;
   addOpening: (opening: Omit<RoomOpening, 'id'>) => void;
+  updateOpening: (id: string, updates: Partial<RoomOpening>) => void;
   removeOpening: (id: string) => void;
 
   addFurnitureFromCatalog: (catalogId: string, customPos?: { x: number; z: number }) => void;
@@ -564,6 +565,21 @@ export const useRoomStore = create<RoomState>((set, get) => ({
   addOpening: (op) => {
     set((state) => {
       const newOpenings = [...state.openings, { ...op, id: `op-${Date.now()}` }];
+      safeStorageSet(STORAGE_KEY, {
+        room: state.room,
+        openings: newOpenings,
+        furniture: state.furniture,
+        preferences: state.preferences,
+        activePalette: state.activePalette,
+      });
+      return { openings: newOpenings };
+    });
+    get().saveCurrentProject();
+  },
+
+  updateOpening: (id, updates) => {
+    set((state) => {
+      const newOpenings = state.openings.map((o) => (o.id === id ? { ...o, ...updates } : o));
       safeStorageSet(STORAGE_KEY, {
         room: state.room,
         openings: newOpenings,
