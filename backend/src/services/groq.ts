@@ -1,29 +1,36 @@
 /**
- * Groq service (groq.com) – ultra-fast, free inference using Llama 3.3.
+ * Groq service (groq.com) – ultra-fast inference using LPU.
  *
  * Uses Groq's OpenAI-compatible API endpoint (https://api.groq.com/openai/v1).
  *
- * The model is strictly instructed to:
+ * Prompt instructions enforce:
  *  - Use only catalogue IDs supplied in the request.
  *  - Return metre coordinates relative to the room's SW/floor origin.
  *  - Return rotationY in radians.
- *  - Respond with valid JSON matching the expected schema.
+ *  - Return valid JSON matching the expected schema.
+ *
+ * Resilience features:
+ *  - AbortController timeout protection
+ *  - Robust JSON un-fencing and sanitization
+ *  - Validation of catalogue IDs and room boundary clamping
+ *  - Automatic switch to deterministic fallback engine on failure
  */
 
 import OpenAI from 'openai';
 import { config } from '../config.js';
 import type { GenerateDesignRequest, CatalogueItem } from '../schemas.js';
 import type { Design, FurnitureInstance, PaletteSwatch } from '../types.js';
+import { generateFallbackDesign } from './fallback.js';
 import { v4 as uuidv4 } from 'uuid';
 
 // ─── Prompt builder ───────────────────────────────────────────────────────────
 
 function buildSystemInstruction(): string {
-  return `You are an expert interior designer assistant for the RoomWise application, powered by Groq.
+  return `You are an expert interior designer assistant for the RoomWise application.
 Your task is to propose furniture layouts and design styles for a room.
 
 COORDINATE SYSTEM:
-- Room origin is the south-west floor corner.
+- Room origin is the south-west floor corner (0,0).
 - x-axis runs along room WIDTH (east direction, 0 to roomWidth).
 - z-axis runs along room LENGTH (north direction, 0 to roomLength).
 - y-axis is up (ceiling). You do NOT set y; the frontend handles it.
@@ -63,7 +70,7 @@ OUTPUT FORMAT: Respond ONLY with a valid JSON object matching exactly this schem
 }
 
 function buildUserPrompt(req: GenerateDesignRequest): string {
-  const { room, preferences, catalogue } = req;
+  const { room, preferences, catalogue, images } = req;
 
   const catalogueText = catalogue
     .map(
@@ -82,10 +89,17 @@ function buildUserPrompt(req: GenerateDesignRequest): string {
       ? 'None specified.'
       : room.openings
           .map(
-            (o: { type: string; wall: string; offsetFromCorner: number; width: number }) =>
+            (o) =>
               `${o.type} on ${o.wall} wall at +${o.offsetFromCorner}m from SW corner, width ${o.width}m`,
           )
           .join('\n  ');
+
+  const imageContext =
+    images.length > 0
+      ? `\nUSER REFERENCE IMAGES PROVIDED (${images.length} images):\n` +
+        images.map((img, idx) => `  - Image ${idx + 1}: ${img.purpose} (${img.mimeType})`).join('\n') +
+        '\nIncorporate the inferred mood, warm materials, and aesthetic direction into your styleName, color palette, and layout notes.'
+      : '';
 
   return `ROOM:
   Width: ${room.width}m (x-axis)
@@ -100,6 +114,7 @@ DESIGN PREFERENCES:
   Brief: ${preferences.brief}
   ${preferences.budget !== undefined ? `Budget: ${preferences.budget} ${preferences.currency ?? 'USD'}` : ''}
   ${preferences.maxFurnitureItems !== undefined ? `Max furniture items: ${preferences.maxFurnitureItems}` : ''}
+${imageContext}
 
 AVAILABLE CATALOGUE (use ONLY these IDs):
 ${catalogueText}
@@ -107,7 +122,7 @@ ${catalogueText}
 Generate a complete furniture layout and colour palette following the system instructions.`;
 }
 
-// ─── Response parser ──────────────────────────────────────────────────────────
+// ─── Response parser & validator ─────────────────────────────────────────────
 
 interface RawFurnitureItem {
   catalogItemId?: string;
@@ -130,60 +145,104 @@ interface RawDesign {
   designNotes?: string[];
 }
 
-function parseGroqResponse(raw: string, catalogue: CatalogueItem[]): Design {
-  const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '').trim();
+function extractJsonString(raw: string): string {
+  // Strip markdown code fences if present
+  let text = raw.trim();
+  const fenceMatch = text.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+  if (fenceMatch && fenceMatch[1]) {
+    text = fenceMatch[1].trim();
+  }
+
+  // Find opening brace and matching closing brace if extra text exists
+  const firstBrace = text.indexOf('{');
+  const lastBrace = text.lastIndexOf('}');
+  if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
+    text = text.slice(firstBrace, lastBrace + 1);
+  }
+
+  return text;
+}
+
+export function parseGroqResponse(
+  raw: string,
+  catalogue: CatalogueItem[],
+  roomWidth: number,
+  roomLength: number,
+): Design {
+  const jsonStr = extractJsonString(raw);
 
   let parsed: RawDesign;
   try {
-    parsed = JSON.parse(cleaned) as RawDesign;
-  } catch {
-    throw new Error(`Groq returned non-JSON response: ${cleaned.slice(0, 200)}`);
+    parsed = JSON.parse(jsonStr) as RawDesign;
+  } catch (parseErr) {
+    throw new Error(`Failed to parse AI JSON response: ${parseErr instanceof Error ? parseErr.message : String(parseErr)}`);
   }
 
   const catalogueMap = new Map(catalogue.map((c) => [c.id, c]));
 
   const furniture: FurnitureInstance[] = (parsed.furniture ?? []).flatMap(
     (item: RawFurnitureItem): FurnitureInstance[] => {
-      const tmpl = catalogueMap.get(item.catalogItemId ?? '');
+      if (!item.catalogItemId) return [];
+      const tmpl = catalogueMap.get(item.catalogItemId);
       if (!tmpl) {
+        // Discard hallucinated IDs not in catalogue
         return [];
       }
+
+      // Clamp coordinates to room boundaries
+      const rawX = typeof item.position?.x === 'number' && Number.isFinite(item.position.x) ? item.position.x : roomWidth / 2;
+      const rawZ = typeof item.position?.z === 'number' && Number.isFinite(item.position.z) ? item.position.z : roomLength / 2;
+
+      const halfW = (tmpl.dimensions.width || 1) / 2;
+      const halfD = (tmpl.dimensions.depth || 1) / 2;
+      const clampedX = Math.max(halfW + 0.05, Math.min(roomWidth - halfW - 0.05, rawX));
+      const clampedZ = Math.max(halfD + 0.05, Math.min(roomLength - halfD - 0.05, rawZ));
+
       return [
         {
           id: uuidv4(),
           catalogItemId: tmpl.id,
           name: item.name ?? tmpl.name,
-          category: item.category ?? tmpl.category,
+          category: tmpl.category,
           position: {
-            x: item.position?.x ?? 0,
-            z: item.position?.z ?? 0,
+            x: Number(clampedX.toFixed(2)),
+            z: Number(clampedZ.toFixed(2)),
           },
-          rotationY: item.rotationY ?? 0,
+          rotationY: typeof item.rotationY === 'number' && Number.isFinite(item.rotationY) ? item.rotationY : 0,
           dimensions: {
-            width: item.dimensions?.width ?? tmpl.dimensions.width,
-            depth: item.dimensions?.depth ?? tmpl.dimensions.depth,
-            height: item.dimensions?.height ?? tmpl.dimensions.height,
+            width: tmpl.isResizable && item.dimensions?.width ? item.dimensions.width : tmpl.dimensions.width,
+            depth: tmpl.isResizable && item.dimensions?.depth ? item.dimensions.depth : tmpl.dimensions.depth,
+            height: tmpl.dimensions.height,
           },
           modelPath: item.modelPath ?? tmpl.modelPath,
           color: item.color ?? tmpl.defaultColor,
-          price: item.price ?? tmpl.price,
-          isResizable: item.isResizable ?? tmpl.isResizable,
+          price: tmpl.price,
+          isResizable: tmpl.isResizable ?? false,
         },
       ];
     },
   );
 
   const palette: PaletteSwatch[] = (parsed.palette ?? []).map((s) => ({
-    name: s.name ?? 'Unnamed',
-    hex: s.hex ?? '#888888',
+    name: s.name ?? 'Custom Accent',
+    hex: s.hex && /^#[0-9A-Fa-f]{6}$/.test(s.hex) ? s.hex : '#D6CFC4',
   }));
 
+  if (palette.length === 0) {
+    palette.push(
+      { name: 'Warm Ivory', hex: '#F2EBDD' },
+      { name: 'Oatmeal Taupe', hex: '#D6CFC4' },
+      { name: 'Terracotta Accent', hex: '#B5744C' },
+      { name: 'Muted Olive', hex: '#596034' },
+    );
+  }
+
   return {
-    styleName: parsed.styleName ?? 'Custom',
-    summary: parsed.summary ?? '',
+    styleName: parsed.styleName ?? 'Custom Architecture',
+    summary: parsed.summary ?? 'A customized layout arranged for balanced circulation and natural illumination.',
     palette,
     furniture,
-    designNotes: parsed.designNotes ?? [],
+    designNotes: Array.isArray(parsed.designNotes) ? parsed.designNotes : [],
   };
 }
 
@@ -195,233 +254,18 @@ export interface GroqCallResult {
   model: string;
 }
 
-function generateFallbackDesign(req: GenerateDesignRequest): Design {
-  const { room, preferences, catalogue } = req;
-  const furniture: FurnitureInstance[] = [];
-
-  const style = preferences.style.toLowerCase();
-  let palette: PaletteSwatch[] = [
-    { name: 'Warm ivory', hex: '#F2EBDD' },
-    { name: 'Oatmeal', hex: '#D6CFC4' },
-    { name: 'Terracotta', hex: '#B5744C' },
-    { name: 'Olive', hex: '#596034' },
-  ];
-
-  if (style.includes('scandinavian') || style.includes('natural')) {
-    palette = [
-      { name: 'Nordic Pine', hex: '#EAD9BA' },
-      { name: 'Sage Mist', hex: '#A9B8A0' },
-      { name: 'Chalk White', hex: '#FAF8F5' },
-      { name: 'Muted Clay', hex: '#C98B6B' },
-    ];
-  } else if (style.includes('contemporary') || style.includes('modern') || style.includes('dark')) {
-    palette = [
-      { name: 'Charcoal Slate', hex: '#2B2825' },
-      { name: 'Cool Grey', hex: '#CDD0D1' },
-      { name: 'Deep Navy', hex: '#46586A' },
-      { name: 'Warm Amber', hex: '#DEC8A8' },
-    ];
-  }
-
-  const bed = catalogue.find((c) => c.category === 'bed');
-  const nightstand = catalogue.find((c) => c.category === 'table' && c.id.includes('nightstand'));
-  const wardrobe = catalogue.find((c) => c.category === 'storage' && c.id.includes('wardrobe'));
-  const dresser = catalogue.find((c) => c.category === 'storage' && c.id.includes('dresser'));
-  const armchair = catalogue.find((c) => c.category === 'seating' && c.id.includes('armchair'));
-  const rug = catalogue.find((c) => c.category === 'decor' && c.id.includes('rug'));
-  const lamp = catalogue.find((c) => c.category === 'lighting');
-  const bench = catalogue.find((c) => c.category === 'seating' && c.id.includes('bench'));
-
-  if (bed) {
-    const bedX = room.width / 2;
-    const bedZ = Math.max(bed.dimensions.depth / 2 + 0.5, room.length - bed.dimensions.depth / 2 - 0.2);
-    furniture.push({
-      id: uuidv4(),
-      catalogItemId: bed.id,
-      name: bed.name,
-      category: bed.category,
-      position: { x: Number(bedX.toFixed(2)), z: Number(bedZ.toFixed(2)) },
-      rotationY: 0,
-      dimensions: bed.dimensions,
-      modelPath: bed.modelPath,
-      color: bed.defaultColor,
-      price: bed.price,
-      isResizable: bed.isResizable ?? false,
-    });
-
-    if (nightstand) {
-      const spacing = bed.dimensions.width / 2 + nightstand.dimensions.width / 2 + 0.15;
-      if (bedX - spacing - nightstand.dimensions.width / 2 > 0.1) {
-        furniture.push({
-          id: uuidv4(),
-          catalogItemId: nightstand.id,
-          name: `${nightstand.name} (Left)`,
-          category: nightstand.category,
-          position: { x: Number((bedX - spacing).toFixed(2)), z: Number(bedZ.toFixed(2)) },
-          rotationY: 0,
-          dimensions: nightstand.dimensions,
-          modelPath: nightstand.modelPath,
-          color: nightstand.defaultColor,
-          price: nightstand.price,
-          isResizable: nightstand.isResizable ?? false,
-        });
-      }
-      if (bedX + spacing + nightstand.dimensions.width / 2 < room.width - 0.1) {
-        furniture.push({
-          id: uuidv4(),
-          catalogItemId: nightstand.id,
-          name: `${nightstand.name} (Right)`,
-          category: nightstand.category,
-          position: { x: Number((bedX + spacing).toFixed(2)), z: Number(bedZ.toFixed(2)) },
-          rotationY: 0,
-          dimensions: nightstand.dimensions,
-          modelPath: nightstand.modelPath,
-          color: nightstand.defaultColor,
-          price: nightstand.price,
-          isResizable: nightstand.isResizable ?? false,
-        });
-      }
-    }
-
-    if (rug) {
-      furniture.push({
-        id: uuidv4(),
-        catalogItemId: rug.id,
-        name: rug.name,
-        category: rug.category,
-        position: { x: Number(bedX.toFixed(2)), z: Number((bedZ - 0.4).toFixed(2)) },
-        rotationY: 0,
-        dimensions: rug.dimensions,
-        modelPath: rug.modelPath,
-        color: rug.defaultColor,
-        price: rug.price,
-        isResizable: rug.isResizable ?? true,
-      });
-    }
-
-    if (bench && bedZ - bed.dimensions.depth / 2 - bench.dimensions.depth / 2 - 0.2 > 1.2) {
-      furniture.push({
-        id: uuidv4(),
-        catalogItemId: bench.id,
-        name: bench.name,
-        category: bench.category,
-        position: {
-          x: Number(bedX.toFixed(2)),
-          z: Number((bedZ - bed.dimensions.depth / 2 - bench.dimensions.depth / 2 - 0.15).toFixed(2)),
-        },
-        rotationY: 0,
-        dimensions: bench.dimensions,
-        modelPath: bench.modelPath,
-        color: bench.defaultColor,
-        price: bench.price,
-        isResizable: bench.isResizable ?? false,
-      });
-    }
-  }
-
-  if (wardrobe) {
-    const wz = Math.min(room.length * 0.7, room.length - wardrobe.dimensions.width / 2 - 0.3);
-    furniture.push({
-      id: uuidv4(),
-      catalogItemId: wardrobe.id,
-      name: wardrobe.name,
-      category: wardrobe.category,
-      position: { x: Number((wardrobe.dimensions.depth / 2 + 0.1).toFixed(2)), z: Number(wz.toFixed(2)) },
-      rotationY: Math.PI / 2,
-      dimensions: wardrobe.dimensions,
-      modelPath: wardrobe.modelPath,
-      color: wardrobe.defaultColor,
-      price: wardrobe.price,
-      isResizable: wardrobe.isResizable ?? false,
-    });
-  }
-
-  if (dresser) {
-    furniture.push({
-      id: uuidv4(),
-      catalogItemId: dresser.id,
-      name: dresser.name,
-      category: dresser.category,
-      position: {
-        x: Number((room.width - dresser.dimensions.depth / 2 - 0.2).toFixed(2)),
-        z: Number((room.length * 0.4).toFixed(2)),
-      },
-      rotationY: -Math.PI / 2,
-      dimensions: dresser.dimensions,
-      modelPath: dresser.modelPath,
-      color: dresser.defaultColor,
-      price: dresser.price,
-      isResizable: dresser.isResizable ?? false,
-    });
-  }
-
-  if (armchair) {
-    furniture.push({
-      id: uuidv4(),
-      catalogItemId: armchair.id,
-      name: armchair.name,
-      category: armchair.category,
-      position: {
-        x: Number((room.width - armchair.dimensions.width / 2 - 0.5).toFixed(2)),
-        z: Number((armchair.dimensions.depth / 2 + 0.6).toFixed(2)),
-      },
-      rotationY: -Math.PI / 4,
-      dimensions: armchair.dimensions,
-      modelPath: armchair.modelPath,
-      color: armchair.defaultColor,
-      price: armchair.price,
-      isResizable: armchair.isResizable ?? false,
-    });
-  }
-
-  if (lamp) {
-    furniture.push({
-      id: uuidv4(),
-      catalogItemId: lamp.id,
-      name: lamp.name,
-      category: lamp.category,
-      position: {
-        x: Number((room.width - lamp.dimensions.width / 2 - 0.2).toFixed(2)),
-        z: Number((lamp.dimensions.depth / 2 + 0.2).toFixed(2)),
-      },
-      rotationY: 0,
-      dimensions: lamp.dimensions,
-      modelPath: lamp.modelPath,
-      color: lamp.defaultColor,
-      price: lamp.price,
-      isResizable: lamp.isResizable ?? false,
-    });
-  }
-
-  return {
-    styleName: preferences.style || 'Warm Modern',
-    summary: `A balanced ${preferences.roomType} arrangement optimizing spatial circulation, natural light exposure, and functional zoning.`,
-    palette,
-    furniture,
-    designNotes: [
-      'Arranged with a 0.9m main entrance corridor and clear sightlines.',
-      'Bed positioned on the anchor wall with bilateral nightstand access.',
-      'Accent armchair paired with floor lamp to form a dedicated relaxation corner.',
-    ],
-  };
-}
-
 export async function generateDesign(req: GenerateDesignRequest): Promise<GroqCallResult> {
   const model = config.groqModel;
 
-  if (!config.groqApiKey || config.groqApiKey === 'your_groq_api_key_here') {
-    console.log('[GroqService] No GROQ_API_KEY provided; generating intelligent layout via RoomWise rule-based engine');
-    const design = generateFallbackDesign(req);
-    return {
-      design,
-      imagesUsed: req.images.length,
-      model: `${model} (rule-engine preview; add GROQ_API_KEY for live Groq)`,
-    };
+  if (!config.groqApiKey || config.groqApiKey.trim() === '' || config.groqApiKey === 'your_groq_api_key_here') {
+    console.log('[GroqService] No GROQ_API_KEY configured; utilizing RoomWise deterministic layout engine');
+    return generateFallbackDesign(req);
   }
 
   const client = new OpenAI({
     apiKey: config.groqApiKey,
     baseURL: config.groqBaseUrl,
+    timeout: config.aiTimeoutMs,
   });
 
   const promptText = buildUserPrompt(req);
@@ -445,7 +289,13 @@ export async function generateDesign(req: GenerateDesignRequest): Promise<GroqCa
     });
 
     const rawText = response.choices[0]?.message?.content ?? '';
-    const design = parseGroqResponse(rawText, req.catalogue);
+    const design = parseGroqResponse(rawText, req.catalogue, req.room.width, req.room.length);
+
+    if (req.images.length > 0) {
+      design.designNotes.push(
+        `Layout informed by ${req.images.length} contextual reference image(s). Note: Visual mood guidance applied to color palette and material hierarchy.`,
+      );
+    }
 
     return {
       design,
@@ -453,15 +303,11 @@ export async function generateDesign(req: GenerateDesignRequest): Promise<GroqCa
       model,
     };
   } catch (err) {
-    console.warn('[GroqService] Groq API call failed, falling back to layout engine:', err);
-    const design = generateFallbackDesign(req);
-    design.designNotes.push(
-      `Notice: Generated using RoomWise fallback layout engine because Groq API returned: ${err instanceof Error ? err.message : String(err)}`,
+    console.warn('[GroqService] AI inference failed or timed out, executing deterministic fallback:', err instanceof Error ? err.message : err);
+    const fallbackResult = generateFallbackDesign(req);
+    fallbackResult.design.designNotes.push(
+      `Notice: Generated using RoomWise fallback layout engine because AI inference was unavailable (${err instanceof Error ? err.message : 'timeout or network failure'}).`,
     );
-    return {
-      design,
-      imagesUsed: req.images.length,
-      model: `${model} (fallback)`,
-    };
+    return fallbackResult;
   }
 }

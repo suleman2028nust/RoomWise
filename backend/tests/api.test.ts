@@ -1,0 +1,116 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { createApp } from '../src/app.js';
+import { BACKEND_FURNITURE_CATALOG } from '../src/constants/catalog.js';
+
+let server: http.Server;
+let port: number;
+
+test.before(async () => {
+  const app = createApp();
+  await new Promise<void>((resolve) => {
+    server = app.listen(0, () => {
+      const addr = server.address();
+      if (addr && typeof addr === 'object') {
+        port = addr.port;
+      }
+      resolve();
+    });
+  });
+});
+
+test.after(async () => {
+  await new Promise<void>((resolve) => {
+    server.close(() => resolve());
+  });
+});
+
+test('API Integration: Health and Error Endpoints', async (t) => {
+  await t.test('GET /api/health returns 200 with ok status and model', async () => {
+    const res = await fetch(`http://127.0.0.1:${port}/api/health`);
+    assert.strictEqual(res.status, 200);
+    const body = (await res.json()) as { status: string; provider: string; model: string };
+    assert.strictEqual(body.status, 'ok');
+    assert.strictEqual(body.provider, 'groq');
+    assert.ok(body.model);
+  });
+
+  await t.test('GET /unknown-route returns 404 with structured JSON', async () => {
+    const res = await fetch(`http://127.0.0.1:${port}/api/nonexistent`);
+    assert.strictEqual(res.status, 404);
+    const body = (await res.json()) as { error: string };
+    assert.strictEqual(body.error, 'Resource not found');
+  });
+
+  await t.test('POST /api/design/generate with invalid payload returns 400', async () => {
+    const res = await fetch(`http://127.0.0.1:${port}/api/design/generate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ room: { width: -1 } }),
+    });
+    assert.strictEqual(res.status, 400);
+    const body = (await res.json()) as { error: string };
+    assert.strictEqual(body.error, 'Invalid request body');
+  });
+
+  await t.test('POST /api/design/generate with malformed JSON returns 400', async () => {
+    const res = await fetch(`http://127.0.0.1:${port}/api/design/generate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{"invalidJson',
+    });
+    assert.strictEqual(res.status, 400);
+    const body = (await res.json()) as { error: string };
+    assert.strictEqual(body.error, 'Malformed JSON request body');
+  });
+});
+
+test('API Integration: Design Generation Flow', async (t) => {
+  await t.test('POST /api/design/generate returns 200 with full layout and validation', async () => {
+    const payload = {
+      room: {
+        width: 4.8,
+        length: 5.2,
+        height: 2.8,
+        openings: [
+          {
+            type: 'door',
+            wall: 'south',
+            offsetFromCorner: 0.8,
+            width: 0.9,
+          },
+        ],
+      },
+      preferences: {
+        roomType: 'Home Office',
+        style: 'Warm Minimalist',
+        brief: 'Productive workspace with bookshelf and accent armchair',
+        budget: 300000,
+        currency: 'USD',
+        maxFurnitureItems: 6,
+      },
+      catalogue: BACKEND_FURNITURE_CATALOG,
+      images: [],
+    };
+
+    const res = await fetch(`http://127.0.0.1:${port}/api/design/generate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+
+    assert.strictEqual(res.status, 200);
+    const data = (await res.json()) as {
+      design: { styleName: string; summary: string; furniture: Array<unknown>; palette: Array<unknown> };
+      validation: { passed: boolean; requiresUserReview: boolean };
+      meta: { model: string; generatedAt: string };
+    };
+
+    assert.ok(data.design, 'Response must include design');
+    assert.ok(data.design.furniture.length > 0, 'Design must propose furniture items');
+    assert.ok(data.design.palette.length > 0, 'Design must include color palette');
+    assert.strictEqual(data.validation.requiresUserReview, true, 'Requires user review');
+    assert.ok(data.meta.model, 'Meta must include model or fallback indicator');
+  });
+});

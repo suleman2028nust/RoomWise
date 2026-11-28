@@ -2,7 +2,7 @@
   "name": "roomwise-backend",
   "version": "0.1.0",
   "private": true,
-  "description": "RoomWise AI backend – Gemini-powered interior layout proposals",
+  "description": "RoomWise AI backend – intelligent interior layout proposals",
   "engines": {
     "node": ">=22"
   },
@@ -11,6 +11,7 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/**/*.test.ts",
     "lint": "eslint src --ext .ts"
   },
   "dependencies": {

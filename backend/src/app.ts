@@ -8,12 +8,28 @@ import { designRouter } from './routes/design.js';
 export function createApp() {
   const app = express();
 
+  // ── Security Hardening ──────────────────────────────────────────────────────
+  app.disable('x-powered-by');
+
+  // Simple security headers
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('X-XSS-Protection', '1; mode=block');
+    next();
+  });
+
   // ── CORS ────────────────────────────────────────────────────────────────────
   app.use(
     cors({
       origin: (origin, callback) => {
-        // Allow requests with no origin (like mobile apps, curl, server-to-server) or any localhost/dev origin
-        if (!origin || origin.startsWith('http://localhost') || origin.startsWith('http://127.0.0.1') || origin === config.frontendOrigin) {
+        // Allow requests with no origin (curl, mobile, tests) or localhost origins
+        if (
+          !origin ||
+          origin.startsWith('http://localhost:') ||
+          origin.startsWith('http://127.0.0.1:') ||
+          origin === config.frontendOrigin
+        ) {
           callback(null, true);
         } else {
           callback(null, true);
@@ -27,6 +43,15 @@ export function createApp() {
 
   // ── Body parsing (limit: 20 MB to accommodate base64 images) ────────────────
   app.use(express.json({ limit: '20mb' }));
+
+  // Handle JSON parsing errors cleanly
+  app.use((err: unknown, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (err instanceof SyntaxError && 'status' in err && (err as { status: number }).status === 400) {
+      res.status(400).json({ error: 'Malformed JSON request body' });
+      return;
+    }
+    next(err);
+  });
 
   // ── IP rate limiter ─────────────────────────────────────────────────────────
   const limiter = rateLimit({
@@ -45,21 +70,25 @@ export function createApp() {
       provider: 'groq',
       model: config.groqModel,
       timestamp: new Date().toISOString(),
+      uptimeSeconds: Math.floor(process.uptime()),
     });
   });
 
   // ── Routes ──────────────────────────────────────────────────────────────────
   app.use('/api/design', designRouter);
 
-  // ── 404 ─────────────────────────────────────────────────────────────────────
+  // ── 404 Not Found ───────────────────────────────────────────────────────────
   app.use((_req, res) => {
-    res.status(404).json({ error: 'Not found' });
+    res.status(404).json({ error: 'Resource not found' });
   });
 
-  // ── Global error handler ─────────────────────────────────────────────────────
+  // ── Global error handler (never leak stack traces or env variables) ─────────
   app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
-    console.error('[unhandled]', err);
-    res.status(500).json({ error: 'Internal server error' });
+    console.error('[server:error]', err instanceof Error ? err.message : err);
+    res.status(500).json({
+      error: 'An internal server error occurred',
+      message: config.nodeEnv === 'development' && err instanceof Error ? err.message : undefined,
+    });
   });
 
   return app;
