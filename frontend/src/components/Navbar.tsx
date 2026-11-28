@@ -1,14 +1,17 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { motion, useScroll, useSpring } from "framer-motion";
 import { useRoomStore } from "@/store/roomStore";
 
 const NAV_ITEMS = [
-  { name: "Explore", href: "#story", id: "story" },
-  { name: "How It Works", href: "#how", id: "how" },
-  { name: "Features", href: "#features", id: "features" },
-  { name: "About", href: "#faq", id: "faq" },
+  { name: "Explore", href: "#story", id: "story", isRoute: false },
+  { name: "How It Works", href: "#how", id: "how", isRoute: false },
+  { name: "Projects", href: "/projects", id: "projects", isRoute: true },
+  { name: "Library", href: "/library", id: "library", isRoute: true },
+  { name: "Features", href: "#features", id: "features", isRoute: false },
+  { name: "About", href: "#faq", id: "faq", isRoute: false },
 ];
 
 export default function Navbar() {
@@ -112,43 +115,56 @@ export default function Navbar() {
               {NAV_ITEMS.map((item) => {
                 const isActive = activeSection === item.id;
                 const isHovered = hoveredNav === item.id;
+                const linkStyle = {
+                  color:
+                    isActive || isHovered
+                      ? scrolled
+                        ? "#161513"
+                        : "#F4F1EA"
+                      : scrolled
+                      ? "rgba(22, 21, 19, 0.7)"
+                      : "rgba(244, 241, 234, 0.7)",
+                };
+                const pillBg = (
+                  (isHovered || (isActive && !hoveredNav)) && (
+                    <motion.div
+                      layoutId="navPillHighlight"
+                      transition={{
+                        type: "spring",
+                        stiffness: 380,
+                        damping: 32,
+                      }}
+                      style={{
+                        backgroundColor: scrolled
+                          ? "rgba(22, 21, 19, 0.08)"
+                          : "rgba(244, 241, 234, 0.12)",
+                      }}
+                      className="absolute inset-0 rounded-full z-[-1]"
+                    />
+                  )
+                );
 
-                return (
+                return item.isRoute ? (
+                  <Link
+                    key={item.name}
+                    href={item.href}
+                    onMouseEnter={() => setHoveredNav(item.id)}
+                    className="relative px-3.5 py-2 rounded-full text-[13.5px] font-sans font-medium flex items-center gap-1.5 transition-colors duration-200 z-10 focus-visible:ring-2 focus-visible:ring-[#B5744C] focus-visible:ring-offset-1 text-decoration-none"
+                    style={linkStyle}
+                  >
+                    {pillBg}
+                    <span>{item.name}</span>
+                  </Link>
+                ) : (
                   <a
                     key={item.name}
                     href={item.href}
                     aria-current={isActive ? "page" : undefined}
                     onMouseEnter={() => setHoveredNav(item.id)}
-                    className="relative px-4 py-2 rounded-full text-[13.5px] font-sans font-medium flex items-center gap-1.5 transition-colors duration-200 z-10 focus-visible:ring-2 focus-visible:ring-[#B5744C] focus-visible:ring-offset-1"
-                    style={{
-                      color:
-                        isActive || isHovered
-                          ? scrolled
-                            ? "#161513"
-                            : "#F4F1EA"
-                          : scrolled
-                          ? "rgba(22, 21, 19, 0.7)"
-                          : "rgba(244, 241, 234, 0.7)",
-                    }}
+                    className="relative px-3.5 py-2 rounded-full text-[13.5px] font-sans font-medium flex items-center gap-1.5 transition-colors duration-200 z-10 focus-visible:ring-2 focus-visible:ring-[#B5744C] focus-visible:ring-offset-1 text-decoration-none"
+                    style={linkStyle}
                   >
-                    {/* Smooth sliding pill backdrop */}
-                    {(isHovered || (isActive && !hoveredNav)) && (
-                      <motion.div
-                        layoutId="navPillHighlight"
-                        transition={{
-                          type: "spring",
-                          stiffness: 380,
-                          damping: 32,
-                        }}
-                        style={{
-                          backgroundColor: scrolled
-                            ? "rgba(22, 21, 19, 0.08)"
-                            : "rgba(244, 241, 234, 0.12)",
-                        }}
-                        className="absolute inset-0 rounded-full z-[-1]"
-                      />
-                    )}
-
+                    {pillBg}
                     <span>{item.name}</span>
                   </a>
                 );
@@ -235,19 +251,33 @@ export default function Navbar() {
             }}
             className="mt-2.5 rounded-3xl p-6 border shadow-2xl flex flex-col gap-2"
           >
-            {NAV_ITEMS.map((item) => (
-              <a
-                key={item.name}
-                href={item.href}
-                onClick={closeMenu}
-                className="font-serif text-3xl py-3 border-b border-[#161513]/10 flex items-center justify-between group hover:opacity-80 transition-opacity"
-              >
-                <span>{item.name}</span>
-                <span className="text-sm font-sans text-[#161513]/40 group-hover:translate-x-1 transition-transform">
-                  →
-                </span>
-              </a>
-            ))}
+            {NAV_ITEMS.map((item) =>
+              item.isRoute ? (
+                <Link
+                  key={item.name}
+                  href={item.href}
+                  onClick={closeMenu}
+                  className="font-serif text-3xl py-3 border-b border-[#161513]/10 flex items-center justify-between group hover:opacity-80 transition-opacity text-decoration-none text-[#161513]"
+                >
+                  <span>{item.name}</span>
+                  <span className="text-sm font-sans text-[#161513]/40 group-hover:translate-x-1 transition-transform">
+                    →
+                  </span>
+                </Link>
+              ) : (
+                <a
+                  key={item.name}
+                  href={item.href}
+                  onClick={closeMenu}
+                  className="font-serif text-3xl py-3 border-b border-[#161513]/10 flex items-center justify-between group hover:opacity-80 transition-opacity text-decoration-none text-[#161513]"
+                >
+                  <span>{item.name}</span>
+                  <span className="text-sm font-sans text-[#161513]/40 group-hover:translate-x-1 transition-transform">
+                    →
+                  </span>
+                </a>
+              )
+            )}
           </motion.div>
         )}
       </header>

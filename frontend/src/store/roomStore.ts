@@ -8,6 +8,10 @@ import {
   AIProposedDesign,
   ValidationReport,
   PaletteSwatch,
+  RoomProject,
+  ActivityItem,
+  AppSettings,
+  DesignConcept,
 } from '@/types/roomwise';
 import { FURNITURE_CATALOG } from '@/data/furnitureCatalog';
 import { generateAIDesign, checkBackendHealth } from '@/lib/roomwiseApi';
@@ -18,7 +22,9 @@ export interface RoomState {
   activeView: '3d' | '2d';
   backendOnline: boolean | null;
 
-  // Project state
+  // Active Project state
+  activeProjectId: string;
+  activeProjectName: string;
   room: RoomDimensions;
   openings: RoomOpening[];
   furniture: FurnitureInstance[];
@@ -28,6 +34,15 @@ export interface RoomState {
   preferences: DesignPreferences;
   referenceImages: ImagePayload[];
   activePalette: PaletteSwatch[];
+
+  // Projects list
+  projects: RoomProject[];
+
+  // App Settings & User Profile
+  settings: AppSettings;
+
+  // Activity History
+  activityHistory: ActivityItem[];
 
   // AI Generation & Preview State
   isGenerating: boolean;
@@ -64,6 +79,36 @@ export interface RoomState {
   discardProposedDesign: () => void;
   togglePreviewMode: (preview: boolean) => void;
   resetProject: () => void;
+
+  // Project Management Actions
+  createProject: (params: {
+    name: string;
+    roomType: string;
+    width: number;
+    length: number;
+    height: number;
+    style?: string;
+  }) => string;
+  loadProject: (id: string) => boolean;
+  saveCurrentProject: (updates?: Partial<RoomProject>) => void;
+  renameProject: (id: string, name: string) => void;
+  duplicateProject: (id: string) => string;
+  deleteProject: (id: string) => void;
+  toggleFavoriteProject: (id: string) => void;
+
+  // Settings & Profile
+  updateSettings: (partial: Partial<AppSettings>) => void;
+
+  // Activity & History
+  logActivity: (item: Omit<ActivityItem, 'id' | 'timestamp'>) => void;
+
+  // Data Export & Import
+  exportAllProjectsJSON: () => string;
+  importProjectsJSON: (jsonStr: string) => boolean;
+  clearAllLocalData: () => void;
+
+  // Design Concept preset
+  applyDesignConcept: (concept: DesignConcept) => void;
 }
 
 const DEFAULT_ROOM: RoomDimensions = {
@@ -140,33 +185,136 @@ const INITIAL_FURNITURE: FurnitureInstance[] = [
   },
 ];
 
-// Helper to save to localStorage
-const STORAGE_KEY = 'roomwise_project_v1';
+const DEFAULT_SETTINGS: AppSettings = {
+  units: 'metric',
+  reducedMotion: false,
+  gridSnapping: true,
+  showDimensionLabels: true,
+  defaultCurrency: 'USD',
+  designerName: 'Alex Mercer',
+  designerRole: 'Lead Interior Planner',
+  bio: 'Specializing in residential interior planning, warm minimalist palettes, and functional circulation.',
+};
 
-function loadPersistedState(): Partial<RoomState> | null {
+const DEFAULT_PROJECT_ID = 'project-master-suite';
+
+const DEFAULT_PROJECTS: RoomProject[] = [
+  {
+    id: DEFAULT_PROJECT_ID,
+    name: 'Master Suite Sanctuary',
+    description: 'A calm, light-filled master bedroom with warm earth tones and generous walking clearance.',
+    createdAt: new Date(Date.now() - 86400000 * 3).toISOString(),
+    updatedAt: new Date().toISOString(),
+    room: DEFAULT_ROOM,
+    openings: DEFAULT_OPENINGS,
+    furniture: INITIAL_FURNITURE,
+    preferences: {
+      roomType: 'Bedroom',
+      style: 'Warm Minimalist',
+      brief: 'A calm, cosy master bedroom with warm earth tones, spacious circulation, and natural bedside lighting.',
+      budget: 350000,
+      currency: 'USD',
+      maxFurnitureItems: 8,
+    },
+    activePalette: DEFAULT_PALETTE,
+    thumbnail:
+      'https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?crop=entropy&cs=srgb&fm=jpg&ixlib=rb-4.1.0&q=85&w=800',
+    isFavorite: true,
+  },
+  {
+    id: 'project-japandi-study',
+    name: 'Japandi Creative Studio',
+    description: 'Minimalist home office with organic textures, focused desk placement, and uncluttered perimeter.',
+    createdAt: new Date(Date.now() - 86400000 * 7).toISOString(),
+    updatedAt: new Date(Date.now() - 86400000 * 2).toISOString(),
+    room: { width: 4.2, length: 4.8, height: 2.8 },
+    openings: [
+      { id: 'op-1', type: 'door', wall: 'south', offsetFromCorner: 0.5, width: 0.9 },
+      { id: 'op-2', type: 'window', wall: 'north', offsetFromCorner: 1.2, width: 1.8 },
+    ],
+    furniture: [
+      {
+        id: 'f-desk-1',
+        catalogItemId: 'desk-study-01',
+        name: 'Writing Desk',
+        category: 'table',
+        position: { x: 2.1, z: 3.8 },
+        rotationY: 0,
+        dimensions: { width: 1.4, depth: 0.6, height: 0.75 },
+        modelPath: '/assets/furniture/desk.glb',
+        color: '#BCA88D',
+        price: 48000,
+        isResizable: false,
+      },
+      {
+        id: 'f-chair-1',
+        catalogItemId: 'chair-desk-01',
+        name: 'Desk Chair',
+        category: 'seating',
+        position: { x: 2.1, z: 3.0 },
+        rotationY: Math.PI,
+        dimensions: { width: 0.6, depth: 0.6, height: 0.85 },
+        modelPath: '/assets/furniture/chair.glb',
+        color: '#5E6754',
+        price: 24000,
+        isResizable: false,
+      },
+      {
+        id: 'f-plant-1',
+        catalogItemId: 'plant-monstera-01',
+        name: 'Potted Monstera Plant',
+        category: 'decor',
+        position: { x: 3.6, z: 4.1 },
+        rotationY: 0,
+        dimensions: { width: 0.5, depth: 0.5, height: 0.8 },
+        modelPath: '/assets/furniture/plant.glb',
+        color: '#5E7A45',
+        price: 12000,
+        isResizable: false,
+      },
+    ],
+    preferences: {
+      roomType: 'Study / Home Office',
+      style: 'Japandi',
+      brief: 'Quiet focused office with natural light, organic materials, and clean cable-free aesthetics.',
+      budget: 180000,
+      currency: 'USD',
+      maxFurnitureItems: 6,
+    },
+    activePalette: [
+      { name: 'Wabi Sand', hex: '#ECE6DA' },
+      { name: 'Charcoal Wash', hex: '#2B2927' },
+      { name: 'Earthy Clay', hex: '#C28460' },
+      { name: 'Shoji Pine', hex: '#8C9469' },
+    ],
+    thumbnail:
+      'https://images.unsplash.com/photo-1598928506311-c55ded91a20c?crop=entropy&cs=srgb&fm=jpg&ixlib=rb-4.1.0&q=85&w=800',
+    isFavorite: false,
+  },
+];
+
+// Storage keys
+const STORAGE_KEY = 'roomwise_project_v1';
+const PROJECTS_STORAGE_KEY = 'roomwise_projects_v2';
+const SETTINGS_STORAGE_KEY = 'roomwise_settings_v1';
+const ACTIVITY_STORAGE_KEY = 'roomwise_activity_v1';
+
+function safeStorageGet<T>(key: string): T | null {
   if (typeof window === 'undefined') return null;
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    return JSON.parse(raw);
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
   }
 }
 
-function persistState(state: Partial<RoomState>) {
+function safeStorageSet<T>(key: string, value: T): void {
   if (typeof window === 'undefined') return;
   try {
-    const dataToSave = {
-      room: state.room,
-      openings: state.openings,
-      furniture: state.furniture,
-      preferences: state.preferences,
-      activePalette: state.activePalette,
-    };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(dataToSave));
+    localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    // quota exceeded or private browsing
+    // storage full or private browsing
   }
 }
 
@@ -175,6 +323,8 @@ export const useRoomStore = create<RoomState>((set, get) => ({
   activeView: '3d',
   backendOnline: null,
 
+  activeProjectId: DEFAULT_PROJECT_ID,
+  activeProjectName: 'Master Suite Sanctuary',
   room: DEFAULT_ROOM,
   openings: DEFAULT_OPENINGS,
   furniture: INITIAL_FURNITURE,
@@ -191,6 +341,29 @@ export const useRoomStore = create<RoomState>((set, get) => ({
   referenceImages: [],
   activePalette: DEFAULT_PALETTE,
 
+  projects: DEFAULT_PROJECTS,
+  settings: DEFAULT_SETTINGS,
+  activityHistory: [
+    {
+      id: 'act-1',
+      type: 'project_created',
+      title: 'Project Initialized',
+      description: 'Master Suite Sanctuary created with 5.5m × 6.0m layout.',
+      timestamp: new Date(Date.now() - 86400000 * 2).toISOString(),
+      projectId: DEFAULT_PROJECT_ID,
+      projectName: 'Master Suite Sanctuary',
+    },
+    {
+      id: 'act-2',
+      type: 'ai_generated',
+      title: 'AI Proposal Verified',
+      description: 'Groq AI generated Warm Minimalist arrangement with zero collisions.',
+      timestamp: new Date(Date.now() - 3600000 * 5).toISOString(),
+      projectId: DEFAULT_PROJECT_ID,
+      projectName: 'Master Suite Sanctuary',
+    },
+  ],
+
   isGenerating: false,
   generationError: null,
   proposedDesign: null,
@@ -200,15 +373,69 @@ export const useRoomStore = create<RoomState>((set, get) => ({
   previousFurniture: null,
 
   initFromStorage: () => {
-    const saved = loadPersistedState();
-    if (saved) {
-      set((state) => ({
-        room: saved.room ?? state.room,
-        openings: saved.openings ?? state.openings,
-        furniture: saved.furniture ?? state.furniture,
-        preferences: saved.preferences ? { ...state.preferences, ...saved.preferences } : state.preferences,
-        activePalette: saved.activePalette ?? state.activePalette,
-      }));
+    // 1. Load Settings
+    const savedSettings = safeStorageGet<AppSettings>(SETTINGS_STORAGE_KEY);
+    if (savedSettings) {
+      set({ settings: { ...DEFAULT_SETTINGS, ...savedSettings } });
+    }
+
+    // 2. Load Activity History
+    const savedActivities = safeStorageGet<ActivityItem[]>(ACTIVITY_STORAGE_KEY);
+    if (savedActivities && Array.isArray(savedActivities)) {
+      set({ activityHistory: savedActivities });
+    }
+
+    // 3. Load Projects
+    const savedProjects = safeStorageGet<RoomProject[]>(PROJECTS_STORAGE_KEY);
+    if (savedProjects && Array.isArray(savedProjects) && savedProjects.length > 0) {
+      const activeProj = savedProjects[0];
+      set({
+        projects: savedProjects,
+        activeProjectId: activeProj.id,
+        activeProjectName: activeProj.name,
+        room: activeProj.room,
+        openings: activeProj.openings,
+        furniture: activeProj.furniture,
+        preferences: activeProj.preferences,
+        activePalette: activeProj.activePalette,
+      });
+      return;
+    }
+
+    // 4. Backwards compatibility with single-project storage (v1)
+    const legacyState = safeStorageGet<Partial<RoomState>>(STORAGE_KEY);
+    if (legacyState && legacyState.room) {
+      const legacyProject: RoomProject = {
+        id: DEFAULT_PROJECT_ID,
+        name: 'Master Suite Sanctuary',
+        description: 'Restored from local workspace session.',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        room: legacyState.room,
+        openings: legacyState.openings || DEFAULT_OPENINGS,
+        furniture: legacyState.furniture || INITIAL_FURNITURE,
+        preferences: legacyState.preferences || {
+          roomType: 'Bedroom',
+          style: 'Warm Minimalist',
+          brief: 'A calm, cosy master bedroom with warm earth tones, spacious circulation.',
+        },
+        activePalette: legacyState.activePalette || DEFAULT_PALETTE,
+        thumbnail: DEFAULT_PROJECTS[0].thumbnail,
+        isFavorite: true,
+      };
+
+      const projects = [legacyProject, DEFAULT_PROJECTS[1]];
+      set({
+        projects,
+        activeProjectId: legacyProject.id,
+        activeProjectName: legacyProject.name,
+        room: legacyProject.room,
+        openings: legacyProject.openings,
+        furniture: legacyProject.furniture,
+        preferences: legacyProject.preferences,
+        activePalette: legacyProject.activePalette,
+      });
+      safeStorageSet(PROJECTS_STORAGE_KEY, projects);
     }
   },
 
@@ -219,6 +446,7 @@ export const useRoomStore = create<RoomState>((set, get) => ({
   },
 
   closeStudio: () => {
+    get().saveCurrentProject();
     set({ isStudioOpen: false });
   },
 
@@ -234,25 +462,47 @@ export const useRoomStore = create<RoomState>((set, get) => ({
   setRoomDimensions: (dims) => {
     set((state) => {
       const newRoom = { ...state.room, ...dims };
-      persistState({ ...state, room: newRoom });
+      const updated = { ...state, room: newRoom };
+      safeStorageSet(STORAGE_KEY, {
+        room: newRoom,
+        openings: state.openings,
+        furniture: state.furniture,
+        preferences: state.preferences,
+        activePalette: state.activePalette,
+      });
       return { room: newRoom };
     });
+    get().saveCurrentProject();
   },
 
   addOpening: (op) => {
     set((state) => {
       const newOpenings = [...state.openings, { ...op, id: `op-${Date.now()}` }];
-      persistState({ ...state, openings: newOpenings });
+      safeStorageSet(STORAGE_KEY, {
+        room: state.room,
+        openings: newOpenings,
+        furniture: state.furniture,
+        preferences: state.preferences,
+        activePalette: state.activePalette,
+      });
       return { openings: newOpenings };
     });
+    get().saveCurrentProject();
   },
 
   removeOpening: (id) => {
     set((state) => {
       const newOpenings = state.openings.filter((o) => o.id !== id);
-      persistState({ ...state, openings: newOpenings });
+      safeStorageSet(STORAGE_KEY, {
+        room: state.room,
+        openings: newOpenings,
+        furniture: state.furniture,
+        preferences: state.preferences,
+        activePalette: state.activePalette,
+      });
       return { openings: newOpenings };
     });
+    get().saveCurrentProject();
   },
 
   addFurnitureFromCatalog: (catalogId, customPos) => {
@@ -278,31 +528,61 @@ export const useRoomStore = create<RoomState>((set, get) => ({
         isResizable: item.isResizable ?? false,
       };
       const newFurniture = [...state.furniture, newInstance];
-      persistState({ ...state, furniture: newFurniture });
+      safeStorageSet(STORAGE_KEY, {
+        room: state.room,
+        openings: state.openings,
+        furniture: newFurniture,
+        preferences: state.preferences,
+        activePalette: state.activePalette,
+      });
       return {
         furniture: newFurniture,
         selectedFurnitureId: newInstance.id,
       };
     });
+
+    get().logActivity({
+      type: 'furniture_added',
+      title: 'Furniture Added',
+      description: `Placed ${item.name} into ${get().activeProjectName}.`,
+      projectId: get().activeProjectId,
+      projectName: get().activeProjectName,
+    });
+    get().saveCurrentProject();
   },
 
   updateFurniture: (id, updates) => {
     set((state) => {
       const newFurniture = state.furniture.map((f) => (f.id === id ? { ...f, ...updates } : f));
-      persistState({ ...state, furniture: newFurniture });
+      safeStorageSet(STORAGE_KEY, {
+        room: state.room,
+        openings: state.openings,
+        furniture: newFurniture,
+        preferences: state.preferences,
+        activePalette: state.activePalette,
+      });
       return { furniture: newFurniture };
     });
+    get().saveCurrentProject();
   },
 
   removeFurniture: (id) => {
     set((state) => {
+      const removed = state.furniture.find((f) => f.id === id);
       const newFurniture = state.furniture.filter((f) => f.id !== id);
-      persistState({ ...state, furniture: newFurniture });
+      safeStorageSet(STORAGE_KEY, {
+        room: state.room,
+        openings: state.openings,
+        furniture: newFurniture,
+        preferences: state.preferences,
+        activePalette: state.activePalette,
+      });
       return {
         furniture: newFurniture,
         selectedFurnitureId: state.selectedFurnitureId === id ? null : state.selectedFurnitureId,
       };
     });
+    get().saveCurrentProject();
   },
 
   selectFurniture: (id) => set({ selectedFurnitureId: id }),
@@ -310,9 +590,16 @@ export const useRoomStore = create<RoomState>((set, get) => ({
   setPreferences: (prefs) => {
     set((state) => {
       const newPreferences = { ...state.preferences, ...prefs };
-      persistState({ ...state, preferences: newPreferences });
+      safeStorageSet(STORAGE_KEY, {
+        room: state.room,
+        openings: state.openings,
+        furniture: state.furniture,
+        preferences: newPreferences,
+        activePalette: state.activePalette,
+      });
       return { preferences: newPreferences };
     });
+    get().saveCurrentProject();
   },
 
   addReferenceImage: (img) => {
@@ -329,7 +616,7 @@ export const useRoomStore = create<RoomState>((set, get) => ({
   },
 
   requestAIDesign: async () => {
-    const { room, openings, preferences, referenceImages } = get();
+    const { room, openings, preferences, referenceImages, activeProjectId, activeProjectName } = get();
 
     set({
       isGenerating: true,
@@ -346,8 +633,16 @@ export const useRoomStore = create<RoomState>((set, get) => ({
         proposedDesign: response.design,
         validationReport: response.validation,
         generationMeta: response.meta,
-        isPreviewing: true, // enter preview mode so user inspects before applying
+        isPreviewing: true,
         backendOnline: true,
+      });
+
+      get().logActivity({
+        type: 'ai_generated',
+        title: 'AI Proposal Generated',
+        description: `Generated ${response.design.styleName} layout with ${response.design.furniture.length} items.`,
+        projectId: activeProjectId,
+        projectName: activeProjectName,
       });
     } catch (err) {
       console.error('[RoomWise] AI Generation failed:', err);
@@ -361,7 +656,7 @@ export const useRoomStore = create<RoomState>((set, get) => ({
   },
 
   applyProposedDesign: () => {
-    const { proposedDesign } = get();
+    const { proposedDesign, activeProjectId, activeProjectName } = get();
     if (!proposedDesign) return;
 
     set((state) => {
@@ -378,9 +673,24 @@ export const useRoomStore = create<RoomState>((set, get) => ({
         validationReport: null,
         selectedFurnitureId: null,
       };
-      persistState(newState);
+      safeStorageSet(STORAGE_KEY, {
+        room: newState.room,
+        openings: newState.openings,
+        furniture: newState.furniture,
+        preferences: newState.preferences,
+        activePalette: newState.activePalette,
+      });
       return newState;
     });
+
+    get().logActivity({
+      type: 'style_applied',
+      title: 'Design Applied',
+      description: `Applied ${proposedDesign.styleName} layout to room.`,
+      projectId: activeProjectId,
+      projectName: activeProjectName,
+    });
+    get().saveCurrentProject();
   },
 
   undoApplyDesign: () => {
@@ -394,9 +704,16 @@ export const useRoomStore = create<RoomState>((set, get) => ({
         previousFurniture: null,
         selectedFurnitureId: null,
       };
-      persistState(newState);
+      safeStorageSet(STORAGE_KEY, {
+        room: newState.room,
+        openings: newState.openings,
+        furniture: newState.furniture,
+        preferences: newState.preferences,
+        activePalette: newState.activePalette,
+      });
       return newState;
     });
+    get().saveCurrentProject();
   },
 
   discardProposedDesign: () => {
@@ -424,8 +741,302 @@ export const useRoomStore = create<RoomState>((set, get) => ({
       isPreviewing: false,
       generationError: null,
     });
+    get().saveCurrentProject();
+  },
+
+  // ── Project Management Actions ─────────────────────────────────────────────
+  createProject: ({ name, roomType, width, length, height, style }) => {
+    const id = `project-${Date.now()}`;
+    const newRoom: RoomDimensions = { width, length, height };
+    const newProject: RoomProject = {
+      id,
+      name,
+      description: `Custom ${roomType} layout created in RoomWise.`,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      room: newRoom,
+      openings: [
+        { id: `op-${Date.now()}-1`, type: 'door', wall: 'south', offsetFromCorner: 0.6, width: 0.9 },
+        { id: `op-${Date.now()}-2`, type: 'window', wall: 'north', offsetFromCorner: Number((width * 0.3).toFixed(1)), width: 1.6 },
+      ],
+      furniture: [],
+      preferences: {
+        roomType,
+        style: style || 'Warm Minimalist',
+        brief: `Spacious, functional ${roomType.toLowerCase()} layout with natural lighting and considered flow.`,
+        budget: 250000,
+        currency: 'USD',
+        maxFurnitureItems: 8,
+      },
+      activePalette: DEFAULT_PALETTE,
+      thumbnail:
+        'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?crop=entropy&cs=srgb&fm=jpg&ixlib=rb-4.1.0&q=85&w=800',
+      isFavorite: false,
+    };
+
+    set((state) => {
+      const updatedProjects = [newProject, ...state.projects];
+      safeStorageSet(PROJECTS_STORAGE_KEY, updatedProjects);
+      return {
+        projects: updatedProjects,
+        activeProjectId: id,
+        activeProjectName: name,
+        room: newProject.room,
+        openings: newProject.openings,
+        furniture: newProject.furniture,
+        preferences: newProject.preferences,
+        activePalette: newProject.activePalette,
+        selectedFurnitureId: null,
+        proposedDesign: null,
+        validationReport: null,
+        isPreviewing: false,
+      };
+    });
+
+    get().logActivity({
+      type: 'project_created',
+      title: 'New Room Created',
+      description: `Created project "${name}" (${width}m × ${length}m ${roomType}).`,
+      projectId: id,
+      projectName: name,
+    });
+
+    return id;
+  },
+
+  loadProject: (id: string) => {
+    const { projects } = get();
+    const proj = projects.find((p) => p.id === id);
+    if (!proj) return false;
+
+    set({
+      activeProjectId: proj.id,
+      activeProjectName: proj.name,
+      room: proj.room,
+      openings: proj.openings,
+      furniture: proj.furniture,
+      preferences: proj.preferences,
+      activePalette: proj.activePalette,
+      selectedFurnitureId: null,
+      proposedDesign: null,
+      validationReport: null,
+      isPreviewing: false,
+      generationError: null,
+    });
+
+    safeStorageSet(STORAGE_KEY, {
+      room: proj.room,
+      openings: proj.openings,
+      furniture: proj.furniture,
+      preferences: proj.preferences,
+      activePalette: proj.activePalette,
+    });
+
+    return true;
+  },
+
+  saveCurrentProject: (updates) => {
+    const { activeProjectId, room, openings, furniture, preferences, activePalette, projects } = get();
+
+    const updatedProjects = projects.map((p) => {
+      if (p.id === activeProjectId) {
+        return {
+          ...p,
+          ...updates,
+          room,
+          openings,
+          furniture,
+          preferences,
+          activePalette,
+          updatedAt: new Date().toISOString(),
+        };
+      }
+      return p;
+    });
+
+    set({ projects: updatedProjects });
+    safeStorageSet(PROJECTS_STORAGE_KEY, updatedProjects);
+  },
+
+  renameProject: (id, name) => {
+    set((state) => {
+      const updated = state.projects.map((p) => (p.id === id ? { ...p, name, updatedAt: new Date().toISOString() } : p));
+      safeStorageSet(PROJECTS_STORAGE_KEY, updated);
+      return {
+        projects: updated,
+        activeProjectName: state.activeProjectId === id ? name : state.activeProjectName,
+      };
+    });
+  },
+
+  duplicateProject: (id) => {
+    const { projects } = get();
+    const source = projects.find((p) => p.id === id);
+    if (!source) return id;
+
+    const newId = `project-${Date.now()}`;
+    const clone: RoomProject = {
+      ...source,
+      id: newId,
+      name: `${source.name} (Copy)`,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      isFavorite: false,
+    };
+
+    set((state) => {
+      const updated = [clone, ...state.projects];
+      safeStorageSet(PROJECTS_STORAGE_KEY, updated);
+      return { projects: updated };
+    });
+
+    get().logActivity({
+      type: 'project_created',
+      title: 'Project Duplicated',
+      description: `Created copy of "${source.name}".`,
+      projectId: newId,
+      projectName: clone.name,
+    });
+
+    return newId;
+  },
+
+  deleteProject: (id) => {
+    set((state) => {
+      const updated = state.projects.filter((p) => p.id !== id);
+      safeStorageSet(PROJECTS_STORAGE_KEY, updated);
+
+      if (state.activeProjectId === id) {
+        const next = updated[0] || DEFAULT_PROJECTS[0];
+        return {
+          projects: updated,
+          activeProjectId: next.id,
+          activeProjectName: next.name,
+          room: next.room,
+          openings: next.openings,
+          furniture: next.furniture,
+          preferences: next.preferences,
+          activePalette: next.activePalette,
+        };
+      }
+      return { projects: updated };
+    });
+  },
+
+  toggleFavoriteProject: (id) => {
+    set((state) => {
+      const updated = state.projects.map((p) => (p.id === id ? { ...p, isFavorite: !p.isFavorite } : p));
+      safeStorageSet(PROJECTS_STORAGE_KEY, updated);
+      return { projects: updated };
+    });
+  },
+
+  // ── Settings ───────────────────────────────────────────────────────────────
+  updateSettings: (partial) => {
+    set((state) => {
+      const newSettings = { ...state.settings, ...partial };
+      safeStorageSet(SETTINGS_STORAGE_KEY, newSettings);
+      return { settings: newSettings };
+    });
+  },
+
+  // ── Activity History ───────────────────────────────────────────────────────
+  logActivity: (item) => {
+    set((state) => {
+      const newItem: ActivityItem = {
+        ...item,
+        id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        timestamp: new Date().toISOString(),
+      };
+      const updated = [newItem, ...state.activityHistory.slice(0, 49)]; // keep latest 50
+      safeStorageSet(ACTIVITY_STORAGE_KEY, updated);
+      return { activityHistory: updated };
+    });
+  },
+
+  // ── Data Export & Import ───────────────────────────────────────────────────
+  exportAllProjectsJSON: () => {
+    const { projects, settings, activityHistory } = get();
+    const exportBundle = {
+      app: 'RoomWise',
+      version: '2.0.0',
+      exportedAt: new Date().toISOString(),
+      projects,
+      settings,
+      activityHistory,
+    };
+    return JSON.stringify(exportBundle, null, 2);
+  },
+
+  importProjectsJSON: (jsonStr) => {
+    try {
+      const parsed = JSON.parse(jsonStr);
+      if (!parsed.projects || !Array.isArray(parsed.projects)) return false;
+
+      set({
+        projects: parsed.projects,
+        settings: parsed.settings ? { ...DEFAULT_SETTINGS, ...parsed.settings } : get().settings,
+        activityHistory: parsed.activityHistory || get().activityHistory,
+      });
+
+      safeStorageSet(PROJECTS_STORAGE_KEY, parsed.projects);
+      if (parsed.settings) safeStorageSet(SETTINGS_STORAGE_KEY, parsed.settings);
+      if (parsed.activityHistory) safeStorageSet(ACTIVITY_STORAGE_KEY, parsed.activityHistory);
+
+      if (parsed.projects.length > 0) {
+        get().loadProject(parsed.projects[0].id);
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
+  clearAllLocalData: () => {
     if (typeof window !== 'undefined') {
       localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(PROJECTS_STORAGE_KEY);
+      localStorage.removeItem(SETTINGS_STORAGE_KEY);
+      localStorage.removeItem(ACTIVITY_STORAGE_KEY);
     }
+    set({
+      projects: DEFAULT_PROJECTS,
+      activeProjectId: DEFAULT_PROJECT_ID,
+      activeProjectName: DEFAULT_PROJECTS[0].name,
+      room: DEFAULT_ROOM,
+      openings: DEFAULT_OPENINGS,
+      furniture: INITIAL_FURNITURE,
+      preferences: DEFAULT_PROJECTS[0].preferences,
+      activePalette: DEFAULT_PALETTE,
+      selectedFurnitureId: null,
+      settings: DEFAULT_SETTINGS,
+      activityHistory: [],
+      proposedDesign: null,
+      validationReport: null,
+      isPreviewing: false,
+    });
+  },
+
+  // ── Apply Design Concept ───────────────────────────────────────────────────
+  applyDesignConcept: (concept) => {
+    set((state) => {
+      const newPreferences: DesignPreferences = {
+        ...state.preferences,
+        style: concept.style,
+        brief: concept.description,
+      };
+      return {
+        preferences: newPreferences,
+        activePalette: concept.palette,
+      };
+    });
+    get().saveCurrentProject();
+    get().logActivity({
+      type: 'style_applied',
+      title: 'Concept Applied',
+      description: `Loaded "${concept.name}" palette and style into ${get().activeProjectName}.`,
+      projectId: get().activeProjectId,
+      projectName: get().activeProjectName,
+    });
   },
 }));

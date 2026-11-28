@@ -108,3 +108,52 @@ export interface GenerateDesignResponse {
     imagesUsed: number;
   };
 }
+
+export interface RoomProject {
+  id: string;
+  name: string;
+  description?: string;
+  createdAt: string;
+  updatedAt: string;
+  room: RoomDimensions;
+  openings: RoomOpening[];
+  furniture: FurnitureInstance[];
+  preferences: DesignPreferences;
+  activePalette: PaletteSwatch[];
+  thumbnail?: string;
+  isFavorite?: boolean;
+}
+
+export interface ActivityItem {
+  id: string;
+  type: 'project_created' | 'project_saved' | 'ai_generated' | 'furniture_added' | 'style_applied';
+  title: string;
+  description: string;
+  timestamp: string;
+  projectId?: string;
+  projectName?: string;
+}
+
+export interface AppSettings {
+  units: 'metric' | 'imperial';
+  reducedMotion: boolean;
+  gridSnapping: boolean;
+  showDimensionLabels: boolean;
+  defaultCurrency: string;
+  designerName: string;
+  designerRole: string;
+  bio: string;
+}
+
+export interface DesignConcept {
+  id: string;
+  name: string;
+  tagline: string;
+  description: string;
+  style: string;
+  idealFor: string;
+  palette: PaletteSwatch[];
+  keyMaterials: string[];
+  suggestedItems: string[];
+  imageUrl: string;
+}

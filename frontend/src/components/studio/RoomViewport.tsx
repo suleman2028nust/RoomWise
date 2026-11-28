@@ -35,6 +35,8 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
 
   const [compareWithOriginal, setCompareWithOriginal] = useState(false);
   const [zoom, setZoom] = useState(1.0);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const dragRef = useRef<{ clientX: number; clientY: number; itemX: number; itemZ: number } | null>(null);
 
   // Resize listener
   useEffect(() => {
@@ -518,7 +520,62 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
                 e.stopPropagation();
                 selectFurniture(item.id);
               }}
-              className="cursor-pointer group"
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                selectFurniture(item.id);
+                if (!isPreviewing) {
+                  setDraggingId(item.id);
+                  dragRef.current = {
+                    clientX: e.clientX,
+                    clientY: e.clientY,
+                    itemX: item.position.x,
+                    itemZ: item.position.z,
+                  };
+                  try {
+                    (e.currentTarget as SVGElement).setPointerCapture(e.pointerId);
+                  } catch {}
+                }
+              }}
+              onPointerMove={(e) => {
+                if (!dragRef.current || draggingId !== item.id || isPreviewing) return;
+                const deltaScreenX = e.clientX - dragRef.current.clientX;
+                const deltaScreenY = e.clientY - dragRef.current.clientY;
+
+                let dxRoom = 0;
+                let dzRoom = 0;
+                if (se === 1) {
+                  dxRoom = deltaScreenX / S;
+                  dzRoom = deltaScreenY / S;
+                } else {
+                  const deltaIsoX = deltaScreenX / S;
+                  const deltaIsoY = deltaScreenY / S;
+                  dxRoom = 0.5 * (deltaIsoX / 0.866 + 2 * deltaIsoY);
+                  dzRoom = 0.5 * (2 * deltaIsoY - deltaIsoX / 0.866);
+                }
+
+                const hw = item.dimensions.width / 2;
+                const hd = item.dimensions.depth / 2;
+                const nextX = Math.max(
+                  hw + 0.05,
+                  Math.min(room.width - hw - 0.05, Number((dragRef.current.itemX + dxRoom).toFixed(2)))
+                );
+                const nextZ = Math.max(
+                  hd + 0.05,
+                  Math.min(room.length - hd - 0.05, Number((dragRef.current.itemZ + dzRoom).toFixed(2)))
+                );
+
+                updateFurniture(item.id, { position: { x: nextX, z: nextZ } });
+              }}
+              onPointerUp={(e) => {
+                if (draggingId === item.id) {
+                  setDraggingId(null);
+                  dragRef.current = null;
+                  try {
+                    (e.currentTarget as SVGElement).releasePointerCapture(e.pointerId);
+                  } catch {}
+                }
+              }}
+              className="cursor-grab active:cursor-grabbing group"
             >
               {/* Invisible/Highlight click polygon */}
               <polygon

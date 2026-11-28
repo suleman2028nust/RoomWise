@@ -149,8 +149,8 @@ export default function Footer() {
               >
                 Start Designing
               </a>
-              <span className="text-xs text-[#F4F1EA]/75">
-                The studio opens soon.
+              <span className="text-xs text-[#DEC8A8]">
+                2D/3D Studio is live.
               </span>
             </div>
           </div>

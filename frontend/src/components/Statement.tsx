@@ -17,7 +17,7 @@ export default function Statement() {
     {
       metric: "Rs 0",
       label: "TO RUN",
-      desc: "Rule-based and fully in your browser. No paid AI, no sign-in, no backend.",
+      desc: "Instant Groq AI layout proposals with browser-based geometric fallback. No paywalls, no mandatory sign-in.",
     },
   ];
 

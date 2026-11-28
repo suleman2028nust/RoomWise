@@ -6,6 +6,7 @@ import { useRoomStore } from '@/store/roomStore';
 import RoomViewport from './RoomViewport';
 import AIDesignerPanel from './AIDesignerPanel';
 import { FURNITURE_CATALOG } from '@/data/furnitureCatalog';
+import { OpeningType, WallOrientation } from '@/types/roomwise';
 import {
   Sparkles,
   Layers,
@@ -19,12 +20,18 @@ import {
   ShieldCheck,
   DoorOpen,
   HelpCircle,
+  Save,
+  CheckCircle2,
 } from 'lucide-react';
 
 export default function RoomWiseStudio() {
   const {
     isStudioOpen,
     closeStudio,
+    activeProjectId,
+    activeProjectName,
+    renameProject,
+    saveCurrentProject,
     room,
     setRoomDimensions,
     openings,
@@ -35,10 +42,19 @@ export default function RoomWiseStudio() {
     checkBackend,
     isPreviewing,
     resetProject,
+    settings,
   } = useRoomStore();
 
   const [activeTab, setActiveTab] = useState<'ai' | 'catalog' | 'room'>('ai');
   const [catalogCategory, setCatalogCategory] = useState<string>('all');
+  const [isOpeningModalOpen, setIsOpeningModalOpen] = useState(false);
+  const [newOpeningType, setNewOpeningType] = useState<OpeningType>('door');
+  const [newOpeningWall, setNewOpeningWall] = useState<WallOrientation>('south');
+  const [newOpeningOffset, setNewOpeningOffset] = useState<number>(1.0);
+  const [newOpeningWidth, setNewOpeningWidth] = useState<number>(0.9);
+  const [isEditingTitle, setIsEditingTitle] = useState(false);
+  const [titleInput, setTitleInput] = useState(activeProjectName);
+  const [savedBanner, setSavedBanner] = useState(false);
 
   if (!isStudioOpen) return null;
 
@@ -48,6 +64,30 @@ export default function RoomWiseStudio() {
       ? FURNITURE_CATALOG
       : FURNITURE_CATALOG.filter((c) => c.category === catalogCategory);
 
+  const handleAddOpeningSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    addOpening({
+      type: newOpeningType,
+      wall: newOpeningWall,
+      offsetFromCorner: Number(newOpeningOffset),
+      width: Number(newOpeningWidth),
+    });
+    setIsOpeningModalOpen(false);
+  };
+
+  const handleTitleSubmit = () => {
+    if (titleInput.trim()) {
+      renameProject(activeProjectId, titleInput.trim());
+    }
+    setIsEditingTitle(false);
+  };
+
+  const handleManualSave = () => {
+    saveCurrentProject();
+    setSavedBanner(true);
+    setTimeout(() => setSavedBanner(false), 2000);
+  };
+
   return (
     <div
       role="dialog"
@@ -56,15 +96,40 @@ export default function RoomWiseStudio() {
       className="fixed inset-0 z-50 flex flex-col bg-[#F4F1EA] text-[#161513] select-none overflow-hidden"
     >
       {/* Studio Header Bar */}
-      <header className="h-16 px-6 border-b border-[#161513]/10 bg-[#F4F1EA]/90 backdrop-blur-md flex items-center justify-between shrink-0">
+      <header className="h-16 px-4 sm:px-6 border-b border-[#161513]/10 bg-[#F4F1EA]/90 backdrop-blur-md flex items-center justify-between shrink-0">
         <div className="flex items-center gap-3">
-          <span className="font-display font-medium text-2xl tracking-tight leading-none">
+          <span className="font-display font-medium text-2xl tracking-tight leading-none text-[#161513]">
             RoomWise
           </span>
           <span className="w-1.5 h-1.5 rounded-full bg-[#B5744C]" />
-          <span className="font-sans text-xs tracking-wider uppercase text-[#596034] font-semibold">
-            Studio
-          </span>
+
+          {/* Project Title with inline rename */}
+          {isEditingTitle ? (
+            <input
+              type="text"
+              value={titleInput}
+              autoFocus
+              onChange={(e) => setTitleInput(e.target.value)}
+              onBlur={handleTitleSubmit}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') handleTitleSubmit();
+                if (e.key === 'Escape') setIsEditingTitle(false);
+              }}
+              className="bg-white border border-[#161513]/20 rounded px-2 py-0.5 text-xs font-semibold text-[#161513] focus:outline-none focus:ring-1 focus:ring-[#B5744C]"
+            />
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setTitleInput(activeProjectName);
+                setIsEditingTitle(true);
+              }}
+              className="font-sans text-xs tracking-wider uppercase text-[#596034] font-semibold hover:underline cursor-pointer flex items-center gap-1.5"
+              title="Click to rename project"
+            >
+              <span>{activeProjectName}</span>
+            </button>
+          )}
 
           {/* Backend Health Indicator */}
           <div
@@ -80,7 +145,7 @@ export default function RoomWiseStudio() {
               }`}
             />
             <span className="text-[11px] font-medium">
-              {backendOnline ? 'AI Backend Online (3001)' : 'Local AI Engine'}
+              {backendOnline ? 'Groq AI Ready' : 'Local AI Engine'}
             </span>
           </div>
         </div>
@@ -91,17 +156,38 @@ export default function RoomWiseStudio() {
             {room.width}m × {room.length}m × {room.height}m
           </span>
           <span>·</span>
-          <span>{Math.round(room.width * room.length * 10.764)} sq ft</span>
+          <span>
+            {(room.width * room.length).toFixed(1)} m² ({Math.round(room.width * room.length * 10.764)} sq ft)
+          </span>
         </div>
 
-        {/* Right Action: Close Studio */}
-        <div className="flex items-center gap-3">
+        {/* Right Actions: Save, Reset & Exit */}
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={handleManualSave}
+            className="text-xs font-medium px-3 py-1.5 rounded-full bg-white border border-[#161513]/10 text-[#161513] hover:bg-black/5 flex items-center gap-1.5 cursor-pointer transition-colors shadow-2xs"
+            title="Save Project"
+          >
+            {savedBanner ? (
+              <>
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                <span className="text-emerald-700 font-semibold">Saved</span>
+              </>
+            ) : (
+              <>
+                <Save className="w-3.5 h-3.5 text-[#596034]" />
+                <span className="hidden sm:inline">Save</span>
+              </>
+            )}
+          </button>
+
           <button
             type="button"
             onClick={resetProject}
             className="text-xs text-[#4A453D] hover:text-[#161513] px-3 py-1.5 rounded-full hover:bg-black/5 transition-colors cursor-pointer hidden sm:block"
           >
-            Reset Room
+            Reset
           </button>
 
           <button
@@ -117,8 +203,8 @@ export default function RoomWiseStudio() {
 
       {/* Main Studio Body: Viewport + Inspector Sidebar */}
       <div className="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
-        {/* Left: Interactive 2D & 3D Room Viewport */}
-        <main className="flex-1 p-4 lg:p-6 overflow-hidden flex flex-col">
+        {/* Left: Interactive 2D & 3D Room Viewport with Drag & Drop */}
+        <main className="flex-1 p-3 sm:p-5 overflow-hidden flex flex-col">
           <RoomViewport className="w-full h-full" />
         </main>
 
@@ -247,7 +333,7 @@ export default function RoomWiseStudio() {
                 <div>
                   <h3 className="font-display font-medium text-lg m-0 mb-1">Room Dimensions</h3>
                   <p className="text-xs text-[#4A453D] m-0">
-                    Set room boundary dimensions in metres (origin at South-West corner).
+                    Set room boundary dimensions in metres (South-West floor origin). Drag furniture on floorplan to reposition.
                   </p>
                 </div>
 
@@ -310,14 +396,7 @@ export default function RoomWiseStudio() {
                     </h4>
                     <button
                       type="button"
-                      onClick={() =>
-                        addOpening({
-                          type: 'window',
-                          wall: 'east',
-                          offsetFromCorner: 1.0,
-                          width: 1.2,
-                        })
-                      }
+                      onClick={() => setIsOpeningModalOpen(true)}
                       className="text-xs text-[#B5744C] font-semibold hover:underline flex items-center gap-1 cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" />
@@ -358,6 +437,125 @@ export default function RoomWiseStudio() {
           </div>
         </aside>
       </div>
+
+      {/* Add Opening Modal Dialog */}
+      <AnimatePresence>
+        {isOpeningModalOpen && (
+          <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 10 }}
+              className="bg-[#F4F1EA] text-[#161513] w-full max-w-md p-6 rounded-2xl border border-[#161513]/15 shadow-2xl space-y-4"
+            >
+              <div className="flex items-center justify-between pb-2 border-b border-[#161513]/10">
+                <h3 className="font-display font-medium text-lg m-0">Add Architectural Opening</h3>
+                <button
+                  type="button"
+                  onClick={() => setIsOpeningModalOpen(false)}
+                  className="p-1 rounded hover:bg-black/5 text-[#161513]/70 hover:text-[#161513]"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <form onSubmit={handleAddOpeningSubmit} className="space-y-4 text-xs font-sans">
+                <div>
+                  <label className="block font-semibold mb-1 uppercase tracking-wider text-[11px] text-[#596034]">
+                    Opening Type
+                  </label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {(['door', 'window', 'archway'] as OpeningType[]).map((t) => (
+                      <button
+                        key={t}
+                        type="button"
+                        onClick={() => setNewOpeningType(t)}
+                        className={`py-2 px-3 rounded-lg capitalize border font-medium transition-all ${
+                          newOpeningType === t
+                            ? 'bg-[#161513] text-[#F4F1EA] border-[#161513]'
+                            : 'bg-white text-[#161513] border-[#161513]/15'
+                        }`}
+                      >
+                        {t}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block font-semibold mb-1 uppercase tracking-wider text-[11px] text-[#596034]">
+                    Wall Location
+                  </label>
+                  <div className="grid grid-cols-4 gap-2">
+                    {(['south', 'north', 'east', 'west'] as WallOrientation[]).map((w) => (
+                      <button
+                        key={w}
+                        type="button"
+                        onClick={() => setNewOpeningWall(w)}
+                        className={`py-2 px-2 rounded-lg capitalize border font-medium text-center transition-all ${
+                          newOpeningWall === w
+                            ? 'bg-[#161513] text-[#F4F1EA] border-[#161513]'
+                            : 'bg-white text-[#161513] border-[#161513]/15'
+                        }`}
+                      >
+                        {w}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-semibold mb-1 uppercase tracking-wider text-[11px] text-[#596034]">
+                      Offset from Corner (m)
+                    </label>
+                    <input
+                      type="number"
+                      step={0.1}
+                      min={0.2}
+                      max={8}
+                      value={newOpeningOffset}
+                      onChange={(e) => setNewOpeningOffset(Number(e.target.value))}
+                      className="w-full bg-white border border-[#161513]/20 rounded-lg p-2 font-mono text-xs focus:ring-1 focus:ring-[#B5744C] outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold mb-1 uppercase tracking-wider text-[11px] text-[#596034]">
+                      Opening Width (m)
+                    </label>
+                    <input
+                      type="number"
+                      step={0.1}
+                      min={0.6}
+                      max={3.0}
+                      value={newOpeningWidth}
+                      onChange={(e) => setNewOpeningWidth(Number(e.target.value))}
+                      className="w-full bg-white border border-[#161513]/20 rounded-lg p-2 font-mono text-xs focus:ring-1 focus:ring-[#B5744C] outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="pt-3 flex items-center justify-end gap-2 border-t border-[#161513]/10">
+                  <button
+                    type="button"
+                    onClick={() => setIsOpeningModalOpen(false)}
+                    className="py-2 px-4 rounded-lg border border-[#161513]/20 hover:bg-black/5 text-xs font-medium cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="py-2 px-5 rounded-lg bg-[#161513] text-[#F4F1EA] hover:bg-[#B5744C] text-xs font-semibold cursor-pointer transition-colors"
+                  >
+                    Add Opening
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
