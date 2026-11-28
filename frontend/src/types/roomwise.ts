@@ -7,12 +7,16 @@ export interface RoomOpening {
   wall: WallOrientation;
   offsetFromCorner: number; // metres from SW corner
   width: number;            // metres
+  height?: number;          // metres (opening height, default varies by type)
 }
 
 export interface RoomDimensions {
   width: number;   // metres (x-axis)
   length: number;  // metres (z-axis)
   height: number;  // metres (ceiling)
+  wallColor?: string;
+  wallColors?: Partial<Record<WallOrientation, string>>;
+  floorColor?: string;
 }
 
 export interface FurnitureBoxGeometry {

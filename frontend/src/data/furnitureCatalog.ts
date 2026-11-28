@@ -175,14 +175,303 @@ export const FURNITURE_CATALOG: CatalogItem[] = [
     id: 'plant-monstera-01',
     name: 'Potted Monstera Plant',
     category: 'decor',
-    dimensions: { width: 0.5, depth: 0.5, height: 0.8 },
+    dimensions: { width: 0.55, depth: 0.55, height: 1.15 },
     modelPath: '/assets/furniture/plant.glb',
     price: 12000,
     defaultColor: '#5E7A45',
     isResizable: false,
     boxes: [
-      { bx: 0, by: 0.2, bz: 0, bw: 0.35, bh: 0.4, bd: 0.35, material: 'wood' },
-      { bx: 0, by: 0.65, bz: 0, bw: 0.55, bh: 0.55, bd: 0.55, material: 'leaf' },
+      { bx: 0, by: 0.24, bz: 0, bw: 0.36, bh: 0.48, bd: 0.36, material: 'wood' },
+      { bx: 0, by: 0.8, bz: 0, bw: 0.58, bh: 0.68, bd: 0.58, material: 'leaf' },
+    ],
+  },
+
+  // ── Living Room ──────────────────────────────────────────────────────────
+  {
+    id: 'sofa-3seat-01',
+    name: '3-Seater Sofa',
+    category: 'seating',
+    dimensions: { width: 2.2, depth: 0.9, height: 0.85 },
+    modelPath: '/assets/furniture/sofa-3seat.glb',
+    price: 115000,
+    defaultColor: '#D8CFC2',
+    isResizable: false,
+    boxes: [
+      // Wood plinth base
+      { bx: 0, by: 0.12, bz: 0, bw: 2.15, bh: 0.16, bd: 0.85, material: 'wood' },
+      // Seat cushion
+      { bx: 0, by: 0.32, bz: 0.05, bw: 1.9, bh: 0.24, bd: 0.78, material: 'fabric' },
+      // Backrest
+      { bx: 0, by: 0.6, bz: -0.34, bw: 2.15, bh: 0.5, bd: 0.2, material: 'fabric' },
+      // Left & right armrests
+      { bx: -1.0, by: 0.45, bz: 0, bw: 0.18, bh: 0.46, bd: 0.86, material: 'fabric' },
+      { bx: 1.0, by: 0.45, bz: 0, bw: 0.18, bh: 0.46, bd: 0.86, material: 'fabric' },
+      // Throw cushions
+      { bx: -0.72, by: 0.52, bz: -0.18, bw: 0.32, bh: 0.28, bd: 0.12, material: 'accent' },
+      { bx: 0.72, by: 0.52, bz: -0.18, bw: 0.32, bh: 0.28, bd: 0.12, material: 'accent' },
+    ],
+  },
+  {
+    id: 'sofa-lshape-01',
+    name: 'L-Shape Sectional Sofa',
+    category: 'seating',
+    dimensions: { width: 2.6, depth: 1.6, height: 0.85 },
+    modelPath: '/assets/furniture/sofa-lshape.glb',
+    price: 165000,
+    defaultColor: '#CFC5B7',
+    isResizable: false,
+    boxes: [
+      // Main sofa base
+      { bx: 0, by: 0.12, bz: -0.35, bw: 2.55, bh: 0.16, bd: 0.88, material: 'wood' },
+      // Main seat cushion
+      { bx: 0, by: 0.32, bz: -0.3, bw: 2.35, bh: 0.24, bd: 0.8, material: 'fabric' },
+      // Chaise extension (right side)
+      { bx: 0.82, by: 0.12, bz: 0.42, bw: 0.9, bh: 0.16, bd: 0.72, material: 'wood' },
+      { bx: 0.82, by: 0.32, bz: 0.42, bw: 0.88, bh: 0.24, bd: 0.72, material: 'fabric' },
+      // Backrest
+      { bx: 0, by: 0.6, bz: -0.68, bw: 2.55, bh: 0.5, bd: 0.2, material: 'fabric' },
+      // Armrests
+      { bx: -1.2, by: 0.45, bz: -0.35, bw: 0.18, bh: 0.46, bd: 0.88, material: 'fabric' },
+      { bx: 1.2, by: 0.45, bz: -0.35, bw: 0.18, bh: 0.46, bd: 0.88, material: 'fabric' },
+      // Accent pillows
+      { bx: -0.85, by: 0.52, bz: -0.5, bw: 0.32, bh: 0.28, bd: 0.12, material: 'accent' },
+      { bx: 0.85, by: 0.52, bz: -0.5, bw: 0.32, bh: 0.28, bd: 0.12, material: 'accent' },
+    ],
+  },
+  {
+    id: 'coffee-table-01',
+    name: 'Coffee Table',
+    category: 'table',
+    dimensions: { width: 1.2, depth: 0.65, height: 0.42 },
+    modelPath: '/assets/furniture/coffee-table.glb',
+    price: 34000,
+    defaultColor: '#A68B6B',
+    isResizable: false,
+    boxes: [
+      // Tabletop
+      { bx: 0, by: 0.39, bz: 0, bw: 1.2, bh: 0.06, bd: 0.65, material: 'wood' },
+      // Lower shelf
+      { bx: 0, by: 0.15, bz: 0, bw: 1.05, bh: 0.04, bd: 0.52, material: 'wood' },
+      // 4 legs
+      { bx: -0.52, by: 0.2, bz: -0.26, bw: 0.06, bh: 0.38, bd: 0.06, material: 'accent' },
+      { bx: 0.52, by: 0.2, bz: -0.26, bw: 0.06, bh: 0.38, bd: 0.06, material: 'accent' },
+      { bx: -0.52, by: 0.2, bz: 0.26, bw: 0.06, bh: 0.38, bd: 0.06, material: 'accent' },
+      { bx: 0.52, by: 0.2, bz: 0.26, bw: 0.06, bh: 0.38, bd: 0.06, material: 'accent' },
+      // Decor tray
+      { bx: 0.15, by: 0.44, bz: 0, bw: 0.3, bh: 0.04, bd: 0.22, material: 'trim' },
+    ],
+  },
+  {
+    id: 'tv-console-01',
+    name: 'Media & TV Console',
+    category: 'storage',
+    dimensions: { width: 1.8, depth: 0.45, height: 0.55 },
+    modelPath: '/assets/furniture/tv-console.glb',
+    price: 72000,
+    defaultColor: '#8B6F52',
+    isResizable: false,
+    boxes: [
+      // Main cabinet
+      { bx: 0, by: 0.28, bz: 0, bw: 1.8, bh: 0.42, bd: 0.45, material: 'wood' },
+      // Cabinet legs
+      { bx: -0.8, by: 0.05, bz: 0, bw: 0.08, bh: 0.1, bd: 0.38, material: 'accent' },
+      { bx: 0.8, by: 0.05, bz: 0, bw: 0.08, bh: 0.1, bd: 0.38, material: 'accent' },
+      // Drawer fronts
+      { bx: -0.44, by: 0.28, bz: 0.23, bw: 0.78, bh: 0.3, bd: 0.02, material: 'accent' },
+      { bx: 0.44, by: 0.28, bz: 0.23, bw: 0.78, bh: 0.3, bd: 0.02, material: 'accent' },
+      // TV screen on console
+      { bx: 0, by: 0.55, bz: -0.05, bw: 0.35, bh: 0.1, bd: 0.15, material: 'trim' },
+      { bx: 0, by: 0.94, bz: -0.05, bw: 1.35, bh: 0.72, bd: 0.05, material: 'trim' },
+    ],
+  },
+  {
+    id: 'side-table-01',
+    name: 'Accent Side Table',
+    category: 'table',
+    dimensions: { width: 0.5, depth: 0.5, height: 0.55 },
+    modelPath: '/assets/furniture/side-table.glb',
+    price: 19000,
+    defaultColor: '#B59B7C',
+    isResizable: false,
+    boxes: [
+      { bx: 0, by: 0.53, bz: 0, bw: 0.5, bh: 0.04, bd: 0.5, material: 'wood' },
+      { bx: 0, by: 0.27, bz: 0, bw: 0.08, bh: 0.5, bd: 0.08, material: 'accent' },
+      { bx: 0, by: 0.03, bz: 0, bw: 0.36, bh: 0.04, bd: 0.36, material: 'wood' },
+    ],
+  },
+  {
+    id: 'ottoman-01',
+    name: 'Upholstered Ottoman',
+    category: 'seating',
+    dimensions: { width: 0.65, depth: 0.65, height: 0.42 },
+    modelPath: '/assets/furniture/ottoman.glb',
+    price: 21000,
+    defaultColor: '#C5B8A5',
+    isResizable: false,
+    boxes: [
+      { bx: 0, by: 0.06, bz: 0, bw: 0.58, bh: 0.12, bd: 0.58, material: 'wood' },
+      { bx: 0, by: 0.27, bz: 0, bw: 0.65, bh: 0.3, bd: 0.65, material: 'fabric' },
+    ],
+  },
+
+  // ── Dining Room ──────────────────────────────────────────────────────────
+  {
+    id: 'dining-table-01',
+    name: '6-Seater Dining Table',
+    category: 'table',
+    dimensions: { width: 2.2, depth: 1.15, height: 0.76 },
+    modelPath: '/assets/furniture/dining-table.glb',
+    price: 95000,
+    defaultColor: '#8E7154',
+    isResizable: false,
+    boxes: [
+      // Tabletop
+      { bx: 0, by: 0.73, bz: 0, bw: 2.2, bh: 0.06, bd: 1.15, material: 'wood' },
+      // 4 legs
+      { bx: -0.98, by: 0.36, bz: -0.46, bw: 0.09, bh: 0.72, bd: 0.09, material: 'wood' },
+      { bx: 0.98, by: 0.36, bz: -0.46, bw: 0.09, bh: 0.72, bd: 0.09, material: 'wood' },
+      { bx: -0.98, by: 0.36, bz: 0.46, bw: 0.09, bh: 0.72, bd: 0.09, material: 'wood' },
+      { bx: 0.98, by: 0.36, bz: 0.46, bw: 0.09, bh: 0.72, bd: 0.09, material: 'wood' },
+      // Centerpiece
+      { bx: 0, by: 0.8, bz: 0, bw: 0.32, bh: 0.08, bd: 0.32, material: 'accent' },
+    ],
+  },
+  {
+    id: 'dining-table-small-01',
+    name: '4-Seater Dining Table',
+    category: 'table',
+    dimensions: { width: 1.5, depth: 1.0, height: 0.76 },
+    modelPath: '/assets/furniture/dining-table-small.glb',
+    price: 62000,
+    defaultColor: '#A68B6B',
+    isResizable: false,
+    boxes: [
+      { bx: 0, by: 0.73, bz: 0, bw: 1.5, bh: 0.06, bd: 1.0, material: 'wood' },
+      { bx: -0.66, by: 0.36, bz: -0.4, bw: 0.08, bh: 0.72, bd: 0.08, material: 'wood' },
+      { bx: 0.66, by: 0.36, bz: -0.4, bw: 0.08, bh: 0.72, bd: 0.08, material: 'wood' },
+      { bx: -0.66, by: 0.36, bz: 0.4, bw: 0.08, bh: 0.72, bd: 0.08, material: 'wood' },
+      { bx: 0.66, by: 0.36, bz: 0.4, bw: 0.08, bh: 0.72, bd: 0.08, material: 'wood' },
+      { bx: 0, by: 0.8, bz: 0, bw: 0.24, bh: 0.08, bd: 0.24, material: 'trim' },
+    ],
+  },
+  {
+    id: 'dining-chair-01',
+    name: 'Dining Chair',
+    category: 'seating',
+    dimensions: { width: 0.5, depth: 0.52, height: 0.85 },
+    modelPath: '/assets/furniture/dining-chair.glb',
+    price: 16000,
+    defaultColor: '#B8A898',
+    isResizable: false,
+    boxes: [
+      // Seat cushion
+      { bx: 0, by: 0.45, bz: 0, bw: 0.48, bh: 0.08, bd: 0.46, material: 'fabric' },
+      // Backrest
+      { bx: 0, by: 0.68, bz: -0.2, bw: 0.46, bh: 0.38, bd: 0.07, material: 'fabric' },
+      // 4 legs
+      { bx: -0.2, by: 0.21, bz: -0.19, bw: 0.05, bh: 0.42, bd: 0.05, material: 'wood' },
+      { bx: 0.2, by: 0.21, bz: -0.19, bw: 0.05, bh: 0.42, bd: 0.05, material: 'wood' },
+      { bx: -0.2, by: 0.21, bz: 0.19, bw: 0.05, bh: 0.42, bd: 0.05, material: 'wood' },
+      { bx: 0.2, by: 0.21, bz: 0.19, bw: 0.05, bh: 0.42, bd: 0.05, material: 'wood' },
+    ],
+  },
+  {
+    id: 'sideboard-01',
+    name: 'Dining Sideboard Buffet',
+    category: 'storage',
+    dimensions: { width: 1.6, depth: 0.45, height: 0.82 },
+    modelPath: '/assets/furniture/sideboard.glb',
+    price: 84000,
+    defaultColor: '#8B6F52',
+    isResizable: false,
+    boxes: [
+      { bx: 0, by: 0.46, bz: 0, bw: 1.6, bh: 0.68, bd: 0.45, material: 'wood' },
+      { bx: -0.7, by: 0.06, bz: 0, bw: 0.06, bh: 0.12, bd: 0.38, material: 'accent' },
+      { bx: 0.7, by: 0.06, bz: 0, bw: 0.06, bh: 0.12, bd: 0.38, material: 'accent' },
+      { bx: -0.5, by: 0.46, bz: 0.23, bw: 0.46, bh: 0.56, bd: 0.02, material: 'accent' },
+      { bx: 0, by: 0.46, bz: 0.23, bw: 0.46, bh: 0.56, bd: 0.02, material: 'accent' },
+      { bx: 0.5, by: 0.46, bz: 0.23, bw: 0.46, bh: 0.56, bd: 0.02, material: 'accent' },
+      { bx: 0.35, by: 0.92, bz: 0, bw: 0.18, bh: 0.24, bd: 0.18, material: 'trim' },
+    ],
+  },
+
+  // ── Bedroom, Lighting & Decor Extras ─────────────────────────────────────
+  {
+    id: 'bed-king-01',
+    name: 'King Bed',
+    category: 'bed',
+    dimensions: { width: 2.0, depth: 2.1, height: 0.6 },
+    modelPath: '/assets/furniture/king-bed.glb',
+    price: 125000,
+    defaultColor: '#CBBBA7',
+    isResizable: false,
+    boxes: [
+      { bx: 0, by: 0.15, bz: 0, bw: 2.05, bh: 0.3, bd: 2.15, material: 'wood' },
+      { bx: 0, by: 0.42, bz: 0.05, bw: 1.95, bh: 0.26, bd: 2.0, material: 'fabric' },
+      { bx: 0, by: 0.75, bz: -1.02, bw: 2.05, bh: 0.96, bd: 0.12, material: 'wood' },
+      { bx: -0.5, by: 0.62, bz: -0.68, bw: 0.65, bh: 0.14, bd: 0.36, material: 'trim' },
+      { bx: 0.5, by: 0.62, bz: -0.68, bw: 0.65, bh: 0.14, bd: 0.36, material: 'trim' },
+      { bx: 0, by: 0.56, bz: 0.65, bw: 1.95, bh: 0.04, bd: 0.55, material: 'accent' },
+    ],
+  },
+  {
+    id: 'table-lamp-01',
+    name: 'Ceramic Table Lamp',
+    category: 'lighting',
+    dimensions: { width: 0.3, depth: 0.3, height: 0.5 },
+    modelPath: '/assets/furniture/table-lamp.glb',
+    price: 14000,
+    defaultColor: '#B5744C',
+    isResizable: false,
+    boxes: [
+      { bx: 0, by: 0.12, bz: 0, bw: 0.18, bh: 0.24, bd: 0.18, material: 'accent' },
+      { bx: 0, by: 0.37, bz: 0, bw: 0.3, bh: 0.24, bd: 0.3, material: 'trim' },
+    ],
+  },
+  {
+    id: 'arc-lamp-01',
+    name: 'Overhanging Arc Lamp',
+    category: 'lighting',
+    dimensions: { width: 0.45, depth: 0.45, height: 1.85 },
+    modelPath: '/assets/furniture/arc-lamp.glb',
+    price: 36000,
+    defaultColor: '#B5744C',
+    isResizable: false,
+    boxes: [
+      { bx: 0, by: 0.04, bz: 0, bw: 0.42, bh: 0.06, bd: 0.42, material: 'wood' },
+      { bx: 0, by: 0.95, bz: -0.1, bw: 0.05, bh: 1.8, bd: 0.05, material: 'accent' },
+      { bx: 0, by: 1.82, bz: 0.15, bw: 0.05, bh: 0.05, bd: 0.5, material: 'accent' },
+      { bx: 0, by: 1.68, bz: 0.36, bw: 0.36, bh: 0.25, bd: 0.36, material: 'trim' },
+    ],
+  },
+  {
+    id: 'plant-fiddle-01',
+    name: 'Tall Fiddle Leaf Fig',
+    category: 'decor',
+    dimensions: { width: 0.6, depth: 0.6, height: 1.85 },
+    modelPath: '/assets/furniture/fiddle-fig.glb',
+    price: 18000,
+    defaultColor: '#5E7A45',
+    isResizable: false,
+    boxes: [
+      { bx: 0, by: 0.26, bz: 0, bw: 0.38, bh: 0.52, bd: 0.38, material: 'accent' },
+      { bx: 0, by: 0.82, bz: 0, bw: 0.08, bh: 0.65, bd: 0.08, material: 'wood' },
+      { bx: 0, by: 1.28, bz: 0, bw: 0.6, bh: 0.55, bd: 0.6, material: 'leaf' },
+      { bx: 0.05, by: 1.66, bz: -0.05, bw: 0.42, bh: 0.38, bd: 0.42, material: 'leaf' },
+    ],
+  },
+  {
+    id: 'rug-living-01',
+    name: 'Large Living Rug 2.5×3.5m',
+    category: 'decor',
+    dimensions: { width: 2.5, depth: 3.5, height: 0.02 },
+    modelPath: '/assets/furniture/rug-living.glb',
+    price: 44000,
+    defaultColor: '#E4D9C6',
+    isResizable: true,
+    flat: true,
+    boxes: [
+      { bx: 0, by: 0.01, bz: 0, bw: 2.5, bh: 0.02, bd: 3.5, material: 'fabric' },
     ],
   },
 ];
