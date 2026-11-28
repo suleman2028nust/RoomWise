@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useRoomStore } from '@/store/roomStore';
+import { useAuthStore } from '@/store/authStore';
 import AppHeader from '@/components/navigation/AppHeader';
 import AppFooter from '@/components/navigation/AppFooter';
 import RoomWiseStudio from '@/components/studio/RoomWiseStudio';
@@ -67,8 +68,13 @@ export default function ProjectsPage() {
   const [renameInputValue, setRenameInputValue] = useState('');
 
   useEffect(() => {
+    useAuthStore.getState().initAuth();
+    if (!useAuthStore.getState().currentUser) {
+      router.replace('/');
+      return;
+    }
     initFromStorage();
-  }, [initFromStorage]);
+  }, [initFromStorage, router]);
 
   // Filtered projects
   const filteredProjects = useMemo(() => {

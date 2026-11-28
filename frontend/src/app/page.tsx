@@ -11,6 +11,7 @@ import FAQ from "@/components/FAQ";
 import FinalCTA from "@/components/FinalCTA";
 import Footer from "@/components/Footer";
 import RoomWiseStudio from "@/components/studio/RoomWiseStudio";
+import AuthModal from "@/components/AuthModal";
 
 export default function Home() {
   return (
@@ -37,6 +38,7 @@ export default function Home() {
         <FinalCTA />
         <Footer />
         <RoomWiseStudio />
+        <AuthModal />
       </main>
     </>
   );

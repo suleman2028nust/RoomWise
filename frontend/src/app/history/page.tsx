@@ -2,8 +2,10 @@
 
 import React, { useEffect } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { useRoomStore } from '@/store/roomStore';
+import { useAuthStore } from '@/store/authStore';
 import AppHeader from '@/components/navigation/AppHeader';
 import AppFooter from '@/components/navigation/AppFooter';
 import RoomWiseStudio from '@/components/studio/RoomWiseStudio';
@@ -21,11 +23,17 @@ import {
 } from 'lucide-react';
 
 export default function HistoryPage() {
+  const router = useRouter();
   const { activityHistory, loadProject, openStudio, initFromStorage } = useRoomStore();
 
   useEffect(() => {
+    useAuthStore.getState().initAuth();
+    if (!useAuthStore.getState().currentUser) {
+      router.replace('/');
+      return;
+    }
     initFromStorage();
-  }, [initFromStorage]);
+  }, [initFromStorage, router]);
 
   const getActivityIcon = (type: string) => {
     switch (type) {

@@ -5,7 +5,10 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useRoomStore } from '@/store/roomStore';
 import { FURNITURE_CATALOG } from '@/data/furnitureCatalog';
 import { FurnitureInstance, PaletteSwatch } from '@/types/roomwise';
-import { Layers, Eye, RotateCw, Trash2, CheckCircle2, AlertTriangle, Sparkles, Compass } from 'lucide-react';
+import { Layers, Eye, RotateCw, RotateCcw, Trash2, CheckCircle2, AlertTriangle, Sparkles, Compass } from 'lucide-react';
+
+const DEFAULT_YAW = Math.PI / 4;
+const DEFAULT_PITCH = 0.615;
 
 interface RoomViewportProps {
   className?: string;
@@ -35,6 +38,11 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
 
   const [compareWithOriginal, setCompareWithOriginal] = useState(false);
   const [zoom, setZoom] = useState(1.0);
+  const [yaw, setYaw] = useState(DEFAULT_YAW);
+  const [pitch, setPitch] = useState(DEFAULT_PITCH);
+  const [isOrbiting, setIsOrbiting] = useState(false);
+  const orbitRef = useRef<{ clientX: number; clientY: number; startYaw: number; startPitch: number; moved: boolean } | null>(null);
+  const didOrbitRef = useRef(false);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const dragRef = useRef<{ clientX: number; clientY: number; itemX: number; itemZ: number } | null>(null);
 
@@ -96,6 +104,13 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
   //   cz = z - room.length / 2
   //   cy = y
   const S = (Math.min(width * 0.75, height * 0.75) / Math.max(room.width, room.length, 5.5)) * zoom;
+  const cosYaw = Math.cos(yaw);
+  const sinYaw = Math.sin(yaw);
+  const sinPitch = Math.sin(pitch);
+  const cosPitch = Math.cos(pitch);
+  // Camera direction in XZ plane (pointing from room center toward viewer)
+  const camX = sinYaw;
+  const camZ = cosYaw;
 
   const projectPoint = (x: number, y: number, z: number): [number, number] => {
     // Centred coordinates
@@ -103,9 +118,11 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
     const cz = z - room.length / 2;
     const cy = y;
 
-    // 3D Isometric projection
-    const isoX = (cx - cz) * 0.866;
-    const isoY = (cx + cz) * 0.5 - cy * 0.98;
+    // 3D Orbit Isometric projection
+    const rx = cx * cosYaw - cz * sinYaw;
+    const rz = cx * sinYaw + cz * cosYaw;
+    const isoX = rx * 1.2;
+    const isoY = (rz * sinPitch - cy * cosPitch) * 1.2;
 
     // In 2D view (se = 1): direct top-down orthographic
     const orthoX = cx * 1.0;
@@ -195,57 +212,106 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
     );
   }
 
-  // 2. Walls (Back wall along North: z = room.length; Left wall along West: x = 0)
-  if (se < 0.9) {
-    // North Wall (Back)
-    addPoly(
-      [
-        projectPoint(0, 0, room.length),
-        projectPoint(room.width, 0, room.length),
-        projectPoint(room.width, room.height, room.length),
-        projectPoint(0, room.height, room.length),
-      ],
-      '#E9DFD0',
-      { opacity: wallOpacity * 0.95, stroke: 'rgba(22,21,19,0.1)', strokeWidth: 1 },
-    );
+  // 2. Walls (Render only back walls whose inward normal faces the camera)
+  const visibleWalls = {
+    north: camZ < -0.02, // inward normal (0, -1)
+    south: camZ > 0.02,  // inward normal (0, +1)
+    west: camX > 0.02,   // inward normal (+1, 0)
+    east: camX < -0.02,  // inward normal (-1, 0)
+  };
 
-    // West Wall (Left)
-    addPoly(
-      [
-        projectPoint(0, 0, 0),
-        projectPoint(0, 0, room.length),
-        projectPoint(0, room.height, room.length),
-        projectPoint(0, room.height, 0),
-      ],
-      '#D5CAB8',
-      { opacity: wallOpacity * 0.85, stroke: 'rgba(22,21,19,0.1)', strokeWidth: 1 },
-    );
+  if (se < 0.9) {
+    if (visibleWalls.north) {
+      addPoly(
+        [
+          projectPoint(0, 0, room.length),
+          projectPoint(room.width, 0, room.length),
+          projectPoint(room.width, room.height, room.length),
+          projectPoint(0, room.height, room.length),
+        ],
+        '#E9DFD0',
+        { opacity: wallOpacity * 0.95, stroke: 'rgba(22,21,19,0.1)', strokeWidth: 1 },
+      );
+    }
+
+    if (visibleWalls.south) {
+      addPoly(
+        [
+          projectPoint(0, 0, 0),
+          projectPoint(room.width, 0, 0),
+          projectPoint(room.width, room.height, 0),
+          projectPoint(0, room.height, 0),
+        ],
+        '#E9DFD0',
+        { opacity: wallOpacity * 0.95, stroke: 'rgba(22,21,19,0.1)', strokeWidth: 1 },
+      );
+    }
+
+    if (visibleWalls.west) {
+      addPoly(
+        [
+          projectPoint(0, 0, 0),
+          projectPoint(0, 0, room.length),
+          projectPoint(0, room.height, room.length),
+          projectPoint(0, room.height, 0),
+        ],
+        '#D5CAB8',
+        { opacity: wallOpacity * 0.85, stroke: 'rgba(22,21,19,0.1)', strokeWidth: 1 },
+      );
+    }
+
+    if (visibleWalls.east) {
+      addPoly(
+        [
+          projectPoint(room.width, 0, 0),
+          projectPoint(room.width, 0, room.length),
+          projectPoint(room.width, room.height, room.length),
+          projectPoint(room.width, room.height, 0),
+        ],
+        '#D5CAB8',
+        { opacity: wallOpacity * 0.85, stroke: 'rgba(22,21,19,0.1)', strokeWidth: 1 },
+      );
+    }
   }
 
   // 3. Openings (Windows and Doors)
   const openingElements: React.ReactNode[] = [];
   openings.forEach((op) => {
     if (op.type === 'window') {
-      if (op.wall === 'north' && se < 0.9) {
-        // Window on north wall
-        const x1 = op.offsetFromCorner;
-        const x2 = Math.min(room.width, op.offsetFromCorner + op.width);
+      if (se < 0.9 && visibleWalls[op.wall]) {
         const y1 = 0.9;
         const y2 = Math.min(room.height - 0.2, 2.3);
-        addPoly(
-          [
-            projectPoint(x1, y1, room.length),
-            projectPoint(x2, y1, room.length),
-            projectPoint(x2, y2, room.length),
-            projectPoint(x1, y2, room.length),
-          ],
-          'rgba(214, 232, 244, 0.85)',
-          {
+        let winPts: [number, number][] | null = null;
+
+        if (op.wall === 'north' || op.wall === 'south') {
+          const z = op.wall === 'north' ? room.length : 0;
+          const x1 = op.offsetFromCorner;
+          const x2 = Math.min(room.width, op.offsetFromCorner + op.width);
+          winPts = [
+            projectPoint(x1, y1, z),
+            projectPoint(x2, y1, z),
+            projectPoint(x2, y2, z),
+            projectPoint(x1, y2, z),
+          ];
+        } else if (op.wall === 'west' || op.wall === 'east') {
+          const x = op.wall === 'east' ? room.width : 0;
+          const z1 = op.offsetFromCorner;
+          const z2 = Math.min(room.length, op.offsetFromCorner + op.width);
+          winPts = [
+            projectPoint(x, y1, z1),
+            projectPoint(x, y1, z2),
+            projectPoint(x, y2, z2),
+            projectPoint(x, y2, z1),
+          ];
+        }
+
+        if (winPts) {
+          addPoly(winPts, 'rgba(214, 232, 244, 0.85)', {
             opacity: wallOpacity,
             stroke: '#FAF6EE',
             strokeWidth: 3,
-          },
-        );
+          });
+        }
       }
     } else if (op.type === 'door') {
       // In 2D floorplan: draw 0.9m swing arc
@@ -373,7 +439,8 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
       sideOffsets.forEach(([normX, normZ], idx) => {
         const rotNormX = normX * cosR - normZ * sinR;
         const rotNormZ = normX * sinR + normZ * cosR;
-        if (rotNormX + rotNormZ <= 0.05 && se < 0.9) return; // back-face culling for 3D
+        const dotCam = rotNormX * camX + rotNormZ * camZ;
+        if (dotCam <= 0.01 && se < 0.9) return; // back-face culling for 3D
 
         const nextIdx = (idx + 1) % 4;
         const pts: [number, number][] = [
@@ -383,14 +450,18 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
           topPts[idx],
         ];
 
-        const lum = 0.58 + 0.28 * Math.max(rotNormZ, 0) + 0.14 * Math.max(rotNormX, 0);
+        const lum = 0.58 + 0.42 * Math.max(dotCam, 0);
         sideFaces.push({
           pts,
           fill: getMatColor(box.material, lum),
         });
       });
 
-      const depthKey = item.position.x + item.position.z + box.by;
+      const depthKey =
+        ((item.position.x - room.width / 2) * camX +
+          (item.position.z - room.length / 2) * camZ) *
+          cosPitch +
+        box.by * sinPitch;
 
       renderBoxes.push({
         instanceId: item.id,
@@ -485,8 +556,56 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
         width={width}
         height={height}
         viewBox={`0 0 ${width} ${height}`}
-        className="absolute inset-0 w-full h-full cursor-grab active:cursor-grabbing"
-        onClick={() => selectFurniture(null)}
+        className={`absolute inset-0 w-full h-full ${isOrbiting ? 'cursor-grabbing' : activeView === '3d' ? 'cursor-grab' : 'cursor-default'}`}
+        onPointerDown={(e) => {
+          if (activeView !== '3d') return;
+          didOrbitRef.current = false;
+          setIsOrbiting(true);
+          orbitRef.current = {
+            clientX: e.clientX,
+            clientY: e.clientY,
+            startYaw: yaw,
+            startPitch: pitch,
+            moved: false,
+          };
+          try {
+            (e.currentTarget as SVGSVGElement).setPointerCapture(e.pointerId);
+          } catch {}
+        }}
+        onPointerMove={(e) => {
+          if (!orbitRef.current || !isOrbiting) return;
+          const dx = e.clientX - orbitRef.current.clientX;
+          const dy = e.clientY - orbitRef.current.clientY;
+          if (!orbitRef.current.moved && Math.hypot(dx, dy) > 3) {
+            orbitRef.current.moved = true;
+            didOrbitRef.current = true;
+          }
+          if (orbitRef.current.moved) {
+            setYaw(orbitRef.current.startYaw - dx * 0.008);
+            const nextPitch = Math.max(0.2, Math.min(1.35, orbitRef.current.startPitch + dy * 0.006));
+            setPitch(nextPitch);
+          }
+        }}
+        onPointerUp={(e) => {
+          if (isOrbiting) {
+            setIsOrbiting(false);
+            orbitRef.current = null;
+            try {
+              (e.currentTarget as SVGSVGElement).releasePointerCapture(e.pointerId);
+            } catch {}
+          }
+        }}
+        onPointerCancel={() => {
+          setIsOrbiting(false);
+          orbitRef.current = null;
+        }}
+        onClick={() => {
+          if (didOrbitRef.current) {
+            didOrbitRef.current = false;
+            return;
+          }
+          selectFurniture(null);
+        }}
       >
         {polygons}
         {gridLines}
@@ -547,10 +666,10 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
                   dxRoom = deltaScreenX / S;
                   dzRoom = deltaScreenY / S;
                 } else {
-                  const deltaIsoX = deltaScreenX / S;
-                  const deltaIsoY = deltaScreenY / S;
-                  dxRoom = 0.5 * (deltaIsoX / 0.866 + 2 * deltaIsoY);
-                  dzRoom = 0.5 * (2 * deltaIsoY - deltaIsoX / 0.866);
+                  const d_rx = deltaScreenX / (S * 1.2);
+                  const d_rz = deltaScreenY / (S * 1.2 * Math.max(0.15, sinPitch));
+                  dxRoom = d_rx * cosYaw + d_rz * sinYaw;
+                  dzRoom = -d_rx * sinYaw + d_rz * cosYaw;
                 }
 
                 const hw = item.dimensions.width / 2;
@@ -680,6 +799,22 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
             +
           </button>
         </div>
+
+        {/* Reset 3D Orbit Angle */}
+        {activeView === '3d' && (Math.abs(yaw - DEFAULT_YAW) > 0.01 || Math.abs(pitch - DEFAULT_PITCH) > 0.01) && (
+          <button
+            type="button"
+            onClick={() => {
+              setYaw(DEFAULT_YAW);
+              setPitch(DEFAULT_PITCH);
+            }}
+            className="bg-[#161513]/85 backdrop-blur-md px-2.5 py-1.5 rounded-full border border-white/10 text-white/90 hover:text-white text-xs font-sans flex items-center gap-1.5 cursor-pointer shadow-lg transition-all"
+            title="Reset 3D angle"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>Reset angle</span>
+          </button>
+        )}
       </div>
 
       {/* Top Right: AI Preview Mode Badge & Compare Button */}

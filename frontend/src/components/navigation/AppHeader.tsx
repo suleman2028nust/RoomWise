@@ -5,18 +5,17 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useRoomStore } from '@/store/roomStore';
+import { useAuthStore } from '@/store/authStore';
 import {
   FolderKanban,
-  Compass,
   Sparkles,
   Settings,
   HelpCircle,
   Clock,
   Menu,
   X,
-  Plus,
   ArrowRight,
-  ShieldCheck,
+  LogOut,
 } from 'lucide-react';
 
 interface AppHeaderProps {
@@ -26,7 +25,6 @@ interface AppHeaderProps {
 
 const NAV_LINKS = [
   { name: 'Projects', href: '/projects', icon: FolderKanban },
-  { name: 'Studio', href: '/studio', icon: Compass },
   { name: 'Design Library', href: '/library', icon: Sparkles },
   { name: 'Activity', href: '/history', icon: Clock },
   { name: 'Help', href: '/help', icon: HelpCircle },
@@ -40,30 +38,29 @@ export default function AppHeader({ className = '', transparentOnTop = false }: 
   const [scrolled, setScrolled] = useState(false);
 
   const {
-    openStudio,
     backendOnline,
     checkBackend,
-    projects,
-    activeProjectName,
     settings,
   } = useRoomStore();
 
+  const { currentUser, initAuth, logout } = useAuthStore();
+
   useEffect(() => {
+    initAuth();
     checkBackend();
     const handleScroll = () => {
       setScrolled(window.scrollY > 20);
     };
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
-  }, [checkBackend]);
+  }, [checkBackend, initAuth]);
 
-  const handleLaunchStudio = () => {
-    if (pathname === '/studio') {
-      openStudio();
-    } else {
-      router.push('/studio');
-    }
+  const handleLogout = () => {
+    logout();
+    router.push('/');
   };
+
+  const displayUserName = currentUser?.displayName || currentUser?.username || settings.designerName;
 
   return (
     <>
@@ -140,29 +137,40 @@ export default function AppHeader({ className = '', transparentOnTop = false }: 
 
           {/* Right Action buttons */}
           <div className="flex items-center gap-2.5">
-            {/* Quick launch studio CTA */}
-            <button
-              type="button"
-              onClick={handleLaunchStudio}
-              className="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#161513] text-[#F4F1EA] text-xs font-medium font-sans hover:bg-[#B5744C] hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer shadow-sm"
-            >
-              <Compass className="w-3.5 h-3.5 text-[#DEC8A8]" />
-              <span>Open Studio</span>
-            </button>
 
-            {/* User profile / guest pill */}
-            <Link
-              href="/settings"
-              className="flex items-center gap-2 p-1.5 pr-3 rounded-full bg-white/70 hover:bg-white border border-[#161513]/10 text-xs text-[#161513] transition-all text-decoration-none"
-              title="Open Workspace Settings"
-            >
-              <div className="w-7 h-7 rounded-full bg-[#596034] text-[#F4F1EA] flex items-center justify-center font-display font-medium text-xs">
-                {settings.designerName.charAt(0)}
+            {/* User profile pill */}
+            {currentUser ? (
+              <div className="flex items-center gap-1.5">
+                <Link
+                  href="/settings"
+                  className="flex items-center gap-2 p-1.5 pr-3 rounded-full bg-white/70 hover:bg-white border border-[#161513]/10 text-xs text-[#161513] transition-all text-decoration-none"
+                  title="Open Workspace Settings"
+                >
+                  <div className="w-7 h-7 rounded-full bg-[#596034] text-[#F4F1EA] flex items-center justify-center font-display font-medium text-xs uppercase">
+                    {displayUserName.charAt(0)}
+                  </div>
+                  <span className="hidden xl:inline font-medium text-xs text-[#161513] max-w-[100px] truncate">
+                    {displayUserName}
+                  </span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="p-2 rounded-full bg-white/70 hover:bg-red-50 hover:text-red-700 hover:border-red-200 border border-[#161513]/10 text-[#161513]/70 transition-all cursor-pointer"
+                  title="Sign out"
+                  aria-label="Sign out"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                </button>
               </div>
-              <span className="hidden xl:inline font-medium text-xs text-[#161513] max-w-[90px] truncate">
-                {settings.designerName.split(' ')[0]}
-              </span>
-            </Link>
+            ) : (
+              <Link
+                href="/"
+                className="px-4 py-2 rounded-full bg-[#161513] text-[#F4F1EA] text-xs font-sans font-medium hover:bg-[#B5744C] transition-colors text-decoration-none"
+              >
+                Sign In
+              </Link>
+            )}
 
             {/* Mobile menu trigger */}
             <button
@@ -212,18 +220,15 @@ export default function AppHeader({ className = '', transparentOnTop = false }: 
                 );
               })}
 
-              <div className="pt-4 border-t border-[#161513]/10 mt-2 flex flex-col gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileOpen(false);
-                    handleLaunchStudio();
-                  }}
-                  className="w-full py-3 px-4 rounded-xl bg-[#161513] text-[#F4F1EA] font-sans font-medium text-sm flex items-center justify-center gap-2"
+              <div className="pt-4 border-t border-[#161513]/10 mt-2">
+                <Link
+                  href="/projects"
+                  onClick={() => setMobileOpen(false)}
+                  className="w-full py-3 px-4 rounded-xl bg-[#161513] text-[#F4F1EA] font-sans font-medium text-sm flex items-center justify-center gap-2 text-decoration-none"
                 >
-                  <Compass className="w-4 h-4 text-[#DEC8A8]" />
-                  <span>Launch 2D/3D Studio</span>
-                </button>
+                  <FolderKanban className="w-4 h-4 text-[#DEC8A8]" />
+                  <span>Go to Projects</span>
+                </Link>
               </div>
             </div>
           </motion.div>
