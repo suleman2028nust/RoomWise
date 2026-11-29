@@ -65,10 +65,14 @@ export function createApp() {
 
   // ── Health check ────────────────────────────────────────────────────────────
   app.get('/api/health', (_req, res) => {
+    const activeModel =
+      config.aiProvider === 'groq'
+        ? config.groqModel
+        : 'RoomWise Deterministic Engine';
     res.json({
       status: 'ok',
-      provider: 'groq',
-      model: config.groqModel,
+      provider: config.aiProvider,
+      model: activeModel,
       timestamp: new Date().toISOString(),
       uptimeSeconds: Math.floor(process.uptime()),
     });

@@ -47,6 +47,7 @@ export default function RoomWiseStudio() {
     removeOpening,
     addFurnitureFromCatalog,
     backendOnline,
+    backendProvider,
     checkBackend,
     isPreviewing,
     resetProject,
@@ -276,7 +277,11 @@ export default function RoomWiseStudio() {
               }`}
             />
             <span className="text-[11px] font-medium">
-              {backendOnline ? 'Groq AI Ready' : 'Local AI Engine'}
+              {backendOnline
+                ? backendProvider === 'groq'
+                  ? 'Groq AI Ready'
+                  : 'AI Engine Ready'
+                : 'Local AI Engine'}
             </span>
           </div>
         </div>
@@ -970,7 +975,7 @@ export default function RoomWiseStudio() {
                     Room Type
                   </label>
                   <div className="grid grid-cols-2 gap-2">
-                    {['Bedroom', 'Living room', 'Study / Home Office', 'Kids room'].map((t) => (
+                    {['Bedroom', 'Living room', 'Dining room', 'Study / Home Office'].map((t) => (
                       <button
                         key={t}
                         type="button"

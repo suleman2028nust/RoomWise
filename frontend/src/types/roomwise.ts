@@ -89,12 +89,21 @@ export interface ImagePayload {
   data: string; // raw base64 without prefix
 }
 
+/** Room surface colors assigned by the AI following the 60-30-10 rule. */
+export interface AIRoomColors {
+  walls?: Partial<Record<WallOrientation, string>>;
+  floor?: string;
+  ceiling?: string;
+}
+
 export interface AIProposedDesign {
   styleName: string;
   summary: string;
   palette: PaletteSwatch[];
   furniture: FurnitureInstance[];
   designNotes: string[];
+  /** Surface colors (walls, floor) produced by the AI based on the 60-30-10 color rule. */
+  roomColors?: AIRoomColors;
 }
 
 export interface ValidationReport {
@@ -110,6 +119,36 @@ export interface GenerateDesignResponse {
     model: string;
     generatedAt: string;
     imagesUsed: number;
+  };
+}
+
+export interface DesignSuggestionItem {
+  category: 'layout' | 'orientation' | 'lighting' | 'circulation' | 'color' | 'furniture';
+  priority: 'high' | 'medium' | 'low';
+  title: string;
+  detail: string;
+}
+
+export interface RecommendedAddition {
+  catalogItemId: string;
+  name: string;
+  reason: string;
+}
+
+export interface DesignSuggestionReport {
+  overallScore: number;
+  headline: string;
+  strengths: string[];
+  suggestions: DesignSuggestionItem[];
+  recommendedAdditions: RecommendedAddition[];
+}
+
+export interface SuggestDesignResponse {
+  report: DesignSuggestionReport;
+  geometryIssues: string[];
+  meta: {
+    model: string;
+    generatedAt: string;
   };
 }
 

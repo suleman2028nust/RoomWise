@@ -152,7 +152,7 @@ export const FURNITURE_CATALOG: CatalogItem[] = [
     isResizable: false,
     boxes: [
       { bx: 0, by: 0.45, bz: 0, bw: 0.52, bh: 0.08, bd: 0.52, material: 'fabric' },
-      { bx: 0, by: 0.75, bz: 0.22, bw: 0.5, bh: 0.52, bd: 0.08, material: 'fabric' },
+      { bx: 0, by: 0.75, bz: -0.22, bw: 0.5, bh: 0.52, bd: 0.08, material: 'fabric' },
       { bx: 0, by: 0.22, bz: 0, bw: 0.08, bh: 0.42, bd: 0.08, material: 'trim' },
     ],
   },

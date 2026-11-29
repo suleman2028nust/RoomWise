@@ -1,26 +1,30 @@
 /**
- * Deterministic rule-based layout generator used as fallback
+ * Deterministic rule-based layout generator & design critic used as fallback
  * when AI inference (Groq) is unavailable, rate-limited, or times out.
  *
- * Produces architectural layouts tailored to room type:
- *  - Bedroom
- *  - Living Room
- *  - Home Office
- *  - Dining Room
- *
- * Guarantees:
- *  - 100% catalog ID match from request
- *  - SAT collision avoidance (excluding rugs)
- *  - 0.9m door clearance on any wall
- *  - Window clearance for tall furniture (>= 1.5m)
- *  - Room boundary containment
- *  - Adherence to maxFurnitureItems
+ * Coordinate & Rotation Convention (matches RoomViewport.tsx):
+ *  - Origin (0, 0) = South-West floor corner
+ *  - +x = East (0 .. room.width), +z = North (0 .. room.length)
+ *  - Every furniture piece has its BACK at local -z and FRONT at local +z:
+ *      rotationY = 0          -> back at South (z=0),           front faces North (+z)
+ *      rotationY = Math.PI    -> back at North (z=room.length), front faces South (-z)
+ *      rotationY = -Math.PI/2 -> back at West  (x=0),           front faces East  (+x)
+ *      rotationY = Math.PI/2  -> back at East  (x=room.width),  front faces West  (-x)
  */
 
 import { v4 as uuidv4 } from 'uuid';
-import type { GenerateDesignRequest, CatalogueItem } from '../schemas.js';
-import type { Design, FurnitureInstance, PaletteSwatch } from '../types.js';
+import type { GenerateDesignRequest, SuggestDesignRequest, CatalogueItem } from '../schemas.js';
+import type {
+  Design,
+  DesignSuggestionItem,
+  DesignSuggestionReport,
+  FurnitureInstance,
+  PaletteSwatch,
+  RecommendedAddition,
+} from '../types.js';
 import { satOverlap, type OpeningDef } from '../geometry.js';
+
+type Wall = 'north' | 'south' | 'east' | 'west';
 
 interface ORect {
   cx: number;
@@ -30,7 +34,11 @@ interface ORect {
   angle: number;
 }
 
-function toORect(f: { position: { x: number; z: number }; dimensions: { width: number; depth: number }; rotationY: number }): ORect {
+function toORect(f: {
+  position: { x: number; z: number };
+  dimensions: { width: number; depth: number };
+  rotationY: number;
+}): ORect {
   return {
     cx: f.position.x,
     cz: f.position.z,
@@ -42,45 +50,20 @@ function toORect(f: { position: { x: number; z: number }; dimensions: { width: n
 
 function getDoorClearanceRects(openings: OpeningDef[], roomWidth: number, roomLength: number): ORect[] {
   const rects: ORect[] = [];
-  const buffer = 0.95; // 0.95m buffer for generous door clearance
+  const buffer = 0.95;
 
   for (const op of openings) {
     if (op.type !== 'door') continue;
     if (op.wall === 'south') {
-      rects.push({
-        cx: op.offsetFromCorner + op.width / 2,
-        cz: buffer / 2,
-        hw: op.width / 2 + 0.05,
-        hd: buffer / 2,
-        angle: 0,
-      });
+      rects.push({ cx: op.offsetFromCorner + op.width / 2, cz: buffer / 2, hw: op.width / 2 + 0.05, hd: buffer / 2, angle: 0 });
     } else if (op.wall === 'north') {
-      rects.push({
-        cx: op.offsetFromCorner + op.width / 2,
-        cz: roomLength - buffer / 2,
-        hw: op.width / 2 + 0.05,
-        hd: buffer / 2,
-        angle: 0,
-      });
+      rects.push({ cx: op.offsetFromCorner + op.width / 2, cz: roomLength - buffer / 2, hw: op.width / 2 + 0.05, hd: buffer / 2, angle: 0 });
     } else if (op.wall === 'west') {
-      rects.push({
-        cx: buffer / 2,
-        cz: op.offsetFromCorner + op.width / 2,
-        hw: buffer / 2,
-        hd: op.width / 2 + 0.05,
-        angle: 0,
-      });
+      rects.push({ cx: buffer / 2, cz: op.offsetFromCorner + op.width / 2, hw: buffer / 2, hd: op.width / 2 + 0.05, angle: 0 });
     } else if (op.wall === 'east') {
-      rects.push({
-        cx: roomWidth - buffer / 2,
-        cz: op.offsetFromCorner + op.width / 2,
-        hw: buffer / 2,
-        hd: op.width / 2 + 0.05,
-        angle: 0,
-      });
+      rects.push({ cx: roomWidth - buffer / 2, cz: op.offsetFromCorner + op.width / 2, hw: buffer / 2, hd: op.width / 2 + 0.05, angle: 0 });
     }
   }
-
   return rects;
 }
 
@@ -91,40 +74,15 @@ function getWindowClearanceRects(openings: OpeningDef[], roomWidth: number, room
   for (const op of openings) {
     if (op.type !== 'window') continue;
     if (op.wall === 'south') {
-      rects.push({
-        cx: op.offsetFromCorner + op.width / 2,
-        cz: buffer / 2,
-        hw: op.width / 2 + 0.05,
-        hd: buffer / 2,
-        angle: 0,
-      });
+      rects.push({ cx: op.offsetFromCorner + op.width / 2, cz: buffer / 2, hw: op.width / 2 + 0.05, hd: buffer / 2, angle: 0 });
     } else if (op.wall === 'north') {
-      rects.push({
-        cx: op.offsetFromCorner + op.width / 2,
-        cz: roomLength - buffer / 2,
-        hw: op.width / 2 + 0.05,
-        hd: buffer / 2,
-        angle: 0,
-      });
+      rects.push({ cx: op.offsetFromCorner + op.width / 2, cz: roomLength - buffer / 2, hw: op.width / 2 + 0.05, hd: buffer / 2, angle: 0 });
     } else if (op.wall === 'west') {
-      rects.push({
-        cx: buffer / 2,
-        cz: op.offsetFromCorner + op.width / 2,
-        hw: buffer / 2,
-        hd: op.width / 2 + 0.05,
-        angle: 0,
-      });
+      rects.push({ cx: buffer / 2, cz: op.offsetFromCorner + op.width / 2, hw: buffer / 2, hd: op.width / 2 + 0.05, angle: 0 });
     } else if (op.wall === 'east') {
-      rects.push({
-        cx: roomWidth - buffer / 2,
-        cz: op.offsetFromCorner + op.width / 2,
-        hw: buffer / 2,
-        hd: op.width / 2 + 0.05,
-        angle: 0,
-      });
+      rects.push({ cx: roomWidth - buffer / 2, cz: op.offsetFromCorner + op.width / 2, hw: buffer / 2, hd: op.width / 2 + 0.05, angle: 0 });
     }
   }
-
   return rects;
 }
 
@@ -132,11 +90,10 @@ function isWithinRoomBounds(
   candidate: { position: { x: number; z: number }; dimensions: { width: number; depth: number }; rotationY: number },
   roomWidth: number,
   roomLength: number,
-  padding = 0.08,
+  padding = 0.02,
 ): boolean {
-  const rad = candidate.rotationY;
-  const cos = Math.abs(Math.cos(rad));
-  const sin = Math.abs(Math.sin(rad));
+  const cos = Math.abs(Math.cos(candidate.rotationY));
+  const sin = Math.abs(Math.sin(candidate.rotationY));
   const effW = candidate.dimensions.width * cos + candidate.dimensions.depth * sin;
   const effD = candidate.dimensions.width * sin + candidate.dimensions.depth * cos;
 
@@ -148,6 +105,10 @@ function isWithinRoomBounds(
   return minX >= padding && maxX <= roomWidth - padding && minZ >= padding && maxZ <= roomLength - padding;
 }
 
+function isRugItem(catalogItemId: string, category: string): boolean {
+  return catalogItemId.includes('rug') || (category === 'decor' && catalogItemId.includes('mat'));
+}
+
 function canSafelyPlace(
   candidate: FurnitureInstance,
   placedItems: FurnitureInstance[],
@@ -156,43 +117,28 @@ function canSafelyPlace(
   roomWidth: number,
   roomLength: number,
 ): boolean {
-  const isRug = candidate.catalogItemId.includes('rug') || candidate.category === 'decor' && candidate.catalogItemId.includes('mat');
-
-  // 1. Boundary check
-  if (!isWithinRoomBounds(candidate, roomWidth, roomLength, isRug ? 0.02 : 0.08)) {
+  const isRug = isRugItem(candidate.catalogItemId, candidate.category);
+  if (!isWithinRoomBounds(candidate, roomWidth, roomLength, isRug ? 0.02 : 0.04)) {
     return false;
   }
 
   const cRect = toORect(candidate);
 
-  // 2. Door clearance check (all items including rugs should stay clear of door swing zone for safety)
-  for (const dRect of doorRects) {
-    if (satOverlap(cRect, dRect)) {
-      return false;
+  if (!isRug) {
+    for (const dRect of doorRects) {
+      if (satOverlap(cRect, dRect)) return false;
     }
   }
 
-  // 3. Window check for tall items
-  const height = candidate.dimensions.height ?? 0;
-  if (height >= 1.5) {
+  if ((candidate.dimensions.height ?? 0) >= 1.5) {
     for (const wRect of windowRects) {
-      if (satOverlap(cRect, wRect)) {
-        return false;
-      }
+      if (satOverlap(cRect, wRect)) return false;
     }
   }
 
-  // 4. Overlap with already placed furniture
   for (const existing of placedItems) {
-    const existingIsRug = existing.catalogItemId.includes('rug') || existing.category === 'decor' && existing.catalogItemId.includes('mat');
-    if (isRug || existingIsRug) {
-      // Rugs sit flat on floor under furniture, allow overlap with physical pieces
-      continue;
-    }
-
-    if (satOverlap(cRect, toORect(existing))) {
-      return false;
-    }
+    if (isRug || isRugItem(existing.catalogItemId, existing.category)) continue;
+    if (satOverlap(cRect, toORect(existing))) return false;
   }
 
   return true;
@@ -208,7 +154,7 @@ function resolvePalettes(style: string): PaletteSwatch[] {
       { name: 'Parchment', hex: '#FAF7F2' },
     ];
   }
-  if (s.includes('contemporary') || s.includes('modern') || s.includes('dark')) {
+  if (s.includes('contemporary') || s.includes('modern') || s.includes('industrial')) {
     return [
       { name: 'Graphite', hex: '#2C2B29' },
       { name: 'Warm Cream', hex: '#F0ECE1' },
@@ -225,13 +171,70 @@ function resolvePalettes(style: string): PaletteSwatch[] {
     ];
   }
 
-  // Default Warm Editorial / RoomWise Signature
   return [
     { name: 'Warm Ivory', hex: '#F2EBDD' },
     { name: 'Oatmeal Taupe', hex: '#D6CFC4' },
     { name: 'Terracotta Accent', hex: '#B5744C' },
     { name: 'Muted Olive', hex: '#596034' },
   ];
+}
+
+/** Rank walls from cleanest (no doors/windows) to most obstructed. */
+function rankWalls(openings: OpeningDef[], roomWidth: number, roomLength: number): Wall[] {
+  const walls: Wall[] = ['north', 'west', 'east', 'south'];
+  const score = (w: Wall): number => {
+    const ops = openings.filter((o) => o.wall === w);
+    const doorPenalty = ops.filter((o) => o.type === 'door').length * 100;
+    const winPenalty = ops.filter((o) => o.type === 'window').length * 20;
+    const archPenalty = ops.filter((o) => o.type === 'archway').length * 40;
+    const len = w === 'north' || w === 'south' ? roomWidth : roomLength;
+    return doorPenalty + winPenalty + archPenalty - len * 0.5;
+  };
+  return [...walls].sort((a, b) => score(a) - score(b));
+}
+
+/** Return rotationY so an item's BACK sits against the given wall. */
+function wallBackRotation(wall: Wall): number {
+  switch (wall) {
+    case 'south':
+      return 0;
+    case 'north':
+      return Math.PI;
+    case 'west':
+      return -Math.PI / 2;
+    case 'east':
+      return Math.PI / 2;
+  }
+}
+
+/** Compute center (x, z) to place an item flush against a wall at a normalized along-wall fraction (0..1). */
+function placeAgainstWallPos(
+  wall: Wall,
+  item: CatalogueItem,
+  alongFrac: number,
+  roomWidth: number,
+  roomLength: number,
+  gap = 0.06,
+): { x: number; z: number; rotationY: number } {
+  const rotationY = wallBackRotation(wall);
+  const d = item.dimensions.depth;
+  const w = item.dimensions.width;
+
+  if (wall === 'north') {
+    const x = Math.max(w / 2 + 0.08, Math.min(roomWidth - w / 2 - 0.08, roomWidth * alongFrac));
+    return { x, z: roomLength - d / 2 - gap, rotationY };
+  }
+  if (wall === 'south') {
+    const x = Math.max(w / 2 + 0.08, Math.min(roomWidth - w / 2 - 0.08, roomWidth * alongFrac));
+    return { x, z: d / 2 + gap, rotationY };
+  }
+  if (wall === 'west') {
+    const z = Math.max(w / 2 + 0.08, Math.min(roomLength - w / 2 - 0.08, roomLength * alongFrac));
+    return { x: d / 2 + gap, z, rotationY };
+  }
+  // east
+  const z = Math.max(w / 2 + 0.08, Math.min(roomLength - w / 2 - 0.08, roomLength * alongFrac));
+  return { x: roomWidth - d / 2 - gap, z, rotationY };
 }
 
 export function generateFallbackDesign(req: GenerateDesignRequest): {
@@ -242,9 +245,11 @@ export function generateFallbackDesign(req: GenerateDesignRequest): {
   const { room, preferences, catalogue } = req;
   const maxItems = preferences.maxFurnitureItems ?? 8;
   const roomType = preferences.roomType.toLowerCase();
+  const openings = room.openings as OpeningDef[];
 
-  const doorRects = getDoorClearanceRects(room.openings as OpeningDef[], room.width, room.length);
-  const windowRects = getWindowClearanceRects(room.openings as OpeningDef[], room.width, room.length);
+  const doorRects = getDoorClearanceRects(openings, room.width, room.length);
+  const windowRects = getWindowClearanceRects(openings, room.width, room.length);
+  const rankedWalls = rankWalls(openings, room.width, room.length);
 
   const furniture: FurnitureInstance[] = [];
 
@@ -255,8 +260,8 @@ export function generateFallbackDesign(req: GenerateDesignRequest): {
     rotationY: number,
     labelSuffix = '',
     customColor?: string,
-  ): boolean {
-    if (!item || furniture.length >= maxItems) return false;
+  ): FurnitureInstance | null {
+    if (!item || furniture.length >= maxItems) return null;
 
     const instance: FurnitureInstance = {
       id: uuidv4(),
@@ -264,7 +269,7 @@ export function generateFallbackDesign(req: GenerateDesignRequest): {
       name: labelSuffix ? `${item.name} (${labelSuffix})` : item.name,
       category: item.category,
       position: { x: Number(x.toFixed(2)), z: Number(z.toFixed(2)) },
-      rotationY: Number(rotationY.toFixed(3)),
+      rotationY: Number(rotationY.toFixed(4)),
       dimensions: { ...item.dimensions },
       modelPath: item.modelPath,
       color: customColor ?? item.defaultColor ?? '#D6CFC4',
@@ -274,236 +279,257 @@ export function generateFallbackDesign(req: GenerateDesignRequest): {
 
     if (canSafelyPlace(instance, furniture, doorRects, windowRects, room.width, room.length)) {
       furniture.push(instance);
-      return true;
+      return instance;
     }
-    return false;
+    return null;
   }
 
-  // Catalog item index helpers
-  const bed = catalogue.find((c) => c.category === 'bed');
-  const desk = catalogue.find((c) => c.id.includes('desk') || (c.category === 'table' && !c.id.includes('nightstand')));
-  const deskChair = catalogue.find((c) => c.id.includes('chair-desk') || (c.category === 'seating' && !c.id.includes('armchair') && !c.id.includes('bench')));
-  const armchair = catalogue.find((c) => c.category === 'seating' && c.id.includes('armchair'));
-  const bench = catalogue.find((c) => c.category === 'seating' && c.id.includes('bench'));
-  const nightstand = catalogue.find((c) => c.category === 'table' && c.id.includes('nightstand'));
-  const wardrobe = catalogue.find((c) => c.category === 'storage' && c.id.includes('wardrobe'));
-  const dresser = catalogue.find((c) => c.category === 'storage' && c.id.includes('dresser'));
-  const bookshelf = catalogue.find((c) => c.category === 'storage' && c.id.includes('bookshelf'));
-  const lamp = catalogue.find((c) => c.category === 'lighting');
-  const rug = catalogue.find((c) => c.category === 'decor' && c.id.includes('rug'));
-  const plant = catalogue.find((c) => c.category === 'decor' && c.id.includes('plant'));
+  function tryAddOnBestWall(
+    item: CatalogueItem | undefined,
+    preferredWalls: Wall[],
+    alongFracs: number[] = [0.5, 0.3, 0.7],
+    gap = 0.06,
+    labelSuffix = '',
+  ): { item: FurnitureInstance; wall: Wall } | null {
+    if (!item) return null;
+    for (const wall of preferredWalls) {
+      for (const frac of alongFracs) {
+        const { x, z, rotationY } = placeAgainstWallPos(wall, item, frac, room.width, room.length, gap);
+        const placed = tryAdd(item, x, z, rotationY, labelSuffix);
+        if (placed) return { item: placed, wall };
+      }
+    }
+    return null;
+  }
+
+  // Catalog lookup helpers
+  const byId = (id: string) => catalogue.find((c) => c.id === id);
+  const queenBed = byId('bed-queen-01') ?? catalogue.find((c) => c.category === 'bed');
+  const kingBed = byId('bed-king-01');
+  const nightstand = byId('nightstand-01') ?? catalogue.find((c) => c.id.includes('nightstand'));
+  const wardrobe = byId('wardrobe-3door-01') ?? catalogue.find((c) => c.id.includes('wardrobe'));
+  const dresser = byId('dresser-01') ?? catalogue.find((c) => c.id.includes('dresser'));
+  const bookshelf = byId('bookshelf-tall-01') ?? catalogue.find((c) => c.id.includes('bookshelf'));
+  const desk = byId('desk-study-01') ?? catalogue.find((c) => c.id.includes('desk'));
+  const deskChair = byId('chair-desk-01') ?? catalogue.find((c) => c.id.includes('chair-desk'));
+  const armchair = byId('armchair-01') ?? catalogue.find((c) => c.id.includes('armchair'));
+  const bench = byId('bench-end-01') ?? catalogue.find((c) => c.id.includes('bench'));
+  const sofa3 = byId('sofa-3seat-01') ?? catalogue.find((c) => c.id.includes('sofa'));
+  const sofaL = byId('sofa-lshape-01');
+  const coffeeTable = byId('coffee-table-01') ?? catalogue.find((c) => c.id.includes('coffee-table'));
+  const tvConsole = byId('tv-console-01') ?? catalogue.find((c) => c.id.includes('tv-console'));
+  const sideTable = byId('side-table-01');
+  const diningTable6 = byId('dining-table-01') ?? catalogue.find((c) => c.id.includes('dining-table'));
+  const diningTable4 = byId('dining-table-small-01') ?? diningTable6;
+  const diningChair = byId('dining-chair-01') ?? catalogue.find((c) => c.id.includes('dining-chair'));
+  const sideboard = byId('sideboard-01') ?? dresser;
+  const floorLamp = byId('floor-lamp-01') ?? catalogue.find((c) => c.category === 'lighting');
+  const arcLamp = byId('arc-lamp-01') ?? floorLamp;
+  const livingRug = byId('rug-living-01') ?? byId('rug-rect-01') ?? catalogue.find((c) => c.id.includes('rug'));
+  const rectRug = byId('rug-rect-01') ?? livingRug;
+  const plant = byId('plant-fiddle-01') ?? byId('plant-monstera-01') ?? catalogue.find((c) => c.id.includes('plant'));
 
   let summary = '';
   const notes: string[] = [];
 
-  // ── Layout Strategy per Room Type ──────────────────────────────────────────
+  if (roomType.includes('living') || roomType.includes('lounge') || roomType.includes('family')) {
+    summary = `An inviting ${preferences.style} living room anchored around a clear conversation zone and unobstructed door circulation.`;
+    notes.push('Sofa and TV console face each other with balanced viewing distance and central coffee table.');
+    notes.push('All door swing zones maintain at least 0.9m of clear walking space.');
 
-  if (roomType.includes('office') || roomType.includes('study') || roomType.includes('work')) {
-    // ── HOME OFFICE / STUDY ──
-    summary = `A focused ${preferences.style} workspace layout configured for ergonomics, natural lighting, and distraction-free workflow.`;
-    notes.push('Writing desk positioned along primary boundary with optimal reach to power and lighting.');
-    notes.push('Desk chair aligned with 0.8m push-back clearance.');
-    notes.push('Storage and reference shelving positioned for secondary access clear of circulation.');
+    const chosenSofa = room.width >= 5.0 && room.length >= 5.0 && sofaL ? sofaL : sofa3;
+    const anchorResult = tryAddOnBestWall(chosenSofa ?? armchair, rankedWalls, [0.5, 0.4, 0.6], 0.08);
 
-    // 1. Desk
-    if (desk) {
-      const deskX = room.width / 2;
-      const deskZ = room.length - desk.dimensions.depth / 2 - 0.4;
-      tryAdd(desk, deskX, deskZ, 0);
+    if (anchorResult) {
+      const { item: sofaPlaced, wall: sofaWall } = anchorResult;
+      const oppositeWall: Record<Wall, Wall> = { north: 'south', south: 'north', east: 'west', west: 'east' };
+      const tvWall = oppositeWall[sofaWall];
 
-      // 2. Desk chair
-      if (deskChair) {
-        const chairZ = deskZ - desk.dimensions.depth / 2 - deskChair.dimensions.depth / 2 - 0.15;
-        tryAdd(deskChair, deskX, chairZ, 0);
+      // Coffee table in front of sofa
+      if (coffeeTable) {
+        const dist = sofaPlaced.dimensions.depth / 2 + coffeeTable.dimensions.depth / 2 + 0.45;
+        const fx = -Math.sin(sofaPlaced.rotationY);
+        const fz = Math.cos(sofaPlaced.rotationY);
+        tryAdd(coffeeTable, sofaPlaced.position.x + fx * dist, sofaPlaced.position.z + fz * dist, sofaPlaced.rotationY);
+      }
+
+      // Rug centered in conversation zone
+      if (livingRug) {
+        const fx = -Math.sin(sofaPlaced.rotationY);
+        const fz = Math.cos(sofaPlaced.rotationY);
+        const rugRot = sofaWall === 'east' || sofaWall === 'west' ? Math.PI / 2 : 0;
+        tryAdd(livingRug, sofaPlaced.position.x + fx * 1.1, sofaPlaced.position.z + fz * 1.1, rugRot);
+      }
+
+      // TV Console on opposite wall facing sofa
+      if (tvConsole) {
+        tryAddOnBestWall(tvConsole, [tvWall, ...rankedWalls.filter((w) => w !== sofaWall)], [0.5, 0.35, 0.65], 0.06);
       }
     }
 
-    // 3. Bookshelf along West wall
-    if (bookshelf) {
-      const bX = bookshelf.dimensions.depth / 2 + 0.15;
-      const bZ = room.length * 0.55;
-      tryAdd(bookshelf, bX, bZ, Math.PI / 2);
-    }
-
-    // 4. Floor lamp near desk or reading nook
-    if (lamp) {
-      const lX = room.width - lamp.dimensions.width / 2 - 0.3;
-      const lZ = room.length - lamp.dimensions.depth / 2 - 0.3;
-      tryAdd(lamp, lX, lZ, 0);
-    }
-
-    // 5. Reading armchair in accent corner
+    // Accent armchair angled toward center
     if (armchair) {
-      const aX = room.width - armchair.dimensions.width / 2 - 0.4;
-      const aZ = armchair.dimensions.depth / 2 + 0.6;
-      tryAdd(armchair, aX, aZ, -Math.PI / 4);
+      const cx = room.width / 2;
+      const cz = room.length / 2;
+      const candidates = [
+        { x: room.width * 0.25, z: room.length * 0.5 },
+        { x: room.width * 0.75, z: room.length * 0.5 },
+        { x: room.width * 0.5, z: room.length * 0.28 },
+      ];
+      for (const c of candidates) {
+        const angleToCenter = Math.atan2(-(cx - c.x), cz - c.z);
+        if (tryAdd(armchair, c.x, c.z, angleToCenter)) break;
+      }
     }
 
-    // 6. Rug under office zone
-    if (rug) {
-      tryAdd(rug, room.width / 2, room.length / 2, 0);
+    // Side table, lamp, bookshelf, plant
+    if (sideTable) {
+      tryAddOnBestWall(sideTable, rankedWalls, [0.2, 0.8], 0.08);
     }
-
-    // 7. Plant
-    if (plant) {
-      tryAdd(plant, plant.dimensions.width / 2 + 0.2, plant.dimensions.depth / 2 + 0.5, 0);
+    if (arcLamp) {
+      tryAddOnBestWall(arcLamp, rankedWalls, [0.15, 0.85], 0.12);
     }
-  } else if (roomType.includes('living') || roomType.includes('lounge') || roomType.includes('family')) {
-    // ── LIVING ROOM ──
-    summary = `An open-concept ${preferences.style} living environment highlighting comfortable seating conversation zones and effortless movement corridors.`;
-    notes.push('Main seating arrangement centered to foster social conversation.');
-    notes.push('Area rug visually anchors the conversation grouping.');
-    notes.push('Storage shelving and floor lighting flank peripheral walls to maximize open floor space.');
-
-    // 1. Central Rug
-    if (rug) {
-      tryAdd(rug, room.width / 2, room.length / 2, 0);
-    }
-
-    // 2. Armchairs facing center
-    if (armchair) {
-      const a1X = room.width * 0.35;
-      const a1Z = room.length * 0.5;
-      tryAdd(armchair, a1X, a1Z, Math.PI / 2, 'Left');
-
-      const a2X = room.width * 0.65;
-      const a2Z = room.length * 0.5;
-      tryAdd(armchair, a2X, a2Z, -Math.PI / 2, 'Right');
-    }
-
-    // 3. Bench as coffee/low accent table
-    if (bench) {
-      tryAdd(bench, room.width / 2, room.length * 0.5, 0);
-    }
-
-    // 4. Bookshelf or Dresser along North/West wall
     if (bookshelf) {
-      const bX = room.width / 2;
-      const bZ = room.length - bookshelf.dimensions.depth / 2 - 0.15;
-      tryAdd(bookshelf, bX, bZ, 0);
-    } else if (dresser) {
-      const dX = room.width / 2;
-      const dZ = room.length - dresser.dimensions.depth / 2 - 0.15;
-      tryAdd(dresser, dX, dZ, 0);
+      tryAddOnBestWall(bookshelf, rankedWalls, [0.82, 0.18, 0.5], 0.06);
     }
-
-    // 5. Floor lamp
-    if (lamp) {
-      const lX = room.width * 0.2;
-      const lZ = room.length * 0.7;
-      tryAdd(lamp, lX, lZ, 0);
-    }
-
-    // 6. Monstera plant
     if (plant) {
-      const pX = room.width - plant.dimensions.width / 2 - 0.3;
-      const pZ = room.length - plant.dimensions.depth / 2 - 0.3;
-      tryAdd(plant, pX, pZ, 0);
+      tryAddOnBestWall(plant, rankedWalls, [0.12, 0.88, 0.22], 0.1);
     }
   } else if (roomType.includes('dining')) {
-    // ── DINING ROOM ──
-    summary = `A welcoming ${preferences.style} dining space arranged with central gathering circulation and perimeter service clearance.`;
-    notes.push('Central dining surface centered under ambient lighting with 0.8m perimeter push-back room.');
-    notes.push('Credenza and storage positioned for serving convenience without constricting access.');
+    summary = `A balanced ${preferences.style} dining room centered on a gathering table with perimeter serving clearance.`;
+    notes.push('Dining table centered in the clearest floor zone with chairs facing inward.');
+    notes.push('Sideboard positioned along a clean perimeter wall for serving convenience.');
 
-    // 1. Central dining table (desk item used as dining table)
-    if (desk) {
-      const tX = room.width / 2;
-      const tZ = room.length / 2;
-      tryAdd(desk, tX, tZ, 0);
+    const table = room.width >= 4.8 && room.length >= 4.8 ? diningTable6 : diningTable4;
+    if (table) {
+      const rotateTable = room.length > room.width + 0.8;
+      const tRot = rotateTable ? Math.PI / 2 : 0;
+      const tx = room.width / 2;
+      const tz = room.length / 2;
+      const placedTable = tryAdd(table, tx, tz, tRot);
 
-      // Chairs on opposite sides
-      if (deskChair) {
-        tryAdd(deskChair, tX, tZ - desk.dimensions.depth / 2 - deskChair.dimensions.depth / 2 - 0.12, 0, 'Side A');
-        tryAdd(deskChair, tX, tZ + desk.dimensions.depth / 2 + deskChair.dimensions.depth / 2 + 0.12, Math.PI, 'Side B');
+      if (placedTable && diningChair) {
+        if (!rotateTable) {
+          // Chairs on South (facing North = 0) and North (facing South = Math.PI)
+          const chairOffsetZ = table.dimensions.depth / 2 + diningChair.dimensions.depth / 2 + 0.08;
+          tryAdd(diningChair, tx - 0.55, tz - chairOffsetZ, 0, 'S1');
+          tryAdd(diningChair, tx + 0.55, tz - chairOffsetZ, 0, 'S2');
+          tryAdd(diningChair, tx - 0.55, tz + chairOffsetZ, Math.PI, 'N1');
+          tryAdd(diningChair, tx + 0.55, tz + chairOffsetZ, Math.PI, 'N2');
+        } else {
+          // Chairs on West (facing East = -Math.PI/2) and East (facing West = Math.PI/2)
+          const chairOffsetX = table.dimensions.depth / 2 + diningChair.dimensions.depth / 2 + 0.08;
+          tryAdd(diningChair, tx - chairOffsetX, tz - 0.55, -Math.PI / 2, 'W1');
+          tryAdd(diningChair, tx - chairOffsetX, tz + 0.55, -Math.PI / 2, 'W2');
+          tryAdd(diningChair, tx + chairOffsetX, tz - 0.55, Math.PI / 2, 'E1');
+          tryAdd(diningChair, tx + chairOffsetX, tz + 0.55, Math.PI / 2, 'E2');
+        }
       }
     }
 
-    // 2. Dresser as buffet / credenza
-    if (dresser) {
-      const dX = dresser.dimensions.depth / 2 + 0.15;
-      const dZ = room.length * 0.6;
-      tryAdd(dresser, dX, dZ, Math.PI / 2);
+    if (livingRug) {
+      tryAdd(livingRug, room.width / 2, room.length / 2, room.length > room.width + 0.8 ? Math.PI / 2 : 0);
     }
-
-    // 3. Ambient lighting
-    if (lamp) {
-      tryAdd(lamp, room.width - lamp.dimensions.width / 2 - 0.3, room.length - lamp.dimensions.depth / 2 - 0.3, 0);
+    if (sideboard) {
+      tryAddOnBestWall(sideboard, rankedWalls, [0.5, 0.3, 0.7], 0.06);
     }
-
-    // 4. Plant
     if (plant) {
-      tryAdd(plant, plant.dimensions.width / 2 + 0.2, plant.dimensions.depth / 2 + 0.3, 0);
+      tryAddOnBestWall(plant, rankedWalls, [0.12, 0.88], 0.1);
+    }
+  } else if (roomType.includes('office') || roomType.includes('study') || roomType.includes('work')) {
+    summary = `A focused ${preferences.style} workspace designed for ergonomics, natural light, and clutter-free circulation.`;
+    notes.push('Writing desk placed against an unobstructed wall with chair facing directly into the desk.');
+    notes.push('Bookshelf and reading corner positioned clear of door swing.');
+
+    const deskRes = tryAddOnBestWall(desk, rankedWalls, [0.5, 0.35, 0.65], 0.08);
+    if (deskRes && deskChair) {
+      const d = deskRes.item;
+      const fx = -Math.sin(d.rotationY);
+      const fz = Math.cos(d.rotationY);
+      const dist = d.dimensions.depth / 2 + deskChair.dimensions.depth / 2 + 0.14;
+      // Chair faces TOWARD desk (opposite of desk's outward normal)
+      const chairRot = (d.rotationY + Math.PI) % (Math.PI * 2);
+      tryAdd(deskChair, d.position.x + fx * dist, d.position.z + fz * dist, chairRot);
+    }
+
+    if (bookshelf) {
+      tryAddOnBestWall(bookshelf, rankedWalls.filter((w) => w !== deskRes?.wall), [0.5, 0.3, 0.7], 0.06);
+    }
+    if (rectRug) {
+      tryAdd(rectRug, room.width / 2, room.length / 2, 0);
+    }
+    if (armchair) {
+      const oppWalls = rankedWalls.filter((w) => w !== deskRes?.wall);
+      tryAddOnBestWall(armchair, oppWalls, [0.22, 0.78], 0.25);
+    }
+    if (floorLamp) {
+      tryAddOnBestWall(floorLamp, rankedWalls, [0.15, 0.85], 0.12);
+    }
+    if (plant) {
+      tryAddOnBestWall(plant, rankedWalls, [0.88, 0.12], 0.1);
     }
   } else {
     // ── BEDROOM (DEFAULT) ──
-    summary = `A harmonious ${preferences.style} bedroom layout structured around an anchor bed wall with bilateral nightstands and clear sightlines.`;
-    notes.push('Bed anchored on northern wall with clear bilateral access corridors.');
-    notes.push('Full 0.9m door swing clearance strictly preserved.');
-    notes.push('Dedicated relaxation/reading corner with accent armchair and lighting.');
+    summary = `A serene ${preferences.style} bedroom anchored with the headboard against a solid wall and bilateral bedside access.`;
+    notes.push('Bed headboard is anchored flush against the cleanest perimeter wall away from doors.');
+    notes.push('Nightstands flank both sides of the bed with 0.9m door clearance preserved.');
 
-    // 1. Bed against North wall
-    if (bed) {
-      const bedX = room.width / 2;
-      const bedZ = Math.max(bed.dimensions.depth / 2 + 0.6, room.length - bed.dimensions.depth / 2 - 0.2);
-      tryAdd(bed, bedX, bedZ, 0);
+    const chosenBed = room.width >= 5.2 && room.length >= 5.2 && kingBed ? kingBed : queenBed;
+    const bedRes = tryAddOnBestWall(chosenBed, rankedWalls, [0.5, 0.42, 0.58], 0.06);
 
-      // 2. Nightstands
+    if (bedRes) {
+      const b = bedRes.item;
+      const bw = bedRes.wall;
+
+      // Nightstands flanking the bed along the same wall
       if (nightstand) {
-        const spacing = bed.dimensions.width / 2 + nightstand.dimensions.width / 2 + 0.15;
-        tryAdd(nightstand, bedX - spacing, bedZ, 0, 'L');
-        tryAdd(nightstand, bedX + spacing, bedZ, 0, 'R');
+        const offset = b.dimensions.width / 2 + nightstand.dimensions.width / 2 + 0.14;
+        // Right/left vector along wall
+        const rx = Math.cos(b.rotationY);
+        const rz = Math.sin(b.rotationY);
+        const nsPos = placeAgainstWallPos(bw, nightstand, 0.5, room.width, room.length, 0.06);
+        const depthShiftX = bw === 'west' || bw === 'east' ? nsPos.x : b.position.x;
+        const depthShiftZ = bw === 'north' || bw === 'south' ? nsPos.z : b.position.z;
+
+        tryAdd(nightstand, depthShiftX - rx * offset, depthShiftZ - rz * offset, b.rotationY, 'L');
+        tryAdd(nightstand, depthShiftX + rx * offset, depthShiftZ + rz * offset, b.rotationY, 'R');
       }
 
-      // 3. Rug under bed
-      if (rug) {
-        tryAdd(rug, bedX, bedZ - 0.4, 0);
+      // Rug centered under lower half of bed
+      if (rectRug) {
+        const fx = -Math.sin(b.rotationY);
+        const fz = Math.cos(b.rotationY);
+        const rugRot = bw === 'west' || bw === 'east' ? Math.PI / 2 : 0;
+        tryAdd(rectRug, b.position.x + fx * 0.45, b.position.z + fz * 0.45, rugRot);
       }
 
-      // 4. Bench at end of bed
+      // End-of-bed bench
       if (bench) {
-        const benchZ = bedZ - bed.dimensions.depth / 2 - bench.dimensions.depth / 2 - 0.18;
-        tryAdd(bench, bedX, benchZ, 0);
+        const fx = -Math.sin(b.rotationY);
+        const fz = Math.cos(b.rotationY);
+        const dist = b.dimensions.depth / 2 + bench.dimensions.depth / 2 + 0.18;
+        tryAdd(bench, b.position.x + fx * dist, b.position.z + fz * dist, b.rotationY);
+      }
+
+      // Wardrobe & Dresser on secondary walls
+      const otherWalls = rankedWalls.filter((w) => w !== bw);
+      if (wardrobe) {
+        tryAddOnBestWall(wardrobe, otherWalls, [0.5, 0.35, 0.65], 0.06);
+      }
+      if (dresser) {
+        tryAddOnBestWall(dresser, otherWalls, [0.5, 0.72, 0.28], 0.06);
       }
     }
 
-    // 5. Wardrobe along West wall
-    if (wardrobe) {
-      const wX = wardrobe.dimensions.depth / 2 + 0.15;
-      const wZ = room.length * 0.45;
-      tryAdd(wardrobe, wX, wZ, Math.PI / 2);
+    if (floorLamp) {
+      tryAddOnBestWall(floorLamp, rankedWalls, [0.14, 0.86], 0.12);
     }
-
-    // 6. Dresser along East wall
-    if (dresser) {
-      const dX = room.width - dresser.dimensions.depth / 2 - 0.15;
-      const dZ = room.length * 0.55;
-      tryAdd(dresser, dX, dZ, -Math.PI / 2);
-    }
-
-    // 7. Accent armchair in corner
-    if (armchair) {
-      const aX = room.width - armchair.dimensions.width / 2 - 0.35;
-      const aZ = armchair.dimensions.depth / 2 + 0.5;
-      tryAdd(armchair, aX, aZ, -Math.PI / 4);
-    }
-
-    // 8. Floor lamp
-    if (lamp) {
-      const lX = room.width - lamp.dimensions.width / 2 - 0.2;
-      const lZ = lamp.dimensions.depth / 2 + 0.2;
-      tryAdd(lamp, lX, lZ, 0);
-    }
-
-    // 9. Monstera plant
     if (plant) {
-      const pX = plant.dimensions.width / 2 + 0.2;
-      const pZ = plant.dimensions.depth / 2 + 0.3;
-      tryAdd(plant, pX, pZ, 0);
+      tryAddOnBestWall(plant, rankedWalls, [0.86, 0.14], 0.1);
     }
   }
 
-  // Safety net: if no items could be placed, add at least one safe item
+  // Safety net
   if (furniture.length === 0 && catalogue.length > 0) {
     const first = catalogue[0]!;
     furniture.push({
@@ -530,6 +556,126 @@ export function generateFallbackDesign(req: GenerateDesignRequest): {
       designNotes: notes,
     },
     imagesUsed: req.images.length,
-    model: 'RoomWise Deterministic Layout Engine (Rule-based Fallback)',
+    model: 'RoomWise Deterministic Layout Engine',
+  };
+}
+
+export function generateFallbackSuggestions(
+  req: SuggestDesignRequest,
+  geometryIssues: string[],
+): DesignSuggestionReport {
+  const { room, currentFurniture, preferences, catalogue } = req;
+  const suggestions: DesignSuggestionItem[] = [];
+  const strengths: string[] = [];
+  const recommendedAdditions: RecommendedAddition[] = [];
+
+  if (geometryIssues.length > 0) {
+    for (const issue of geometryIssues.slice(0, 3)) {
+      suggestions.push({
+        category: issue.toLowerCase().includes('door') || issue.toLowerCase().includes('window') ? 'circulation' : 'layout',
+        priority: 'high',
+        title: 'Resolve spatial clearance issue',
+        detail: issue,
+      });
+    }
+  } else if (currentFurniture.length > 0) {
+    strengths.push('All placed furniture fits within room bounds with clear door swing and window access.');
+  }
+
+  if (currentFurniture.length === 0) {
+    suggestions.push({
+      category: 'furniture',
+      priority: 'high',
+      title: 'Start with an anchor piece',
+      detail: `Your ${room.width}m × ${room.length}m ${preferences.roomType} has no furniture yet. Place your primary piece against a solid wall away from doors, or click "Generate Layout" for a full starting plan.`,
+    });
+  } else {
+    const hasLighting = currentFurniture.some((f) => f.category === 'lighting');
+    const hasRug = currentFurniture.some((f) => f.catalogItemId.includes('rug'));
+    const hasPlant = currentFurniture.some((f) => f.catalogItemId.includes('plant'));
+
+    if (!hasLighting) {
+      const lamp = catalogue.find((c) => c.category === 'lighting');
+      suggestions.push({
+        category: 'lighting',
+        priority: 'medium',
+        title: 'Add layered warm lighting',
+        detail: 'No lighting fixture is currently placed. Adding a floor lamp or table lamp in a corner softens shadows and defines zones.',
+      });
+      if (lamp) {
+        recommendedAdditions.push({ catalogItemId: lamp.id, name: lamp.name, reason: 'Provides warm ambient lighting without taking much floor space.' });
+      }
+    } else {
+      strengths.push('Includes dedicated lighting to balance natural window light.');
+    }
+
+    if (!hasRug) {
+      const rug = catalogue.find((c) => c.id.includes('rug'));
+      suggestions.push({
+        category: 'color',
+        priority: 'medium',
+        title: 'Anchor the zone with a floor rug',
+        detail: 'An area rug visually groups your main furniture pieces and adds warmth against the floor.',
+      });
+      if (rug) {
+        recommendedAdditions.push({ catalogItemId: rug.id, name: rug.name, reason: 'Anchors seating or sleeping zones and unifies the palette.' });
+      }
+    } else {
+      strengths.push('Area rug helps visually anchor the main furniture zone.');
+    }
+
+    if (!hasPlant) {
+      const plant = catalogue.find((c) => c.id.includes('plant'));
+      if (plant) {
+        recommendedAdditions.push({ catalogItemId: plant.id, name: plant.name, reason: 'Brings organic texture and vertical height to an empty corner.' });
+      }
+    }
+
+    // Check orientation of beds/sofas/wardrobes near walls
+    for (const item of currentFurniture) {
+      const nearNorth = item.position.z + item.dimensions.depth / 2 > room.length - 0.35;
+      const nearSouth = item.position.z - item.dimensions.depth / 2 < 0.35;
+      const backOrientedItems = ['bed', 'storage', 'seating'];
+      if (backOrientedItems.includes(item.category) && !item.catalogItemId.includes('ottoman') && !item.catalogItemId.includes('bench')) {
+        if (nearNorth && Math.abs(Math.cos(item.rotationY) - 1) < 0.2) {
+          suggestions.push({
+            category: 'orientation',
+            priority: 'high',
+            title: `Rotate "${item.name}" to face into the room`,
+            detail: `"${item.name}" is near the North wall but facing away from the room center. Rotating it 180° will place its back flush against the North wall.`,
+          });
+        } else if (nearSouth && Math.abs(Math.cos(item.rotationY) + 1) < 0.2) {
+          suggestions.push({
+            category: 'orientation',
+            priority: 'high',
+            title: `Rotate "${item.name}" to face North`,
+            detail: `"${item.name}" is near the South wall with its front facing the wall. Rotate it so its back rests against the South wall.`,
+          });
+        }
+      }
+    }
+  }
+
+  if (req.question && req.question.trim().length > 0) {
+    suggestions.unshift({
+      category: 'layout',
+      priority: 'medium',
+      title: 'Response to your question',
+      detail: `For your ${room.width}m × ${room.length}m ${preferences.roomType} (${preferences.style}): keep at least 0.8m–0.9m clear around doors and main walkways, place tall storage away from windows, and orient primary seating or beds with their backs to solid walls.`,
+    });
+  }
+
+  const penalty = geometryIssues.length * 1.5 + suggestions.filter((s) => s.priority === 'high').length * 0.8;
+  const overallScore = Math.max(3, Math.min(9.5, Number((9.2 - penalty).toFixed(1))));
+
+  return {
+    overallScore,
+    headline:
+      geometryIssues.length === 0 && currentFurniture.length > 0
+        ? `Solid ${preferences.style} foundation with a few easy upgrades.`
+        : `Your ${preferences.roomType} has clear opportunities to improve flow and balance.`,
+    strengths: strengths.length > 0 ? strengths : ['Clean room proportions with good potential for zoning.'],
+    suggestions,
+    recommendedAdditions: recommendedAdditions.slice(0, 3),
   };
 }

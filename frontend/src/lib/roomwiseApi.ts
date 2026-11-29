@@ -1,5 +1,6 @@
 import {
   GenerateDesignResponse,
+  SuggestDesignResponse,
   ImagePayload,
   RoomDimensions,
   RoomOpening,
@@ -21,6 +22,11 @@ export interface GenerateDesignPayload {
       offsetFromCorner: number;
       width: number;
     }>;
+    /** Current wall colors so the AI knows existing surface state */
+    wallColor?: string;
+    wallColors?: Partial<Record<'north' | 'south' | 'east' | 'west', string>>;
+    /** Current floor color */
+    floorColor?: string;
   };
   preferences: {
     roomType: string;
@@ -41,10 +47,26 @@ export interface GenerateDesignPayload {
     isResizable?: boolean;
   }>;
   images?: ImagePayload[];
+  currentFurniture?: Array<{
+    id: string;
+    catalogItemId: string;
+    name: string;
+    category: string;
+    position: { x: number; z: number };
+    rotationY: number;
+    dimensions: { width: number; depth: number; height: number };
+    color?: string;
+    price?: number;
+  }>;
+  designMode?: 'auto' | 'enhance' | 'replace';
 }
 
 /** Check if backend server is responsive */
-export async function checkBackendHealth(): Promise<{ status: string; model?: string } | null> {
+export async function checkBackendHealth(): Promise<{
+  status: string;
+  provider?: string;
+  model?: string;
+} | null> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 3500);
 
@@ -102,6 +124,8 @@ export async function generateAIDesign(
   openings: RoomOpening[],
   preferences: DesignPreferences,
   images: ImagePayload[] = [],
+  currentFurniture: FurnitureInstance[] = [],
+  designMode: 'auto' | 'enhance' | 'replace' = 'auto',
 ): Promise<GenerateDesignResponse> {
   const cataloguePayload = FURNITURE_CATALOG.map((item) => ({
     id: item.id,
@@ -125,6 +149,10 @@ export async function generateAIDesign(
         offsetFromCorner: Number(o.offsetFromCorner.toFixed(2)),
         width: Number(o.width.toFixed(2)),
       })),
+      // Pass current surface colors so AI can build on or evolve them
+      ...(room.wallColor ? { wallColor: room.wallColor } : {}),
+      ...(room.wallColors && Object.keys(room.wallColors).length > 0 ? { wallColors: room.wallColors } : {}),
+      ...(room.floorColor ? { floorColor: room.floorColor } : {}),
     },
     preferences: {
       roomType: preferences.roomType || 'Bedroom',
@@ -135,6 +163,21 @@ export async function generateAIDesign(
       maxFurnitureItems: preferences.maxFurnitureItems || 8,
     },
     catalogue: cataloguePayload,
+    currentFurniture: currentFurniture.map((f) => ({
+      id: f.id,
+      catalogItemId: f.catalogItemId,
+      name: f.name,
+      category: f.category,
+      position: {
+        x: Number(f.position.x.toFixed(2)),
+        z: Number(f.position.z.toFixed(2)),
+      },
+      rotationY: Number(f.rotationY.toFixed(4)),
+      dimensions: f.dimensions,
+      color: f.color,
+      price: f.price,
+    })),
+    designMode,
     images: images.slice(0, 4),
   };
 
@@ -181,6 +224,96 @@ export async function generateAIDesign(
     if (err instanceof TypeError && err.message.toLowerCase().includes('fetch')) {
       throw new Error(
         `Unable to reach RoomWise backend at ${API_BASE}. Please ensure the server is running on http://localhost:3001.`,
+      );
+    }
+    throw err;
+  }
+}
+
+/** Call POST /api/design/suggest to review the user's current room layout */
+export async function suggestAIDesign(
+  room: RoomDimensions,
+  openings: RoomOpening[],
+  preferences: DesignPreferences,
+  currentFurniture: FurnitureInstance[],
+  question?: string,
+): Promise<SuggestDesignResponse> {
+  const cataloguePayload = FURNITURE_CATALOG.map((item) => ({
+    id: item.id,
+    name: item.name,
+    category: item.category,
+    dimensions: item.dimensions,
+    modelPath: item.modelPath,
+    price: item.price,
+    defaultColor: item.defaultColor,
+    isResizable: item.isResizable,
+  }));
+
+  const payload = {
+    room: {
+      width: Number(room.width.toFixed(2)),
+      length: Number(room.length.toFixed(2)),
+      height: Number(room.height.toFixed(2)),
+      openings: openings.map((o) => ({
+        type: o.type,
+        wall: o.wall,
+        offsetFromCorner: Number(o.offsetFromCorner.toFixed(2)),
+        width: Number(o.width.toFixed(2)),
+      })),
+    },
+    preferences: {
+      roomType: preferences.roomType || 'Bedroom',
+      style: preferences.style || 'Warm Minimalist',
+      brief: preferences.brief || '',
+    },
+    currentFurniture: currentFurniture.map((f) => ({
+      id: f.id,
+      catalogItemId: f.catalogItemId,
+      name: f.name,
+      category: f.category,
+      position: {
+        x: Number(f.position.x.toFixed(2)),
+        z: Number(f.position.z.toFixed(2)),
+      },
+      rotationY: Number(f.rotationY.toFixed(4)),
+      dimensions: f.dimensions,
+      color: f.color,
+      price: f.price,
+    })),
+    catalogue: cataloguePayload,
+    question: question?.trim() ? question.trim() : undefined,
+  };
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 35000);
+
+  try {
+    const response = await fetch(`${API_BASE}/api/design/suggest`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+    clearTimeout(timeoutId);
+
+    if (!response.ok) {
+      let errorMsg = `Server error ${response.status}`;
+      try {
+        const errJson = await response.json();
+        if (errJson.error) errorMsg = errJson.error;
+      } catch {}
+      throw new Error(errorMsg);
+    }
+
+    return (await response.json()) as SuggestDesignResponse;
+  } catch (err: unknown) {
+    clearTimeout(timeoutId);
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw new Error('AI review timed out (35s). Please try again.');
+    }
+    if (err instanceof TypeError && err.message.toLowerCase().includes('fetch')) {
+      throw new Error(
+        `Unable to reach RoomWise backend at ${API_BASE}. Please ensure the backend server is running on http://localhost:3001.`,
       );
     }
     throw err;

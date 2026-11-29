@@ -37,6 +37,18 @@ export interface FurnitureInstance {
   isResizable: boolean;
 }
 
+/** Room surface colors assigned by the AI following the 60-30-10 color rule. */
+export interface RoomColors {
+  walls?: {
+    north?: string;
+    south?: string;
+    east?: string;
+    west?: string;
+  };
+  floor?: string;
+  ceiling?: string;
+}
+
 /** Full design produced by the AI + validated by the backend. */
 export interface Design {
   styleName: string;
@@ -44,6 +56,8 @@ export interface Design {
   palette: PaletteSwatch[];
   furniture: FurnitureInstance[];
   designNotes: string[];
+  /** Surface colors (walls, floor) derived from the 60-30-10 rule applied to the palette. */
+  roomColors?: RoomColors;
 }
 
 /** Result of the geometry + budget validation step. */
@@ -61,5 +75,35 @@ export interface GenerateDesignResponse {
     model: string;
     generatedAt: string;
     imagesUsed: number;
+  };
+}
+
+export interface DesignSuggestionItem {
+  category: 'layout' | 'orientation' | 'lighting' | 'circulation' | 'color' | 'furniture';
+  priority: 'high' | 'medium' | 'low';
+  title: string;
+  detail: string;
+}
+
+export interface RecommendedAddition {
+  catalogItemId: string;
+  name: string;
+  reason: string;
+}
+
+export interface DesignSuggestionReport {
+  overallScore: number;
+  headline: string;
+  strengths: string[];
+  suggestions: DesignSuggestionItem[];
+  recommendedAdditions: RecommendedAddition[];
+}
+
+export interface SuggestDesignResponse {
+  report: DesignSuggestionReport;
+  geometryIssues: string[];
+  meta: {
+    model: string;
+    generatedAt: string;
   };
 }

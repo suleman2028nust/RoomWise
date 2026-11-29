@@ -11,6 +11,8 @@ const OpeningSchema = z.object({
   offsetFromCorner: z.number().nonnegative(),
   /** Opening width in metres */
   width: z.number().positive(),
+  /** Optional opening height in metres */
+  height: z.number().positive().optional(),
 });
 
 const RoomSchema = z.object({
@@ -18,6 +20,17 @@ const RoomSchema = z.object({
   length: z.number().positive().describe('Room length in metres (z-axis)'),
   height: z.number().positive().describe('Ceiling height in metres'),
   openings: z.array(OpeningSchema).default([]),
+  /** Current wall color (global) so AI knows the existing surface state */
+  wallColor: z.string().optional(),
+  /** Per-wall colors so AI can evolve or complement existing scheme */
+  wallColors: z.object({
+    north: z.string().optional(),
+    south: z.string().optional(),
+    east: z.string().optional(),
+    west: z.string().optional(),
+  }).optional(),
+  /** Current floor color */
+  floorColor: z.string().optional(),
 });
 
 const PreferencesSchema = z.object({
@@ -52,15 +65,57 @@ const ImageSchema = z.object({
   data: z.string().min(1),
 });
 
-// ─── Top-level request schema ─────────────────────────────────────────────────
+const PlacedFurnitureSchema = z.object({
+  id: z.string().min(1),
+  catalogItemId: z.string().min(1),
+  name: z.string().min(1),
+  category: z.string().min(1),
+  position: z.object({
+    x: z.number(),
+    z: z.number(),
+  }),
+  rotationY: z.number(),
+  dimensions: z.object({
+    width: z.number().positive(),
+    depth: z.number().positive(),
+    height: z.number().positive(),
+  }),
+  color: z.string().optional(),
+  price: z.number().nonnegative().optional(),
+});
+
+// ─── Top-level request schemas ────────────────────────────────────────────────
 
 export const GenerateDesignRequestSchema = z.object({
   room: RoomSchema,
   preferences: PreferencesSchema,
   catalogue: z.array(CatalogueItemSchema).min(1),
+  /** Existing furniture already placed by the user (for context-aware editing) */
+  currentFurniture: z.array(PlacedFurnitureSchema).default([]),
+  /**
+   * 'enhance': preserve currentFurniture and only add/modify what the user asked for.
+   * 'replace': design a completely fresh layout from scratch.
+   * 'auto': infer from currentFurniture & brief.
+   */
+  designMode: z.enum(['auto', 'enhance', 'replace']).default('auto'),
   /** Up to 4 optional context images */
   images: z.array(ImageSchema).max(4).default([]),
 });
 
 export type GenerateDesignRequest = z.infer<typeof GenerateDesignRequestSchema>;
 export type CatalogueItem = z.infer<typeof CatalogueItemSchema>;
+
+export const SuggestDesignRequestSchema = z.object({
+  room: RoomSchema,
+  preferences: PreferencesSchema.partial().extend({
+    roomType: z.string().min(1).default('Bedroom'),
+    style: z.string().min(1).default('Warm Minimalist'),
+    brief: z.string().default(''),
+  }),
+  currentFurniture: z.array(PlacedFurnitureSchema).default([]),
+  catalogue: z.array(CatalogueItemSchema).min(1),
+  question: z.string().max(600).optional(),
+});
+
+export type SuggestDesignRequest = z.infer<typeof SuggestDesignRequestSchema>;
+export type PlacedFurnitureInput = z.infer<typeof PlacedFurnitureSchema>;

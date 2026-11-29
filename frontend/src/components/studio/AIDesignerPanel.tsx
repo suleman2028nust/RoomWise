@@ -12,10 +12,9 @@ import {
   Upload,
   X,
   Check,
-  ChevronRight,
-  Info,
-  DollarSign,
-  Palette,
+  MessageSquareText,
+  Lightbulb,
+  Plus,
 } from 'lucide-react';
 
 const ROOM_STYLES = [
@@ -27,10 +26,20 @@ const ROOM_STYLES = [
   'Mid-Century Modern',
 ];
 
-const ROOM_TYPES = ['Bedroom', 'Living room', 'Study / Home Office', 'Kids room'];
+const ROOM_TYPES = ['Bedroom', 'Living room', 'Dining room', 'Study / Home Office'];
+
+const QUICK_SUGGESTION_PROMPTS = [
+  'Review my overall layout',
+  'Check furniture orientation & flow',
+  'What pieces am I missing?',
+  'How can I improve lighting?',
+];
 
 export default function AIDesignerPanel() {
   const {
+    room,
+    openings,
+    furniture,
     preferences,
     setPreferences,
     referenceImages,
@@ -47,14 +56,27 @@ export default function AIDesignerPanel() {
     undoApplyDesign,
     discardProposedDesign,
     previousFurniture,
+    isSuggesting,
+    suggestionError,
+    suggestionReport,
+    suggestionMeta,
+    requestAISuggestions,
+    clearAISuggestions,
+    addFurnitureFromCatalog,
     backendOnline,
     checkBackend,
   } = useRoomStore();
 
+  const [aiMode, setAiMode] = useState<'generate' | 'suggest'>('generate');
+  const [designMode, setDesignMode] = useState<'enhance' | 'replace'>('enhance');
+  const [question, setQuestion] = useState('');
   const [imageError, setImageError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>, purpose: 'room-photo' | 'style-reference') => {
+  const handleFileUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    purpose: 'room-photo' | 'style-reference',
+  ) => {
     setImageError(null);
     const files = e.target.files;
     if (!files || files.length === 0) return;
@@ -74,8 +96,44 @@ export default function AIDesignerPanel() {
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
+  const priorityBadge = (priority: 'high' | 'medium' | 'low') => {
+    if (priority === 'high') return 'bg-red-100 text-red-800 border-red-200';
+    if (priority === 'medium') return 'bg-amber-100 text-amber-800 border-amber-200';
+    return 'bg-emerald-100 text-emerald-800 border-emerald-200';
+  };
+
   return (
-    <div className="flex flex-col h-full overflow-y-auto pr-1 space-y-6 text-[#161513] font-sans">
+    <div className="flex flex-col h-full overflow-y-auto pr-1 space-y-5 text-[#161513] font-sans">
+      {/* Mode Switcher: Generate Layout vs Get Suggestions */}
+      {!isPreviewing && (
+        <div className="grid grid-cols-2 gap-1.5 p-1 bg-[#161513]/8 rounded-xl border border-[#161513]/10 shrink-0">
+          <button
+            type="button"
+            onClick={() => setAiMode('generate')}
+            className={`py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+              aiMode === 'generate'
+                ? 'bg-[#161513] text-[#F4F1EA] shadow-sm'
+                : 'text-[#4A453D] hover:text-[#161513]'
+            }`}
+          >
+            <Sparkles className="w-3.5 h-3.5 text-[#DEC8A8]" />
+            <span>Generate Layout</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setAiMode('suggest')}
+            className={`py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+              aiMode === 'suggest'
+                ? 'bg-[#161513] text-[#F4F1EA] shadow-sm'
+                : 'text-[#4A453D] hover:text-[#161513]'
+            }`}
+          >
+            <Lightbulb className="w-3.5 h-3.5 text-[#B5744C]" />
+            <span>Get Suggestions</span>
+          </button>
+        </div>
+      )}
+
       {/* Backend connection banner if offline */}
       {backendOnline === false && (
         <div className="bg-amber-50 border border-amber-200 text-amber-900 px-4 py-3 rounded-xl text-xs flex items-start gap-2.5">
@@ -96,7 +154,7 @@ export default function AIDesignerPanel() {
         </div>
       )}
 
-      {/* AI Proposal Review Mode (When previewing) */}
+      {/* AI Proposal Review Mode (When previewing generated layout) */}
       <AnimatePresence>
         {isPreviewing && proposedDesign && (
           <motion.div
@@ -113,7 +171,7 @@ export default function AIDesignerPanel() {
                 </span>
               </div>
               <span className="text-[11px] text-white/50 font-mono">
-                {generationMeta?.model || 'Groq'}
+                {generationMeta?.model || 'RoomWise AI'}
               </span>
             </div>
 
@@ -162,7 +220,7 @@ export default function AIDesignerPanel() {
                   {validationReport.passed ? (
                     <>
                       <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                      <span>All 6 layout & geometry checks passed</span>
+                      <span>All layout &amp; geometry checks passed</span>
                     </>
                   ) : (
                     <>
@@ -214,7 +272,7 @@ export default function AIDesignerPanel() {
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
-                  onClick={requestAIDesign}
+                  onClick={() => requestAIDesign(furniture.length > 0 ? designMode : 'replace')}
                   disabled={isGenerating}
                   className="bg-white/10 hover:bg-white/15 text-white py-2 px-3 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                 >
@@ -237,7 +295,7 @@ export default function AIDesignerPanel() {
       </AnimatePresence>
 
       {/* Undo Applied Layout Banner */}
-      {previousFurniture && !isPreviewing && (
+      {previousFurniture && !isPreviewing && aiMode === 'generate' && (
         <div className="bg-[#DEC8A8]/20 border border-[#DEC8A8]/60 p-3 rounded-xl flex items-center justify-between text-xs">
           <div className="flex items-center gap-2 text-[#161513]">
             <CheckCircle2 className="w-4 h-4 text-[#596034]" />
@@ -254,8 +312,8 @@ export default function AIDesignerPanel() {
         </div>
       )}
 
-      {/* Main Generation Form (Visible when not reviewing proposal) */}
-      {(!isPreviewing || !proposedDesign) && (
+      {/* MODE 1: Generate Layout Form */}
+      {(!isPreviewing || !proposedDesign) && aiMode === 'generate' && (
         <div className="space-y-5">
           {/* Room Type Selector */}
           <div>
@@ -309,16 +367,55 @@ export default function AIDesignerPanel() {
             </div>
           </div>
 
+          {/* Context-Aware Mode (only shown when room already has furniture) */}
+          {furniture.length > 0 && (
+            <div>
+              <label className="block text-[11px] font-semibold tracking-wider uppercase text-[#596034] mb-1.5">
+                Existing Furniture ({furniture.length} items)
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDesignMode('enhance')}
+                  className={`py-2 px-2.5 rounded-xl text-xs font-medium text-left border transition-all cursor-pointer ${
+                    designMode === 'enhance'
+                      ? 'bg-[#161513] text-[#F4F1EA] border-[#161513]'
+                      : 'bg-[#F4F1EA] text-[#161513] border-[#161513]/15 hover:border-[#161513]/40'
+                  }`}
+                >
+                  <div className="font-semibold">Keep &amp; Enhance</div>
+                  <div className={`text-[10px] ${designMode === 'enhance' ? 'text-white/70' : 'text-[#4A453D]'}`}>
+                    Only add/edit requested items
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDesignMode('replace')}
+                  className={`py-2 px-2.5 rounded-xl text-xs font-medium text-left border transition-all cursor-pointer ${
+                    designMode === 'replace'
+                      ? 'bg-[#161513] text-[#F4F1EA] border-[#161513]'
+                      : 'bg-[#F4F1EA] text-[#161513] border-[#161513]/15 hover:border-[#161513]/40'
+                  }`}
+                >
+                  <div className="font-semibold">Fresh Redesign</div>
+                  <div className={`text-[10px] ${designMode === 'replace' ? 'text-white/70' : 'text-[#4A453D]'}`}>
+                    Replace all from scratch
+                  </div>
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Design Brief / Instructions */}
           <div>
             <label className="block text-[11px] font-semibold tracking-wider uppercase text-[#596034] mb-2">
-              Design Brief & Preferences
+              Design Brief &amp; Preferences
             </label>
             <textarea
               rows={3}
               value={preferences.brief}
               onChange={(e) => setPreferences({ brief: e.target.value })}
-              placeholder="e.g. A serene master bedroom for two. Keep bedside paths clear, maximize window light, and include a quiet reading corner."
+              placeholder="e.g. A serene living room with a sofa facing the TV, warm lighting, and clear walkways."
               className="w-full text-xs font-sans p-3 rounded-xl border border-[#161513]/20 bg-white/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#B5744C] transition-all leading-relaxed"
             />
           </div>
@@ -333,7 +430,9 @@ export default function AIDesignerPanel() {
                 <input
                   type="number"
                   value={preferences.budget ?? ''}
-                  onChange={(e) => setPreferences({ budget: e.target.value ? Number(e.target.value) : undefined })}
+                  onChange={(e) =>
+                    setPreferences({ budget: e.target.value ? Number(e.target.value) : undefined })
+                  }
                   placeholder="350000"
                   className="w-full text-xs font-mono p-2.5 pl-7 rounded-xl border border-[#161513]/20 bg-white/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#B5744C]"
                 />
@@ -369,7 +468,6 @@ export default function AIDesignerPanel() {
               <span className="text-[10px] text-[#4A453D]">Optional context</span>
             </div>
 
-            {/* Thumbnails */}
             {referenceImages.length > 0 && (
               <div className="flex items-center gap-2 mb-2 flex-wrap">
                 {referenceImages.map((img, idx) => (
@@ -409,9 +507,7 @@ export default function AIDesignerPanel() {
               </label>
             )}
 
-            {imageError && (
-              <p className="text-[11px] text-red-600 mt-1 m-0">{imageError}</p>
-            )}
+            {imageError && <p className="text-[11px] text-red-600 mt-1 m-0">{imageError}</p>}
           </div>
 
           {/* Generation Error Banner */}
@@ -428,7 +524,7 @@ export default function AIDesignerPanel() {
           {/* Primary CTA: Generate AI Design */}
           <button
             type="button"
-            onClick={requestAIDesign}
+            onClick={() => requestAIDesign(furniture.length > 0 ? designMode : 'replace')}
             disabled={isGenerating}
             className={`w-full py-4 px-6 rounded-full font-sans font-medium text-sm transition-all duration-300 flex items-center justify-center gap-2 shadow-lg cursor-pointer ${
               isGenerating
@@ -439,7 +535,7 @@ export default function AIDesignerPanel() {
             {isGenerating ? (
               <>
                 <Sparkles className="w-4 h-4 animate-spin text-[#DEC8A8]" />
-                <span>Arranging with Grok AI…</span>
+                <span>Designing with RoomWise AI…</span>
               </>
             ) : (
               <>
@@ -448,6 +544,191 @@ export default function AIDesignerPanel() {
               </>
             )}
           </button>
+        </div>
+      )}
+
+      {/* MODE 2: Get AI Suggestions for User's Current Room */}
+      {!isPreviewing && aiMode === 'suggest' && (
+        <div className="space-y-4">
+          <div className="bg-white/70 p-3.5 rounded-xl border border-[#161513]/10 space-y-1.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#596034]">
+                Current Room Snapshot
+              </span>
+              <span className="text-[11px] font-mono text-[#4A453D]">
+                {room.width}m × {room.length}m
+              </span>
+            </div>
+            <p className="text-xs text-[#4A453D] m-0">
+              {furniture.length} furniture item{furniture.length === 1 ? '' : 's'} placed ·{' '}
+              {openings.length} opening{openings.length === 1 ? '' : 's'} ({preferences.roomType})
+            </p>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-semibold tracking-wider uppercase text-[#596034] mb-1.5">
+              Ask the AI Designer (Optional)
+            </label>
+            <textarea
+              rows={2}
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              placeholder="e.g. Are my sofa and TV positioned well? How can I improve circulation?"
+              className="w-full text-xs font-sans p-3 rounded-xl border border-[#161513]/20 bg-white/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#B5744C] leading-relaxed"
+            />
+            <div className="flex flex-wrap gap-1.5 mt-2">
+              {QUICK_SUGGESTION_PROMPTS.map((chip) => (
+                <button
+                  key={chip}
+                  type="button"
+                  onClick={() => setQuestion(chip)}
+                  className="text-[11px] px-2.5 py-1 rounded-full bg-white/80 border border-[#161513]/15 hover:border-[#B5744C] text-[#4A453D] hover:text-[#161513] transition-colors cursor-pointer"
+                >
+                  {chip}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {suggestionError && (
+            <div className="bg-red-50 border border-red-200 text-red-900 p-3 rounded-xl text-xs">
+              <div className="font-semibold flex items-center gap-1.5">
+                <AlertTriangle className="w-3.5 h-3.5 text-red-600" />
+                <span>Review Error</span>
+              </div>
+              <p className="m-0 mt-1 text-red-800">{suggestionError}</p>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => requestAISuggestions(question)}
+            disabled={isSuggesting}
+            className={`w-full py-3.5 px-5 rounded-full font-sans font-medium text-sm transition-all flex items-center justify-center gap-2 shadow-md cursor-pointer ${
+              isSuggesting
+                ? 'bg-[#161513]/80 text-[#F4F1EA] cursor-wait'
+                : 'bg-[#161513] text-[#F4F1EA] hover:bg-[#B5744C]'
+            }`}
+          >
+            {isSuggesting ? (
+              <>
+                <Sparkles className="w-4 h-4 animate-spin text-[#DEC8A8]" />
+                <span>Analyzing Your Room…</span>
+              </>
+            ) : (
+              <>
+                <MessageSquareText className="w-4 h-4 text-[#DEC8A8]" />
+                <span>Analyze &amp; Give Suggestions</span>
+              </>
+            )}
+          </button>
+
+          {/* Suggestions Report Output */}
+          {suggestionReport && (
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="space-y-3.5 pt-1"
+            >
+              {/* Score & Headline */}
+              <div className="bg-[#161513] text-[#F4F1EA] p-4 rounded-2xl space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] uppercase tracking-wider text-[#DEC8A8] font-semibold">
+                    Layout Review
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="px-2.5 py-0.5 rounded-full bg-[#B5744C] text-white font-mono text-xs font-bold">
+                      {suggestionReport.overallScore.toFixed(1)} / 10
+                    </span>
+                    <button
+                      type="button"
+                      onClick={clearAISuggestions}
+                      className="text-white/50 hover:text-white cursor-pointer"
+                      title="Clear review"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+                <p className="text-xs text-white/90 m-0 leading-relaxed">{suggestionReport.headline}</p>
+                {suggestionMeta && (
+                  <p className="text-[10px] text-white/45 font-mono m-0">{suggestionMeta.model}</p>
+                )}
+              </div>
+
+              {/* Strengths */}
+              {suggestionReport.strengths.length > 0 && (
+                <div className="bg-emerald-50/80 border border-emerald-200 p-3 rounded-xl space-y-1">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-800 flex items-center gap-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>What&apos;s Working Well</span>
+                  </div>
+                  <ul className="list-disc list-inside text-xs text-emerald-900 space-y-1 m-0">
+                    {suggestionReport.strengths.map((s, idx) => (
+                      <li key={idx} className="leading-snug">
+                        {s}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {/* Actionable Suggestions */}
+              {suggestionReport.suggestions.length > 0 && (
+                <div className="space-y-2">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-[#596034]">
+                    Suggestions ({suggestionReport.suggestions.length})
+                  </div>
+                  {suggestionReport.suggestions.map((item, idx) => (
+                    <div
+                      key={idx}
+                      className="bg-white/85 p-3 rounded-xl border border-[#161513]/10 space-y-1"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-[#161513]">{item.title}</span>
+                        <span
+                          className={`text-[10px] uppercase font-semibold px-2 py-0.5 rounded-full border shrink-0 ${priorityBadge(
+                            item.priority,
+                          )}`}
+                        >
+                          {item.priority}
+                        </span>
+                      </div>
+                      <p className="text-xs text-[#4A453D] m-0 leading-relaxed">{item.detail}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Recommended Catalog Additions */}
+              {suggestionReport.recommendedAdditions.length > 0 && (
+                <div className="space-y-2">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-[#596034]">
+                    Recommended Pieces to Add
+                  </div>
+                  {suggestionReport.recommendedAdditions.map((rec, idx) => (
+                    <div
+                      key={idx}
+                      className="bg-white/85 p-3 rounded-xl border border-[#161513]/10 flex items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold text-[#161513] truncate">{rec.name}</div>
+                        <p className="text-[11px] text-[#4A453D] m-0 leading-snug">{rec.reason}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => addFurnitureFromCatalog(rec.catalogItemId)}
+                        className="shrink-0 px-2.5 py-1.5 rounded-lg bg-[#161513] hover:bg-[#B5744C] text-[#F4F1EA] text-xs font-medium flex items-center gap-1 cursor-pointer transition-colors"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Add</span>
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </motion.div>
+          )}
         </div>
       )}
     </div>

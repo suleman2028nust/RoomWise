@@ -242,9 +242,12 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
 
   const wallOpacity = 1 - se * 0.95;
 
-  const floorFill = room.floorColor || '#E8DFC8';
+  const previewRoomColors =
+    isPreviewing && proposedDesign && !compareWithOriginal ? proposedDesign.roomColors : undefined;
+
+  const floorFill = previewRoomColors?.floor || room.floorColor || '#E8DFC8';
   const getWallFill = (wall: WallOrientation) => {
-    const custom = room.wallColors?.[wall] || room.wallColor;
+    const custom = previewRoomColors?.walls?.[wall] || room.wallColors?.[wall] || room.wallColor;
     if (custom) {
       return wall === 'west' || wall === 'east' ? shadeHex(custom, 0.91) : custom;
     }

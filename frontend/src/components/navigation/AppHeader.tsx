@@ -39,6 +39,7 @@ export default function AppHeader({ className = '', transparentOnTop = false }: 
 
   const {
     backendOnline,
+    backendProvider,
     checkBackend,
     settings,
   } = useRoomStore();
@@ -98,7 +99,13 @@ export default function AppHeader({ className = '', transparentOnTop = false }: 
                   backendOnline ? 'bg-emerald-500' : 'bg-amber-500'
                 }`}
               />
-              <span>{backendOnline ? 'Groq AI Ready' : 'Local Engine'}</span>
+              <span>
+                {backendOnline
+                  ? backendProvider === 'groq'
+                    ? 'Groq AI Ready'
+                    : 'AI Engine Ready'
+                  : 'Local Engine'}
+              </span>
             </div>
           </div>
 
