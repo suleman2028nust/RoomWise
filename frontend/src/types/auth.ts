@@ -16,6 +16,8 @@ export interface AuthState {
   login: (username: string, password: string) => { success: boolean; error?: string };
   signup: (username: string, password: string) => { success: boolean; error?: string };
   logout: () => void;
+  updateProfile: (updates: { displayName?: string }) => void;
+  changePassword: (currentPassword: string, newPassword: string) => { success: boolean; error?: string };
   openAuthModal: (mode?: 'login' | 'signup') => void;
   closeAuthModal: () => void;
 }

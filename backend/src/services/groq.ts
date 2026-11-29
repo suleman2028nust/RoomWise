@@ -1,67 +1,155 @@
 /**
  * Groq service (groq.com) – ultra-fast inference using LPU.
  *
- * Uses Groq's OpenAI-compatible API endpoint (https://api.groq.com/openai/v1).
- *
- * Prompt instructions enforce:
- *  - Use only catalogue IDs supplied in the request.
- *  - Return metre coordinates relative to the room's SW/floor origin.
- *  - Return rotationY in radians.
- *  - Return valid JSON matching the expected schema.
- *
- * Resilience features:
- *  - AbortController timeout protection
- *  - Robust JSON un-fencing and sanitization
- *  - Validation of catalogue IDs and room boundary clamping
- *  - Automatic switch to deterministic fallback engine on failure
+ * Coordinate & Rotation Convention (matches RoomViewport.tsx):
+ *  - Origin (0, 0) = South-West floor corner
+ *  - +x = East (0 .. roomWidth), +z = North (0 .. roomLength)
+ *  - South wall: z = 0 | North wall: z = roomLength
+ *  - West wall:  x = 0 | East wall:  x = roomWidth
+ *  - Every furniture piece has its BACK at local -z and FRONT at local +z:
+ *      rotationY = 0          -> back against South wall (z=0),         front faces North (+z)
+ *      rotationY = 3.1416     -> back against North wall (z=roomLength),front faces South (-z)
+ *      rotationY = -1.5708    -> back against West wall  (x=0),         front faces East  (+x)
+ *      rotationY = 1.5708     -> back against East wall  (x=roomWidth), front faces West  (-x)
  */
 
 import OpenAI from 'openai';
 import { config } from '../config.js';
-import type { GenerateDesignRequest, CatalogueItem } from '../schemas.js';
-import type { Design, FurnitureInstance, PaletteSwatch } from '../types.js';
-import { generateFallbackDesign } from './fallback.js';
+import type { GenerateDesignRequest, SuggestDesignRequest, CatalogueItem } from '../schemas.js';
+import type {
+  Design,
+  DesignSuggestionItem,
+  DesignSuggestionReport,
+  FurnitureInstance,
+  PaletteSwatch,
+  RecommendedAddition,
+} from '../types.js';
+import { generateFallbackDesign, generateFallbackSuggestions } from './fallback.js';
+import { validateGeometry, type OpeningDef } from '../geometry.js';
+import {
+  buildDesignSystemInstruction,
+  buildDesignUserPrompt,
+  buildSuggestPrompts,
+} from './designStandards.js';
 import { v4 as uuidv4 } from 'uuid';
 
-// ─── Prompt builder ───────────────────────────────────────────────────────────
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+function clampRotatedToRoom(
+  x: number,
+  z: number,
+  width: number,
+  depth: number,
+  rotationY: number,
+  roomWidth: number,
+  roomLength: number,
+  padding = 0.04,
+): { x: number; z: number } {
+  const cos = Math.abs(Math.cos(rotationY));
+  const sin = Math.abs(Math.sin(rotationY));
+  const effHalfW = (width * cos + depth * sin) / 2;
+  const effHalfD = (width * sin + depth * cos) / 2;
+
+  const clampedX =
+    effHalfW * 2 + padding * 2 >= roomWidth
+      ? roomWidth / 2
+      : Math.max(effHalfW + padding, Math.min(roomWidth - effHalfW - padding, x));
+  const clampedZ =
+    effHalfD * 2 + padding * 2 >= roomLength
+      ? roomLength / 2
+      : Math.max(effHalfD + padding, Math.min(roomLength - effHalfD - padding, z));
+
+  return {
+    x: Number(clampedX.toFixed(2)),
+    z: Number(clampedZ.toFixed(2)),
+  };
+}
+
+function describeOpeningZone(
+  o: { type: string; wall: string; offsetFromCorner: number; width: number },
+  roomWidth: number,
+  roomLength: number,
+): string {
+  const buf = o.type === 'door' ? 0.95 : o.type === 'window' ? 0.45 : 0.6;
+  const start = o.offsetFromCorner.toFixed(2);
+  const end = (o.offsetFromCorner + o.width).toFixed(2);
+
+  if (o.wall === 'south') {
+    return `${o.type} on SOUTH wall (z=0): x=[${start}m..${end}m], keep z=[0..${buf}m] clear`;
+  }
+  if (o.wall === 'north') {
+    return `${o.type} on NORTH wall (z=${roomLength}m): x=[${start}m..${end}m], keep z=[${(roomLength - buf).toFixed(2)}..${roomLength}m] clear`;
+  }
+  if (o.wall === 'west') {
+    return `${o.type} on WEST wall (x=0): z=[${start}m..${end}m], keep x=[0..${buf}m] clear`;
+  }
+  return `${o.type} on EAST wall (x=${roomWidth}m): z=[${start}m..${end}m], keep x=[${(roomWidth - buf).toFixed(2)}..${roomWidth}m] clear`;
+}
+
+function formatRotationLabel(rad: number): string {
+  const norm = ((rad % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+  const deg = Math.round((norm * 180) / Math.PI);
+  if (deg < 23 || deg >= 338) return '0° (facing North +z, back to South)';
+  if (deg >= 68 && deg < 113) return '90° (facing West -x, back to East)';
+  if (deg >= 158 && deg < 203) return '180° (facing South -z, back to North)';
+  if (deg >= 248 && deg < 293) return '270° (facing East +x, back to West)';
+  return `${deg}°`;
+}
+
+// ─── Prompt builders ──────────────────────────────────────────────────────────
 
 function buildSystemInstruction(): string {
-  return `You are an expert interior designer assistant for the RoomWise application.
-Your task is to propose furniture layouts and design styles for a room.
+  return `You are an expert architectural interior designer for the RoomWise application.
+Your task is to propose realistic, well-oriented, collision-free furniture layouts and color palettes.
 
-COORDINATE SYSTEM:
-- Room origin is the south-west floor corner (0,0).
-- x-axis runs along room WIDTH (east direction, 0 to roomWidth).
-- z-axis runs along room LENGTH (north direction, 0 to roomLength).
-- y-axis is up (ceiling). You do NOT set y; the frontend handles it.
-- position in your response is the footprint CENTRE in metres: { "x": number, "z": number }.
-- rotationY is in RADIANS (0 = default orientation, π/2 ≈ 1.5708 = 90° clockwise).
+COORDINATE SYSTEM (strictly in metres):
+- Origin (0, 0) is the South-West floor corner.
+- x-axis = East (0 to roomWidth). West wall is x=0; East wall is x=roomWidth.
+- z-axis = North (0 to roomLength). South wall is z=0; North wall is z=roomLength.
+- position is the footprint CENTRE in metres: { "x": number, "z": number }.
 
-STRICT RULES:
-1. Only use catalogue item IDs from the provided catalogue. Never invent new IDs.
-2. Keep all furniture footprints fully inside the room boundaries [0, roomWidth] × [0, roomLength].
-3. Avoid furniture footprints overlapping each other.
-4. Respect door and window openings – leave at least 0.9 m clearance in front of doors.
-5. Respect maxFurnitureItems if specified.
-6. Use realistic dimensions from the catalogue; do not resize items unless isResizable=true.
-7. If budget is provided, try to stay within it; flag overruns in designNotes.
+FURNITURE ORIENTATION CONVENTION (CRITICAL — READ CAREFULLY):
+- Every furniture piece in the catalogue has its BACK at local -z (headboard, sofa backrest, chair backrest, wardrobe/TV back) and its FRONT at local +z (seat front, TV screen, drawer fronts).
+- Use these EXACT rotationY values (in radians):
+  * rotationY = 0        -> BACK against SOUTH wall (z=0),        FRONT faces NORTH (+z)
+  * rotationY = 3.1416   -> BACK against NORTH wall (z=roomLength),FRONT faces SOUTH (-z)
+  * rotationY = -1.5708  -> BACK against WEST wall  (x=0),        FRONT faces EAST  (+x)
+  * rotationY = 1.5708   -> BACK against EAST wall  (x=roomWidth), FRONT faces WEST  (-x)
+- IMPORTANT FOR ROTATED DIMENSIONS:
+  * At rotationY = 0 or 3.1416: item spans 'width' along x and 'depth' along z.
+    Example against North wall (z=roomLength): z = roomLength - depth/2 - 0.06, rotationY = 3.1416.
+  * At rotationY = ±1.5708: item spans 'depth' along x and 'width' along z!
+    Example against West wall (x=0): x = depth/2 + 0.06, rotationY = -1.5708.
+    Example against East wall (x=roomWidth): x = roomWidth - depth/2 - 0.06, rotationY = 1.5708.
 
-OUTPUT FORMAT: Respond ONLY with a valid JSON object matching exactly this schema:
+INTERIOR DESIGN SPATIAL RULES:
+1. Only use catalogue item IDs from the provided catalogue. Never invent IDs.
+2. Keep all furniture footprints strictly inside [0, roomWidth] × [0, roomLength].
+3. Avoid overlapping furniture (only rugs sit flat under other items).
+4. Respect ALL door clearance zones (leave >= 0.95m clear in front of every door).
+5. Never place tall items (height >= 1.5m) or bed headboards in front of windows.
+6. Orient items naturally:
+   - Beds: headboard flush against a solid wall (e.g. if North wall, rotationY=3.1416; if West wall, rotationY=-1.5708). Nightstands flank the bed with the same rotationY.
+   - Sofas & TV Consoles: face each other! Coffee table sits ~0.45m in front of the sofa.
+   - Desks & Desk Chairs: desk back near wall or facing room; chair sits on the front side of the desk facing INTO the desk (opposite rotationY of desk).
+   - Dining Chairs: sit around the dining table facing INWARD toward the table center.
+   - Wardrobes, Dressers, Bookshelves, Sideboards: backs flush against a wall, fronts facing INTO the room.
+7. Respect maxFurnitureItems and budget if provided.
+
+OUTPUT FORMAT: Respond ONLY with valid JSON matching:
 {
   "styleName": "string",
-  "summary": "string – 1-2 sentences describing the overall design",
+  "summary": "string (1-2 sentences)",
   "palette": [{ "name": "string", "hex": "#RRGGBB" }],
   "furniture": [
     {
-      "catalogItemId": "string – must match a catalogue id",
+      "catalogItemId": "string",
       "name": "string",
       "category": "string",
       "position": { "x": number, "z": number },
       "rotationY": number,
       "dimensions": { "width": number, "depth": number, "height": number },
-      "modelPath": "string or omit",
       "color": "#RRGGBB or omit",
-      "price": number_or_omit,
       "isResizable": false
     }
   ],
@@ -76,37 +164,37 @@ function buildUserPrompt(req: GenerateDesignRequest): string {
     .map(
       (item: CatalogueItem) =>
         `  - id: "${item.id}" | ${item.name} (${item.category}) | ` +
-        `${item.dimensions.width}m × ${item.dimensions.depth}m × ${item.dimensions.height}m` +
+        `W=${item.dimensions.width}m × D=${item.dimensions.depth}m × H=${item.dimensions.height}m` +
         (item.price !== undefined ? ` | price: ${item.price}` : '') +
         (item.defaultColor ? ` | defaultColor: ${item.defaultColor}` : '') +
-        (item.modelPath ? ` | modelPath: ${item.modelPath}` : '') +
         (item.isResizable ? ' | resizable' : ''),
     )
     .join('\n');
 
   const openingsText =
     room.openings.length === 0
-      ? 'None specified.'
-      : room.openings
-          .map(
-            (o) =>
-              `${o.type} on ${o.wall} wall at +${o.offsetFromCorner}m from SW corner, width ${o.width}m`,
-          )
-          .join('\n  ');
+      ? 'None specified (all 4 walls are solid).'
+      : room.openings.map((o) => `  - ${describeOpeningZone(o, room.width, room.length)}`).join('\n');
+
+  const walls = ['north', 'south', 'west', 'east'] as const;
+  const solidWalls = walls.filter((w) => !room.openings.some((o) => o.wall === w));
+  const doorWalls = walls.filter((w) => room.openings.some((o) => o.wall === w && o.type === 'door'));
 
   const imageContext =
     images.length > 0
-      ? `\nUSER REFERENCE IMAGES PROVIDED (${images.length} images):\n` +
-        images.map((img, idx) => `  - Image ${idx + 1}: ${img.purpose} (${img.mimeType})`).join('\n') +
-        '\nIncorporate the inferred mood, warm materials, and aesthetic direction into your styleName, color palette, and layout notes.'
+      ? `\nUSER REFERENCE IMAGES (${images.length}):\n` +
+        images.map((img, idx) => `  - Image ${idx + 1}: ${img.purpose}`).join('\n') +
+        '\nReflect this mood and material warmth in your palette and notes.'
       : '';
 
-  return `ROOM:
-  Width: ${room.width}m (x-axis)
-  Length: ${room.length}m (z-axis)
-  Height: ${room.height}m
-  Openings:
-  ${openingsText}
+  return `ROOM DIMENSIONS:
+  Width (x-axis): ${room.width}m (0 to ${room.width})
+  Length (z-axis): ${room.length}m (0 to ${room.length})
+  Ceiling Height: ${room.height}m
+  Solid unobstructed walls: ${solidWalls.length > 0 ? solidWalls.join(', ') : 'none'}
+  Walls with doors (keep clear): ${doorWalls.length > 0 ? doorWalls.join(', ') : 'none'}
+  Openings & Clearance Zones:
+${openingsText}
 
 DESIGN PREFERENCES:
   Room type: ${preferences.roomType}
@@ -119,10 +207,41 @@ ${imageContext}
 AVAILABLE CATALOGUE (use ONLY these IDs):
 ${catalogueText}
 
-Generate a complete furniture layout and colour palette following the system instructions.`;
+Generate a complete, properly oriented, collision-free furniture layout and color palette.`;
 }
 
-// ─── Response parser & validator ─────────────────────────────────────────────
+// ─── Response parser & geometry auto-repair ───────────────────────────────────
+
+const HEX_RE = /^#[0-9A-Fa-f]{6}$/;
+function safeHex(v: unknown): string | undefined {
+  return typeof v === 'string' && HEX_RE.test(v) ? v : undefined;
+}
+
+function parseRoomColors(
+  raw: RawDesign['roomColors'],
+): import('../types.js').RoomColors | undefined {
+  if (!raw) return undefined;
+  const walls: import('../types.js').RoomColors['walls'] = {};
+  if (raw.walls) {
+    for (const side of ['north', 'south', 'east', 'west'] as const) {
+      const h = safeHex(raw.walls[side]);
+      if (h) walls[side] = h;
+    }
+  }
+  const result: import('../types.js').RoomColors = {};
+  if (Object.keys(walls).length > 0) result.walls = walls;
+  if (typeof raw.wallTexture === 'string' && WALL_TEXTURES.has(raw.wallTexture)) {
+    result.wallTexture = raw.wallTexture as import('../types.js').WallTextureType;
+  }
+  const floor = safeHex(raw.floor);
+  if (floor) result.floor = floor;
+  if (typeof raw.floorMaterial === 'string' && FLOOR_MATERIALS.has(raw.floorMaterial)) {
+    result.floorMaterial = raw.floorMaterial as import('../types.js').FloorMaterialType;
+  }
+  const ceiling = safeHex(raw.ceiling);
+  if (ceiling) result.ceiling = ceiling;
+  return Object.keys(result).length > 0 ? result : undefined;
+}
 
 interface RawFurnitureItem {
   catalogItemId?: string;
@@ -137,30 +256,146 @@ interface RawFurnitureItem {
   isResizable?: boolean;
 }
 
+const WALL_TEXTURES = new Set(['solid', 'slats', 'wainscoting', 'geometric', 'botanical', 'brick']);
+const FLOOR_MATERIALS = new Set(['solid', 'hardwood', 'herringbone', 'tile', 'terrazzo', 'marble']);
+
 interface RawDesign {
   styleName?: string;
   summary?: string;
   palette?: Array<{ name?: string; hex?: string }>;
   furniture?: RawFurnitureItem[];
   designNotes?: string[];
+  roomColors?: {
+    walls?: { north?: string; south?: string; east?: string; west?: string };
+    wallTexture?: string;
+    floor?: string;
+    floorMaterial?: string;
+    ceiling?: string;
+  };
 }
 
 function extractJsonString(raw: string): string {
-  // Strip markdown code fences if present
   let text = raw.trim();
   const fenceMatch = text.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
   if (fenceMatch && fenceMatch[1]) {
     text = fenceMatch[1].trim();
   }
-
-  // Find opening brace and matching closing brace if extra text exists
   const firstBrace = text.indexOf('{');
   const lastBrace = text.lastIndexOf('}');
   if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
     text = text.slice(firstBrace, lastBrace + 1);
   }
-
   return text;
+}
+
+/**
+ * If an AI-placed item overlaps another item or violates room/door/window rules,
+ * nudge it across a local spiral search to find the nearest valid spot.
+ */
+function repairFurniturePlacements(
+  items: FurnitureInstance[],
+  roomWidth: number,
+  roomLength: number,
+  openings: OpeningDef[],
+): FurnitureInstance[] {
+  const accepted: FurnitureInstance[] = [];
+  const isRug = (f: FurnitureInstance) =>
+    f.catalogItemId.includes('rug') || (f.category === 'decor' && f.catalogItemId.includes('mat'));
+
+  const isSpotValid = (candidate: FurnitureInstance): boolean => {
+    const testList = [...accepted, candidate];
+    const report = validateGeometry(
+      testList.map((f) => ({
+        id: f.id,
+        catalogItemId: f.catalogItemId,
+        name: f.name,
+        category: f.category,
+        position: f.position,
+        rotationY: f.rotationY,
+        dimensions: f.dimensions,
+      })),
+      { width: roomWidth, length: roomLength, openings },
+    );
+    return !report.issues.some((iss) => iss.ids.includes(candidate.id));
+  };
+
+  for (const item of items) {
+    if (isRug(item)) {
+      accepted.push(item);
+      continue;
+    }
+
+    if (isSpotValid(item)) {
+      accepted.push(item);
+      continue;
+    }
+
+    // Try nudging in small increments around the AI's proposed spot
+    let placed: FurnitureInstance | null = null;
+    const radii = [0.2, 0.4, 0.65, 0.95, 1.3];
+    const dirs = [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+      [0.7, 0.7],
+      [-0.7, 0.7],
+      [0.7, -0.7],
+      [-0.7, -0.7],
+    ];
+
+    outer: for (const r of radii) {
+      for (const [dx, dz] of dirs) {
+        const clamped = clampRotatedToRoom(
+          item.position.x + dx * r,
+          item.position.z + dz * r,
+          item.dimensions.width,
+          item.dimensions.depth,
+          item.rotationY,
+          roomWidth,
+          roomLength,
+        );
+        const candidate: FurnitureInstance = { ...item, position: clamped };
+        if (isSpotValid(candidate)) {
+          placed = candidate;
+          break outer;
+        }
+      }
+    }
+
+    if (placed) {
+      accepted.push(placed);
+      continue;
+    }
+
+    // Coarse room-wide grid search so valid furniture is not silently dropped in tight rooms
+    let gridPlaced: FurnitureInstance | null = null;
+    outerGrid: for (let gx = 0.4; gx <= roomWidth - 0.4; gx += 0.45) {
+      for (let gz = 0.4; gz <= roomLength - 0.4; gz += 0.45) {
+        const clamped = clampRotatedToRoom(
+          gx,
+          gz,
+          item.dimensions.width,
+          item.dimensions.depth,
+          item.rotationY,
+          roomWidth,
+          roomLength,
+        );
+        const candidate: FurnitureInstance = { ...item, position: clamped };
+        if (isSpotValid(candidate)) {
+          gridPlaced = candidate;
+          break outerGrid;
+        }
+      }
+    }
+
+    if (gridPlaced) {
+      accepted.push(gridPlaced);
+    }
+  }
+
+  // Never return empty if AI returned something
+  return accepted.length > 0 ? accepted : items;
 }
 
 export function parseGroqResponse(
@@ -168,6 +403,7 @@ export function parseGroqResponse(
   catalogue: CatalogueItem[],
   roomWidth: number,
   roomLength: number,
+  openings: OpeningDef[] = [],
 ): Design {
   const jsonStr = extractJsonString(raw);
 
@@ -180,23 +416,41 @@ export function parseGroqResponse(
 
   const catalogueMap = new Map(catalogue.map((c) => [c.id, c]));
 
-  const furniture: FurnitureInstance[] = (parsed.furniture ?? []).flatMap(
+  const rawFurniture: FurnitureInstance[] = (parsed.furniture ?? []).flatMap(
     (item: RawFurnitureItem): FurnitureInstance[] => {
       if (!item.catalogItemId) return [];
       const tmpl = catalogueMap.get(item.catalogItemId);
-      if (!tmpl) {
-        // Discard hallucinated IDs not in catalogue
-        return [];
+      if (!tmpl) return [];
+
+      let rotY =
+        typeof item.rotationY === 'number' && Number.isFinite(item.rotationY) ? item.rotationY : 0;
+      // Snap near-cardinal rotations to exact canonical radians so wall-aligned items sit square
+      const canonicalRots = [0, Math.PI / 2, -Math.PI / 2, Math.PI, -Math.PI];
+      for (const c of canonicalRots) {
+        if (Math.abs(rotY - c) < 0.12) {
+          rotY = c === -Math.PI ? Math.PI : c;
+          break;
+        }
       }
 
-      // Clamp coordinates to room boundaries
-      const rawX = typeof item.position?.x === 'number' && Number.isFinite(item.position.x) ? item.position.x : roomWidth / 2;
-      const rawZ = typeof item.position?.z === 'number' && Number.isFinite(item.position.z) ? item.position.z : roomLength / 2;
+      let w = tmpl.isResizable && item.dimensions?.width ? item.dimensions.width : tmpl.dimensions.width;
+      let d = tmpl.isResizable && item.dimensions?.depth ? item.dimensions.depth : tmpl.dimensions.depth;
 
-      const halfW = (tmpl.dimensions.width || 1) / 2;
-      const halfD = (tmpl.dimensions.depth || 1) / 2;
-      const clampedX = Math.max(halfW + 0.05, Math.min(roomWidth - halfW - 0.05, rawX));
-      const clampedZ = Math.max(halfD + 0.05, Math.min(roomLength - halfD - 0.05, rawZ));
+      // Ensure resizable items (e.g. rugs) never exceed the room's physical dimensions
+      if (tmpl.isResizable) {
+        const isRotated90 = Math.abs(Math.sin(rotY)) > 0.7;
+        const maxAlongW = Math.max(0.8, (isRotated90 ? roomLength : roomWidth) - 0.3);
+        const maxAlongD = Math.max(0.8, (isRotated90 ? roomWidth : roomLength) - 0.3);
+        w = Number(Math.min(w, maxAlongW).toFixed(2));
+        d = Number(Math.min(d, maxAlongD).toFixed(2));
+      }
+
+      const rawX =
+        typeof item.position?.x === 'number' && Number.isFinite(item.position.x) ? item.position.x : roomWidth / 2;
+      const rawZ =
+        typeof item.position?.z === 'number' && Number.isFinite(item.position.z) ? item.position.z : roomLength / 2;
+
+      const clamped = clampRotatedToRoom(rawX, rawZ, w, d, rotY, roomWidth, roomLength);
 
       return [
         {
@@ -204,24 +458,23 @@ export function parseGroqResponse(
           catalogItemId: tmpl.id,
           name: item.name ?? tmpl.name,
           category: tmpl.category,
-          position: {
-            x: Number(clampedX.toFixed(2)),
-            z: Number(clampedZ.toFixed(2)),
-          },
-          rotationY: typeof item.rotationY === 'number' && Number.isFinite(item.rotationY) ? item.rotationY : 0,
+          position: clamped,
+          rotationY: Number(rotY.toFixed(4)),
           dimensions: {
-            width: tmpl.isResizable && item.dimensions?.width ? item.dimensions.width : tmpl.dimensions.width,
-            depth: tmpl.isResizable && item.dimensions?.depth ? item.dimensions.depth : tmpl.dimensions.depth,
+            width: w,
+            depth: d,
             height: tmpl.dimensions.height,
           },
           modelPath: item.modelPath ?? tmpl.modelPath,
-          color: item.color ?? tmpl.defaultColor,
+          color: item.color && /^#[0-9A-Fa-f]{6}$/.test(item.color) ? item.color : tmpl.defaultColor,
           price: tmpl.price,
           isResizable: tmpl.isResizable ?? false,
         },
       ];
     },
   );
+
+  const furniture = repairFurniturePlacements(rawFurniture, roomWidth, roomLength, openings);
 
   const palette: PaletteSwatch[] = (parsed.palette ?? []).map((s) => ({
     name: s.name ?? 'Custom Accent',
@@ -243,10 +496,11 @@ export function parseGroqResponse(
     palette,
     furniture,
     designNotes: Array.isArray(parsed.designNotes) ? parsed.designNotes : [],
+    roomColors: parseRoomColors(parsed.roomColors),
   };
 }
 
-// ─── Public API ───────────────────────────────────────────────────────────────
+// ─── Public API: Generate Design ──────────────────────────────────────────────
 
 export interface GroqCallResult {
   design: Design;
@@ -268,32 +522,53 @@ export async function generateDesign(req: GenerateDesignRequest): Promise<GroqCa
     timeout: config.aiTimeoutMs,
   });
 
-  const promptText = buildUserPrompt(req);
+  const messages = [
+    { role: 'system' as const, content: buildDesignSystemInstruction() },
+    { role: 'user' as const, content: buildDesignUserPrompt(req) },
+  ];
+
+  const reasoningOpt = model.includes('gpt-oss') ? { reasoning_effort: 'low' as const } : {};
 
   try {
-    const response = await client.chat.completions.create({
-      model,
-      messages: [
-        {
-          role: 'system',
-          content: buildSystemInstruction(),
-        },
-        {
-          role: 'user',
-          content: promptText,
-        },
-      ],
-      temperature: 0.6,
-      max_tokens: 4096,
-      response_format: { type: 'json_object' },
-    });
+    let response;
+    try {
+      response = await client.chat.completions.create({
+        model,
+        messages,
+        temperature: 0.4,
+        max_tokens: 2600,
+        response_format: { type: 'json_object' },
+        ...reasoningOpt,
+      });
+    } catch (jsonModeErr) {
+      const msg = jsonModeErr instanceof Error ? jsonModeErr.message : String(jsonModeErr);
+      // If Groq's strict json_object validator rejects (400), retry once in plain text mode and extract JSON locally
+      if (msg.includes('400') || msg.toLowerCase().includes('validate json')) {
+        console.warn('[GroqService] json_object validation failed (400), retrying without response_format...');
+        response = await client.chat.completions.create({
+          model,
+          messages,
+          temperature: 0.4,
+          max_tokens: 2600,
+          ...reasoningOpt,
+        });
+      } else {
+        throw jsonModeErr;
+      }
+    }
 
     const rawText = response.choices[0]?.message?.content ?? '';
-    const design = parseGroqResponse(rawText, req.catalogue, req.room.width, req.room.length);
+    const design = parseGroqResponse(
+      rawText,
+      req.catalogue,
+      req.room.width,
+      req.room.length,
+      req.room.openings as OpeningDef[],
+    );
 
     if (req.images.length > 0) {
       design.designNotes.push(
-        `Layout informed by ${req.images.length} contextual reference image(s). Note: Visual mood guidance applied to color palette and material hierarchy.`,
+        `Layout informed by ${req.images.length} reference image(s).`,
       );
     }
 
@@ -303,11 +578,105 @@ export async function generateDesign(req: GenerateDesignRequest): Promise<GroqCa
       model,
     };
   } catch (err) {
-    console.warn('[GroqService] AI inference failed or timed out, executing deterministic fallback:', err instanceof Error ? err.message : err);
+    console.warn('[GroqService] AI inference failed, executing deterministic fallback:', err instanceof Error ? err.message : err);
     const fallbackResult = generateFallbackDesign(req);
     fallbackResult.design.designNotes.push(
-      `Notice: Generated using RoomWise fallback layout engine because AI inference was unavailable (${err instanceof Error ? err.message : 'timeout or network failure'}).`,
+      `Note: Generated with RoomWise deterministic engine (${err instanceof Error ? err.message : 'AI unavailable'}).`,
     );
     return fallbackResult;
+  }
+}
+
+// ─── Public API: Suggest Improvements for User's Room ─────────────────────────
+
+export function parseSuggestionJson(
+  rawText: string,
+  catalogue: CatalogueItem[],
+): DesignSuggestionReport {
+  const parsed = JSON.parse(extractJsonString(rawText)) as Partial<DesignSuggestionReport>;
+  const catMap = new Map(catalogue.map((c) => [c.id, c]));
+
+  const validCategories = new Set(['layout', 'orientation', 'lighting', 'circulation', 'color', 'furniture']);
+  const validPriorities = new Set(['high', 'medium', 'low']);
+
+  const suggestions: DesignSuggestionItem[] = Array.isArray(parsed.suggestions)
+    ? parsed.suggestions.map((s) => ({
+        category: (validCategories.has(s.category) ? s.category : 'layout') as DesignSuggestionItem['category'],
+        priority: (validPriorities.has(s.priority) ? s.priority : 'medium') as DesignSuggestionItem['priority'],
+        title: s.title || 'Layout suggestion',
+        detail: s.detail || '',
+      }))
+    : [];
+
+  const recommendedAdditions: RecommendedAddition[] = Array.isArray(parsed.recommendedAdditions)
+    ? parsed.recommendedAdditions
+        .filter((a) => a.catalogItemId && catMap.has(a.catalogItemId))
+        .slice(0, 4)
+        .map((a) => ({
+          catalogItemId: a.catalogItemId,
+          name: a.name || catMap.get(a.catalogItemId)!.name,
+          reason: a.reason || 'Complements your current layout.',
+        }))
+    : [];
+
+  return {
+    overallScore:
+      typeof parsed.overallScore === 'number'
+        ? Math.max(1, Math.min(10, Number(parsed.overallScore.toFixed(1))))
+        : 7.5,
+    headline: parsed.headline || 'Here is an architectural review of your current room.',
+    strengths: Array.isArray(parsed.strengths) ? parsed.strengths : [],
+    suggestions,
+    recommendedAdditions,
+  };
+}
+
+export async function suggestDesignImprovements(
+  req: SuggestDesignRequest,
+  geometryIssues: string[],
+): Promise<{ report: DesignSuggestionReport; model: string }> {
+  const model = config.groqModel;
+
+  if (!config.groqApiKey || config.groqApiKey.trim() === '' || config.groqApiKey === 'your_groq_api_key_here') {
+    return {
+      report: generateFallbackSuggestions(req, geometryIssues),
+      model: 'RoomWise Spatial Critic',
+    };
+  }
+
+  const client = new OpenAI({
+    apiKey: config.groqApiKey,
+    baseURL: config.groqBaseUrl,
+    timeout: config.aiTimeoutMs,
+  });
+
+  const { systemPrompt, userPrompt } = buildSuggestPrompts(req, geometryIssues);
+
+  const reasoningOpt = model.includes('gpt-oss') ? { reasoning_effort: 'low' as const } : {};
+
+  try {
+    const response = await client.chat.completions.create({
+      model,
+      messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: userPrompt },
+      ],
+      temperature: 0.45,
+      max_tokens: 2048,
+      response_format: { type: 'json_object' },
+      ...reasoningOpt,
+    });
+
+    const rawText = response.choices[0]?.message?.content ?? '';
+    return {
+      report: parseSuggestionJson(rawText, req.catalogue),
+      model,
+    };
+  } catch (err) {
+    console.warn('[GroqService] Suggestion inference failed, using fallback critic:', err instanceof Error ? err.message : err);
+    return {
+      report: generateFallbackSuggestions(req, geometryIssues),
+      model: 'RoomWise Spatial Critic',
+    };
   }
 }

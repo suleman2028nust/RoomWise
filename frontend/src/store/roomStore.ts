@@ -12,9 +12,10 @@ import {
   ActivityItem,
   AppSettings,
   DesignConcept,
+  DesignSuggestionReport,
 } from '@/types/roomwise';
 import { FURNITURE_CATALOG } from '@/data/furnitureCatalog';
-import { generateAIDesign, checkBackendHealth } from '@/lib/roomwiseApi';
+import { generateAIDesign, suggestAIDesign, checkBackendHealth } from '@/lib/roomwiseApi';
 
 export interface RoomState {
   // Studio UI state
@@ -22,6 +23,7 @@ export interface RoomState {
   hasInitialized: boolean;
   activeView: '3d' | '2d';
   backendOnline: boolean | null;
+  backendProvider: string | null;
 
   // Active Project state
   activeProjectId: string;
@@ -54,6 +56,13 @@ export interface RoomState {
   isPreviewing: boolean;
   previousFurniture: FurnitureInstance[] | null;
 
+  // AI Suggestions / Room Review State
+  isSuggesting: boolean;
+  suggestionError: string | null;
+  suggestionReport: DesignSuggestionReport | null;
+  suggestionGeometryIssues: string[];
+  suggestionMeta: { model: string; generatedAt: string } | null;
+
   // Actions
   openStudio: () => void;
   closeStudio: () => void;
@@ -75,7 +84,9 @@ export interface RoomState {
   addReferenceImage: (img: ImagePayload) => void;
   removeReferenceImage: (index: number) => void;
 
-  requestAIDesign: () => Promise<void>;
+  requestAIDesign: (designMode?: 'auto' | 'enhance' | 'replace') => Promise<void>;
+  requestAISuggestions: (question?: string) => Promise<void>;
+  clearAISuggestions: () => void;
   applyProposedDesign: () => void;
   undoApplyDesign: () => void;
   discardProposedDesign: () => void;
@@ -107,6 +118,7 @@ export interface RoomState {
 
   // Data Export & Import
   exportAllProjectsJSON: () => string;
+  exportSelectedProjectsJSON: (ids: string[]) => string;
   importProjectsJSON: (jsonStr: string) => boolean;
   clearAllLocalData: () => void;
 
@@ -140,7 +152,7 @@ const INITIAL_FURNITURE: FurnitureInstance[] = [
     name: 'Queen Bed',
     category: 'bed',
     position: { x: 2.75, z: 4.8 },
-    rotationY: 0,
+    rotationY: Math.PI,
     dimensions: { width: 1.6, depth: 2.0, height: 0.55 },
     modelPath: '/assets/furniture/queen-bed.glb',
     color: '#CBBBA7',
@@ -152,8 +164,8 @@ const INITIAL_FURNITURE: FurnitureInstance[] = [
     catalogItemId: 'nightstand-01',
     name: 'Bedside Nightstand (L)',
     category: 'table',
-    position: { x: 1.5, z: 4.8 },
-    rotationY: 0,
+    position: { x: 1.5, z: 5.5 },
+    rotationY: Math.PI,
     dimensions: { width: 0.5, depth: 0.4, height: 0.6 },
     modelPath: '/assets/furniture/nightstand.glb',
     color: '#9E8B75',
@@ -165,8 +177,8 @@ const INITIAL_FURNITURE: FurnitureInstance[] = [
     catalogItemId: 'nightstand-01',
     name: 'Bedside Nightstand (R)',
     category: 'table',
-    position: { x: 4.0, z: 4.8 },
-    rotationY: 0,
+    position: { x: 4.0, z: 5.5 },
+    rotationY: Math.PI,
     dimensions: { width: 0.5, depth: 0.4, height: 0.6 },
     modelPath: '/assets/furniture/nightstand.glb',
     color: '#9E8B75',
@@ -179,7 +191,7 @@ const INITIAL_FURNITURE: FurnitureInstance[] = [
     name: '3-Door Wardrobe',
     category: 'storage',
     position: { x: 0.45, z: 2.5 },
-    rotationY: Math.PI / 2,
+    rotationY: -Math.PI / 2,
     dimensions: { width: 1.8, depth: 0.6, height: 2.1 },
     modelPath: '/assets/furniture/wardrobe-3door.glb',
     color: '#D6CFC4',
@@ -241,8 +253,8 @@ const DEFAULT_PROJECTS: RoomProject[] = [
         catalogItemId: 'desk-study-01',
         name: 'Writing Desk',
         category: 'table',
-        position: { x: 2.1, z: 3.8 },
-        rotationY: 0,
+        position: { x: 2.1, z: 4.2 },
+        rotationY: Math.PI,
         dimensions: { width: 1.4, depth: 0.6, height: 0.75 },
         modelPath: '/assets/furniture/desk.glb',
         color: '#BCA88D',
@@ -254,8 +266,8 @@ const DEFAULT_PROJECTS: RoomProject[] = [
         catalogItemId: 'chair-desk-01',
         name: 'Desk Chair',
         category: 'seating',
-        position: { x: 2.1, z: 3.0 },
-        rotationY: Math.PI,
+        position: { x: 2.1, z: 3.4 },
+        rotationY: 0,
         dimensions: { width: 0.6, depth: 0.6, height: 0.85 },
         modelPath: '/assets/furniture/chair.glb',
         color: '#5E6754',
@@ -355,6 +367,7 @@ export const useRoomStore = create<RoomState>((set, get) => ({
   hasInitialized: false,
   activeView: '3d',
   backendOnline: null,
+  backendProvider: null,
 
   activeProjectId: DEFAULT_PROJECT_ID,
   activeProjectName: 'Master Suite Sanctuary',
@@ -404,6 +417,12 @@ export const useRoomStore = create<RoomState>((set, get) => ({
   generationMeta: null,
   isPreviewing: false,
   previousFurniture: null,
+
+  isSuggesting: false,
+  suggestionError: null,
+  suggestionReport: null,
+  suggestionGeometryIssues: [],
+  suggestionMeta: null,
 
   initFromStorage: () => {
     if (get().hasInitialized) return;
@@ -542,7 +561,7 @@ export const useRoomStore = create<RoomState>((set, get) => ({
   checkBackend: async () => {
     const health = await checkBackendHealth();
     const online = health !== null && health.status === 'ok';
-    set({ backendOnline: online });
+    set({ backendOnline: online, backendProvider: online ? (health?.provider ?? null) : null });
     return online;
   },
 
@@ -612,18 +631,44 @@ export const useRoomStore = create<RoomState>((set, get) => ({
     if (!item) return;
 
     set((state) => {
-      const pos = customPos ?? {
+      let pos = customPos ?? {
         x: Number((state.room.width / 2).toFixed(2)),
         z: Number((state.room.length / 2).toFixed(2)),
       };
+      let rotY = 0;
+      const dims = { ...item.dimensions };
+
+      // Auto-snap curtains onto the first window in the room
+      if (!customPos && item.id.includes('curtain')) {
+        const win = state.openings.find((o) => o.type === 'window');
+        if (win) {
+          const along = win.offsetFromCorner + win.width / 2;
+          const wallInset = item.dimensions.depth / 2 + 0.02;
+          dims.width = Number(Math.max(1.2, win.width + 0.36).toFixed(2));
+          if (win.wall === 'north') {
+            pos = { x: Number(along.toFixed(2)), z: Number((state.room.length - wallInset).toFixed(2)) };
+            rotY = Number(Math.PI.toFixed(4));
+          } else if (win.wall === 'south') {
+            pos = { x: Number(along.toFixed(2)), z: Number(wallInset.toFixed(2)) };
+            rotY = 0;
+          } else if (win.wall === 'west') {
+            pos = { x: Number(wallInset.toFixed(2)), z: Number(along.toFixed(2)) };
+            rotY = Number((-Math.PI / 2).toFixed(4));
+          } else {
+            pos = { x: Number((state.room.width - wallInset).toFixed(2)), z: Number(along.toFixed(2)) };
+            rotY = Number((Math.PI / 2).toFixed(4));
+          }
+        }
+      }
+
       const newInstance: FurnitureInstance = {
         id: `f-${item.id}-${Date.now()}`,
         catalogItemId: item.id,
         name: item.name,
         category: item.category,
         position: pos,
-        rotationY: 0,
-        dimensions: { ...item.dimensions },
+        rotationY: rotY,
+        dimensions: dims,
         modelPath: item.modelPath,
         color: item.defaultColor,
         price: item.price,
@@ -717,8 +762,8 @@ export const useRoomStore = create<RoomState>((set, get) => ({
     }));
   },
 
-  requestAIDesign: async () => {
-    const { room, openings, preferences, referenceImages, activeProjectId, activeProjectName } = get();
+  requestAIDesign: async (designMode = 'auto') => {
+    const { room, openings, preferences, referenceImages, furniture, activeProjectId, activeProjectName } = get();
 
     set({
       isGenerating: true,
@@ -728,7 +773,14 @@ export const useRoomStore = create<RoomState>((set, get) => ({
     });
 
     try {
-      const response = await generateAIDesign(room, openings, preferences, referenceImages);
+      const response = await generateAIDesign(
+        room,
+        openings,
+        preferences,
+        referenceImages,
+        furniture,
+        designMode,
+      );
 
       set({
         isGenerating: false,
@@ -757,6 +809,41 @@ export const useRoomStore = create<RoomState>((set, get) => ({
     }
   },
 
+  requestAISuggestions: async (question?: string) => {
+    const { room, openings, preferences, furniture } = get();
+    set({
+      isSuggesting: true,
+      suggestionError: null,
+    });
+
+    try {
+      const response = await suggestAIDesign(room, openings, preferences, furniture, question);
+      set({
+        isSuggesting: false,
+        suggestionReport: response.report,
+        suggestionGeometryIssues: response.geometryIssues,
+        suggestionMeta: response.meta,
+        backendOnline: true,
+      });
+    } catch (err) {
+      console.error('[RoomWise] AI Suggestions failed:', err);
+      const message = err instanceof Error ? err.message : 'Failed to analyze room layout.';
+      set({
+        isSuggesting: false,
+        suggestionError: message,
+      });
+    }
+  },
+
+  clearAISuggestions: () => {
+    set({
+      suggestionReport: null,
+      suggestionError: null,
+      suggestionGeometryIssues: [],
+      suggestionMeta: null,
+    });
+  },
+
   applyProposedDesign: () => {
     const { proposedDesign, activeProjectId, activeProjectName } = get();
     if (!proposedDesign) return;
@@ -765,8 +852,27 @@ export const useRoomStore = create<RoomState>((set, get) => ({
       const updatedFurniture = [...proposedDesign.furniture];
       const updatedPalette = proposedDesign.palette.length > 0 ? proposedDesign.palette : state.activePalette;
 
+      // Apply wall/floor colors & textures from AI's 60-30-10 color decisions
+      let updatedRoom = { ...state.room };
+      if (proposedDesign.roomColors) {
+        const rc = proposedDesign.roomColors;
+        if (rc.walls && Object.keys(rc.walls).length > 0) {
+          updatedRoom = { ...updatedRoom, wallColors: { ...updatedRoom.wallColors, ...rc.walls } };
+        }
+        if (rc.wallTexture) {
+          updatedRoom = { ...updatedRoom, wallTexture: rc.wallTexture };
+        }
+        if (rc.floor) {
+          updatedRoom = { ...updatedRoom, floorColor: rc.floor };
+        }
+        if (rc.floorMaterial) {
+          updatedRoom = { ...updatedRoom, floorMaterial: rc.floorMaterial };
+        }
+      }
+
       const newState = {
         ...state,
+        room: updatedRoom,
         previousFurniture: [...state.furniture],
         furniture: updatedFurniture,
         activePalette: updatedPalette,
@@ -867,7 +973,7 @@ export const useRoomStore = create<RoomState>((set, get) => ({
         style: style || 'Warm Minimalist',
         brief: `Spacious, functional ${roomType.toLowerCase()} layout with natural lighting and considered flow.`,
         budget: 250000,
-        currency: 'USD',
+        currency: get().settings.defaultCurrency || 'USD',
         maxFurnitureItems: 8,
       },
       activePalette: DEFAULT_PALETTE,
@@ -1117,6 +1223,16 @@ export const useRoomStore = create<RoomState>((set, get) => ({
     set((state) => {
       const newSettings = { ...state.settings, ...partial };
       safeStorageSet(SETTINGS_STORAGE_KEY, newSettings);
+      if (partial.defaultCurrency && partial.defaultCurrency !== state.preferences.currency) {
+        const nextPrefs = { ...state.preferences, currency: partial.defaultCurrency };
+        const updatedProjects = state.projects.map((p) =>
+          p.id === state.activeProjectId
+            ? { ...p, preferences: { ...p.preferences, currency: partial.defaultCurrency } }
+            : p,
+        );
+        saveProjectsToStorage(updatedProjects);
+        return { settings: newSettings, preferences: nextPrefs, projects: updatedProjects };
+      }
       return { settings: newSettings };
     });
   },
@@ -1149,23 +1265,45 @@ export const useRoomStore = create<RoomState>((set, get) => ({
     return JSON.stringify(exportBundle, null, 2);
   },
 
+  exportSelectedProjectsJSON: (ids: string[]) => {
+    const { projects, settings } = get();
+    const selected = projects.filter((p) => ids.includes(p.id));
+    const exportBundle = {
+      app: 'RoomWise',
+      version: '2.0.0',
+      exportedAt: new Date().toISOString(),
+      projects: selected,
+      settings,
+      activityHistory: [],
+    };
+    return JSON.stringify(exportBundle, null, 2);
+  },
+
   importProjectsJSON: (jsonStr) => {
     try {
       const parsed = JSON.parse(jsonStr);
       if (!parsed.projects || !Array.isArray(parsed.projects)) return false;
 
+      const existing = get().projects;
+      const incoming = parsed.projects as typeof existing;
+      const incomingMap = new Map(incoming.map((p) => [p.id, p]));
+      const merged = [
+        ...incoming,
+        ...existing.filter((p) => !incomingMap.has(p.id)),
+      ];
+
       set({
-        projects: parsed.projects,
+        projects: merged,
         settings: parsed.settings ? { ...DEFAULT_SETTINGS, ...parsed.settings } : get().settings,
         activityHistory: parsed.activityHistory || get().activityHistory,
       });
 
-      saveProjectsToStorage(parsed.projects);
+      saveProjectsToStorage(merged);
       if (parsed.settings) safeStorageSet(SETTINGS_STORAGE_KEY, parsed.settings);
       if (parsed.activityHistory) safeStorageSet(ACTIVITY_STORAGE_KEY, parsed.activityHistory);
 
-      if (parsed.projects.length > 0) {
-        get().loadProject(parsed.projects[0].id);
+      if (incoming.length > 0) {
+        get().loadProject(incoming[0].id);
       }
       return true;
     } catch {

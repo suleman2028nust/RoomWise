@@ -130,6 +130,45 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
 
+  updateProfile: (updates: { displayName?: string }) => {
+    const current = get().currentUser;
+    if (!current) return;
+    const trimmed = updates.displayName?.trim();
+    const updatedUser: User = {
+      ...current,
+      displayName: trimmed || current.username,
+    };
+    const users = safeGet<User[]>(USERS_KEY) ?? SEED_USERS;
+    const updatedUsers = users.map((u) => (u.id === current.id ? updatedUser : u));
+    safeSet(USERS_KEY, updatedUsers);
+    set({ currentUser: updatedUser });
+  },
+
+  changePassword: (currentPassword: string, newPassword: string) => {
+    const current = get().currentUser;
+    if (!current) {
+      return { success: false, error: 'You must be signed in to change your password.' };
+    }
+    if (current.passwordHash !== hashPassword(currentPassword)) {
+      return { success: false, error: 'Current password is incorrect.' };
+    }
+    if (newPassword.length < 6) {
+      return { success: false, error: 'New password must be at least 6 characters.' };
+    }
+    if (newPassword === currentPassword) {
+      return { success: false, error: 'New password must be different from your current password.' };
+    }
+    const updatedUser: User = {
+      ...current,
+      passwordHash: hashPassword(newPassword),
+    };
+    const users = safeGet<User[]>(USERS_KEY) ?? SEED_USERS;
+    const updatedUsers = users.map((u) => (u.id === current.id ? updatedUser : u));
+    safeSet(USERS_KEY, updatedUsers);
+    set({ currentUser: updatedUser });
+    return { success: true };
+  },
+
   openAuthModal: (mode: 'login' | 'signup' = 'login') => {
     set({ isAuthModalOpen: true, authModalMode: mode });
   },

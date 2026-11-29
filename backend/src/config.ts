@@ -2,6 +2,7 @@ import 'dotenv/config';
 import { z } from 'zod';
 
 const EnvSchema = z.object({
+  AI_PROVIDER: z.enum(['auto', 'groq', 'fallback']).optional().default('auto'),
   GROQ_API_KEY: z.string().optional().default(''),
   GROK_API_KEY: z.string().optional(),
   GROQ_MODEL: z.string().optional().default('openai/gpt-oss-120b'),
@@ -17,8 +18,19 @@ const EnvSchema = z.object({
 
 const parsedEnv = EnvSchema.parse(process.env);
 
+const groqKey = (parsedEnv.GROQ_API_KEY || parsedEnv.GROK_API_KEY || '').trim();
+const hasValidGroq = groqKey.length > 0 && groqKey !== 'your_groq_api_key_here';
+
+const resolvedProvider: 'groq' | 'fallback' =
+  parsedEnv.AI_PROVIDER === 'fallback'
+    ? 'fallback'
+    : hasValidGroq
+    ? 'groq'
+    : 'fallback';
+
 export const config = {
-  groqApiKey: parsedEnv.GROQ_API_KEY || parsedEnv.GROK_API_KEY || '',
+  aiProvider: resolvedProvider,
+  groqApiKey: groqKey,
   groqModel: parsedEnv.GROQ_MODEL || parsedEnv.GROK_MODEL || 'openai/gpt-oss-120b',
   groqBaseUrl: parsedEnv.GROQ_BASE_URL || parsedEnv.GROK_BASE_URL || 'https://api.groq.com/openai/v1',
   port: parseInt(parsedEnv.PORT, 10) || 3001,

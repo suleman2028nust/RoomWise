@@ -6,6 +6,8 @@ import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useRoomStore } from '@/store/roomStore';
 import { useAuthStore } from '@/store/authStore';
+import { ROOM_CATEGORIES, getRoomPreset } from '@/data/roomPresets';
+import { formatLength, formatArea } from '@/lib/units';
 import AppHeader from '@/components/navigation/AppHeader';
 import AppFooter from '@/components/navigation/AppFooter';
 import RoomWiseStudio from '@/components/studio/RoomWiseStudio';
@@ -29,9 +31,10 @@ import {
   ExternalLink,
   X,
   Check,
+  Download,
 } from 'lucide-react';
 
-const ROOM_TYPES = ['All', 'Bedroom', 'Living room', 'Study / Home Office', 'Kids room'];
+const ROOM_TYPES = ['All', ...ROOM_CATEGORIES];
 
 export default function ProjectsPage() {
   const router = useRouter();
@@ -46,6 +49,8 @@ export default function ProjectsPage() {
     renameProject,
     toggleFavoriteProject,
     initFromStorage,
+    settings,
+    exportSelectedProjectsJSON,
   } = useRoomStore();
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -53,12 +58,13 @@ export default function ProjectsPage() {
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
 
   // Create Project Modal state
+  const defaultLivingPreset = getRoomPreset('Living room');
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [newName, setNewName] = useState('Primary Living Suite');
-  const [newRoomType, setNewRoomType] = useState('Living room');
-  const [newWidth, setNewWidth] = useState(6.0);
-  const [newLength, setNewLength] = useState(7.0);
-  const [newHeight, setNewHeight] = useState(2.8);
+  const [newRoomType, setNewRoomType] = useState(defaultLivingPreset.type);
+  const [newWidth, setNewWidth] = useState(defaultLivingPreset.width);
+  const [newLength, setNewLength] = useState(defaultLivingPreset.length);
+  const [newHeight, setNewHeight] = useState(defaultLivingPreset.height);
 
   // Delete confirmation modal state
   const [projectToDelete, setProjectToDelete] = useState<{ id: string; name: string } | null>(null);
@@ -95,6 +101,18 @@ export default function ProjectsPage() {
   const handleOpenStudio = (id: string) => {
     loadProject(id);
     openStudio();
+  };
+
+  const handleExportProject = (id: string, name: string) => {
+    const jsonStr = exportSelectedProjectsJSON([id]);
+    const filename = `roomwise-${name.toLowerCase().replace(/\s+/g, '-').slice(0, 30)}-${new Date().toISOString().slice(0, 10)}.json`;
+    const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(jsonStr);
+    const a = document.createElement('a');
+    a.setAttribute('href', dataStr);
+    a.setAttribute('download', filename);
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
   };
 
   const handleCreateSubmit = (e: React.FormEvent) => {
@@ -157,7 +175,7 @@ export default function ProjectsPage() {
             <div className="hidden lg:flex items-center gap-3 bg-white/70 px-4 py-2.5 rounded-full border border-[#161513]/10 text-xs font-mono">
               <span>{projects.length} Rooms</span>
               <span className="text-[#161513]/30">|</span>
-              <span>{totalArea.toFixed(1)} m² Total Area</span>
+              <span>{formatArea(totalArea, settings.units)} Total Area</span>
               <span className="text-[#161513]/30">|</span>
               <span>{totalFurnitureCount} Items</span>
             </div>
@@ -321,7 +339,9 @@ export default function ProjectsPage() {
 
                     {/* Dimensions Pill on bottom left of thumbnail */}
                     <div className="absolute bottom-3 left-3 text-[11px] font-mono text-white/90 bg-black/50 backdrop-blur-xs px-2.5 py-1 rounded-md">
-                      {project.room.width}m × {project.room.length}m · {areaSqM} m² ({areaSqFt} sq ft)
+                      {formatLength(project.room.width, settings.units)} ×{' '}
+                      {formatLength(project.room.length, settings.units)} ·{' '}
+                      {formatArea(project.room.width * project.room.length, settings.units)}
                     </div>
                   </div>
 
@@ -368,6 +388,15 @@ export default function ProjectsPage() {
 
                       <div className="flex items-center gap-1.5">
                         {/* More actions menu buttons */}
+                        <button
+                          type="button"
+                          onClick={() => handleExportProject(project.id, project.name)}
+                          className="p-1.5 rounded-lg text-[#161513]/60 hover:text-[#161513] hover:bg-black/5 cursor-pointer transition-colors"
+                          title="Download project JSON"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                        </button>
+
                         <button
                           type="button"
                           onClick={() => duplicateProject(project.id)}
@@ -447,7 +476,10 @@ export default function ProjectsPage() {
                     </div>
 
                     <div className="text-xs text-[#4A453D] font-mono mt-1 flex items-center gap-2">
-                      <span>{project.room.width}m × {project.room.length}m</span>
+                      <span>
+                        {formatLength(project.room.width, settings.units)} ×{' '}
+                        {formatLength(project.room.length, settings.units)}
+                      </span>
                       <span>·</span>
                       <span>{project.furniture.length} items</span>
                       <span>·</span>
@@ -457,6 +489,15 @@ export default function ProjectsPage() {
                 </div>
 
                 <div className="flex items-center gap-2 self-end sm:self-center">
+                  <button
+                    type="button"
+                    onClick={() => handleExportProject(project.id, project.name)}
+                    className="p-2 rounded-lg text-[#161513]/60 hover:text-[#161513] hover:bg-black/5 cursor-pointer transition-colors"
+                    title="Download project JSON"
+                  >
+                    <Download className="w-4 h-4" />
+                  </button>
+
                   <button
                     type="button"
                     onClick={() => duplicateProject(project.id)}
@@ -529,11 +570,17 @@ export default function ProjectsPage() {
                     Room Category
                   </label>
                   <div className="grid grid-cols-2 gap-2">
-                    {ROOM_TYPES.filter((t) => t !== 'All').map((type) => (
+                    {ROOM_CATEGORIES.map((type) => (
                       <button
                         key={type}
                         type="button"
-                        onClick={() => setNewRoomType(type)}
+                        onClick={() => {
+                          const preset = getRoomPreset(type);
+                          setNewRoomType(type);
+                          setNewWidth(preset.width);
+                          setNewLength(preset.length);
+                          setNewHeight(preset.height);
+                        }}
                         className={`p-2.5 rounded-xl text-left border text-xs font-medium transition-all cursor-pointer ${
                           newRoomType === type
                             ? 'bg-[#161513] text-[#F4F1EA] border-[#161513]'
@@ -554,7 +601,7 @@ export default function ProjectsPage() {
                     <input
                       type="number"
                       step={0.1}
-                      min={3}
+                      min={2.5}
                       max={15}
                       value={newWidth}
                       onChange={(e) => setNewWidth(Number(e.target.value))}
@@ -569,7 +616,7 @@ export default function ProjectsPage() {
                     <input
                       type="number"
                       step={0.1}
-                      min={3}
+                      min={2.5}
                       max={15}
                       value={newLength}
                       onChange={(e) => setNewLength(Number(e.target.value))}

@@ -5,7 +5,7 @@ export const FURNITURE_CATALOG: CatalogItem[] = [
     id: 'bed-queen-01',
     name: 'Queen Bed',
     category: 'bed',
-    dimensions: { width: 1.6, depth: 2.0, height: 0.55 },
+    dimensions: { width: 1.7, depth: 2.1, height: 0.9 },
     modelPath: '/assets/furniture/queen-bed.glb',
     price: 85000,
     defaultColor: '#CBBBA7',
@@ -20,20 +20,22 @@ export const FURNITURE_CATALOG: CatalogItem[] = [
       // Pillows
       { bx: -0.4, by: 0.62, bz: -0.65, bw: 0.55, bh: 0.14, bd: 0.35, material: 'trim' },
       { bx: 0.4, by: 0.62, bz: -0.65, bw: 0.55, bh: 0.14, bd: 0.35, material: 'trim' },
+      // Folded throw blanket
+      { bx: 0, by: 0.56, bz: 0.62, bw: 1.62, bh: 0.04, bd: 0.52, material: 'accent' },
     ],
   },
   {
     id: 'nightstand-01',
     name: 'Bedside Nightstand',
     category: 'table',
-    dimensions: { width: 0.5, depth: 0.4, height: 0.6 },
+    dimensions: { width: 0.55, depth: 0.45, height: 0.6 },
     modelPath: '/assets/furniture/nightstand.glb',
     price: 18000,
     defaultColor: '#9E8B75',
     isResizable: false,
     boxes: [
       { bx: 0, by: 0.3, bz: 0, bw: 0.5, bh: 0.58, bd: 0.4, material: 'wood' },
-      { bx: 0, by: 0.65, bz: 0, bw: 0.2, bh: 0.24, bd: 0.2, material: 'trim' },
+      { bx: 0, by: 0.65, bz: 0, bw: 0.2, bh: 0.24, bd: 0.2, material: 'lamp' },
     ],
   },
   {
@@ -47,8 +49,8 @@ export const FURNITURE_CATALOG: CatalogItem[] = [
     isResizable: false,
     boxes: [
       { bx: 0, by: 1.05, bz: 0, bw: 1.8, bh: 2.1, bd: 0.6, material: 'wood' },
-      { bx: -0.3, by: 1.05, bz: 0.31, bw: 0.04, bh: 0.9, bd: 0.03, material: 'accent' },
-      { bx: 0.3, by: 1.05, bz: 0.31, bw: 0.04, bh: 0.9, bd: 0.03, material: 'accent' },
+      { bx: -0.3, by: 1.05, bz: 0.31, bw: 0.04, bh: 0.9, bd: 0.03, material: 'metal' },
+      { bx: 0.3, by: 1.05, bz: 0.31, bw: 0.04, bh: 0.9, bd: 0.03, material: 'metal' },
     ],
   },
   {
@@ -62,14 +64,14 @@ export const FURNITURE_CATALOG: CatalogItem[] = [
     isResizable: false,
     boxes: [
       { bx: 0, by: 0.45, bz: 0, bw: 1.1, bh: 0.85, bd: 0.45, material: 'wood' },
-      { bx: 0, by: 1.15, bz: -0.15, bw: 0.8, bh: 0.55, bd: 0.04, material: 'trim' },
+      { bx: 0, by: 1.15, bz: -0.15, bw: 0.8, bh: 0.55, bd: 0.04, material: 'glass' },
     ],
   },
   {
     id: 'armchair-01',
     name: 'Accent Armchair',
     category: 'seating',
-    dimensions: { width: 0.75, depth: 0.8, height: 0.85 },
+    dimensions: { width: 0.85, depth: 0.85, height: 0.85 },
     modelPath: '/assets/furniture/armchair.glb',
     price: 45000,
     defaultColor: '#8D7B68',
@@ -91,9 +93,9 @@ export const FURNITURE_CATALOG: CatalogItem[] = [
     defaultColor: '#C8A97E',
     isResizable: false,
     boxes: [
-      { bx: 0, by: 0.04, bz: 0, bw: 0.35, bh: 0.04, bd: 0.35, material: 'accent' },
-      { bx: 0, by: 0.8, bz: 0, bw: 0.05, bh: 1.5, bd: 0.05, material: 'wood' },
-      { bx: 0, by: 1.5, bz: 0, bw: 0.36, bh: 0.3, bd: 0.36, material: 'trim' },
+      { bx: 0, by: 0.04, bz: 0, bw: 0.35, bh: 0.04, bd: 0.35, material: 'metal' },
+      { bx: 0, by: 0.8, bz: 0, bw: 0.05, bh: 1.5, bd: 0.05, material: 'metal' },
+      { bx: 0, by: 1.5, bz: 0, bw: 0.36, bh: 0.3, bd: 0.36, material: 'lamp' },
     ],
   },
   {
@@ -114,7 +116,7 @@ export const FURNITURE_CATALOG: CatalogItem[] = [
     id: 'bench-end-01',
     name: 'End-of-Bed Bench',
     category: 'seating',
-    dimensions: { width: 1.2, depth: 0.4, height: 0.45 },
+    dimensions: { width: 1.35, depth: 0.45, height: 0.45 },
     modelPath: '/assets/furniture/bench.glb',
     price: 28000,
     defaultColor: '#9C8A78',
@@ -129,16 +131,21 @@ export const FURNITURE_CATALOG: CatalogItem[] = [
     id: 'desk-study-01',
     name: 'Writing Desk',
     category: 'table',
-    dimensions: { width: 1.4, depth: 0.6, height: 0.75 },
+    dimensions: { width: 1.5, depth: 0.7, height: 0.75 },
     modelPath: '/assets/furniture/desk.glb',
     price: 48000,
     defaultColor: '#BCA88D',
     isResizable: false,
     boxes: [
-      { bx: 0, by: 0.72, bz: 0, bw: 1.4, bh: 0.06, bd: 0.6, material: 'wood' },
-      { bx: -0.62, by: 0.36, bz: 0, bw: 0.06, bh: 0.7, bd: 0.52, material: 'wood' },
-      { bx: 0.62, by: 0.36, bz: 0, bw: 0.06, bh: 0.7, bd: 0.52, material: 'wood' },
-      { bx: 0.4, by: 0.88, bz: -0.15, bw: 0.15, bh: 0.3, bd: 0.15, material: 'accent' },
+      { bx: 0, by: 0.72, bz: 0, bw: 1.48, bh: 0.06, bd: 0.68, material: 'wood' },
+      { bx: -0.66, by: 0.36, bz: 0, bw: 0.06, bh: 0.7, bd: 0.58, material: 'wood' },
+      { bx: 0.66, by: 0.36, bz: 0, bw: 0.06, bh: 0.7, bd: 0.58, material: 'wood' },
+      // Laptop base + screen
+      { bx: -0.05, by: 0.76, bz: 0.05, bw: 0.36, bh: 0.02, bd: 0.24, material: 'metal', color: '#33363E' },
+      { bx: -0.05, by: 0.87, bz: -0.06, bw: 0.36, bh: 0.22, bd: 0.02, material: 'glass', color: '#DCE6EE' },
+      // Desk lamp
+      { bx: 0.48, by: 0.86, bz: -0.18, bw: 0.05, bh: 0.24, bd: 0.05, material: 'metal' },
+      { bx: 0.48, by: 1.0, bz: -0.18, bw: 0.18, bh: 0.14, bd: 0.18, material: 'lamp' },
     ],
   },
   {
@@ -152,7 +159,7 @@ export const FURNITURE_CATALOG: CatalogItem[] = [
     isResizable: false,
     boxes: [
       { bx: 0, by: 0.45, bz: 0, bw: 0.52, bh: 0.08, bd: 0.52, material: 'fabric' },
-      { bx: 0, by: 0.75, bz: 0.22, bw: 0.5, bh: 0.52, bd: 0.08, material: 'fabric' },
+      { bx: 0, by: 0.75, bz: -0.22, bw: 0.5, bh: 0.52, bd: 0.08, material: 'fabric' },
       { bx: 0, by: 0.22, bz: 0, bw: 0.08, bh: 0.42, bd: 0.08, material: 'trim' },
     ],
   },
@@ -166,9 +173,29 @@ export const FURNITURE_CATALOG: CatalogItem[] = [
     defaultColor: '#8C7456',
     isResizable: false,
     boxes: [
-      { bx: 0, by: 0.95, bz: 0, bw: 0.9, bh: 1.9, bd: 0.35, material: 'wood' },
-      { bx: 0, by: 0.6, bz: 0.05, bw: 0.8, bh: 0.2, bd: 0.22, material: 'trim' },
-      { bx: 0, by: 1.2, bz: 0.05, bw: 0.8, bh: 0.2, bd: 0.22, material: 'accent' },
+      // Back & side frame
+      { bx: 0, by: 0.95, bz: -0.15, bw: 0.9, bh: 1.9, bd: 0.04, material: 'wood' },
+      { bx: -0.43, by: 0.95, bz: 0, bw: 0.04, bh: 1.9, bd: 0.34, material: 'wood' },
+      { bx: 0.43, by: 0.95, bz: 0, bw: 0.04, bh: 1.9, bd: 0.34, material: 'wood' },
+      // Shelf planks
+      { bx: 0, by: 0.42, bz: 0, bw: 0.84, bh: 0.04, bd: 0.32, material: 'wood' },
+      { bx: 0, by: 0.92, bz: 0, bw: 0.84, bh: 0.04, bd: 0.32, material: 'wood' },
+      { bx: 0, by: 1.42, bz: 0, bw: 0.84, bh: 0.04, bd: 0.32, material: 'wood' },
+      { bx: 0, by: 1.88, bz: 0, bw: 0.9, bh: 0.04, bd: 0.35, material: 'wood' },
+      // Colorful books on lower shelf
+      { bx: -0.28, by: 0.57, bz: 0.02, bw: 0.07, bh: 0.24, bd: 0.2, material: 'accent', color: '#B5744C' },
+      { bx: -0.2, by: 0.56, bz: 0.02, bw: 0.06, bh: 0.22, bd: 0.2, material: 'accent', color: '#2E4057' },
+      { bx: -0.13, by: 0.58, bz: 0.02, bw: 0.06, bh: 0.26, bd: 0.2, material: 'accent', color: '#EAE3D5' },
+      { bx: 0.22, by: 0.56, bz: 0.02, bw: 0.08, bh: 0.22, bd: 0.2, material: 'accent', color: '#596034' },
+      // Colorful books on middle shelf
+      { bx: -0.26, by: 1.07, bz: 0.02, bw: 0.06, bh: 0.24, bd: 0.2, material: 'accent', color: '#D4A23A' },
+      { bx: -0.19, by: 1.06, bz: 0.02, bw: 0.06, bh: 0.22, bd: 0.2, material: 'accent', color: '#7C3A3A' },
+      { bx: 0.14, by: 1.08, bz: 0.02, bw: 0.07, bh: 0.26, bd: 0.2, material: 'accent', color: '#2F6F73' },
+      { bx: 0.23, by: 1.05, bz: 0.02, bw: 0.07, bh: 0.2, bd: 0.2, material: 'accent', color: '#C28B63' },
+      // Colorful books on upper shelf
+      { bx: -0.18, by: 1.56, bz: 0.02, bw: 0.06, bh: 0.22, bd: 0.2, material: 'accent', color: '#596034' },
+      { bx: -0.11, by: 1.58, bz: 0.02, bw: 0.06, bh: 0.26, bd: 0.2, material: 'accent', color: '#B5744C' },
+      { bx: 0.2, by: 1.55, bz: 0.02, bw: 0.2, bh: 0.08, bd: 0.2, material: 'accent', color: '#2E4057' },
     ],
   },
   {
@@ -257,8 +284,10 @@ export const FURNITURE_CATALOG: CatalogItem[] = [
       { bx: 0.52, by: 0.2, bz: -0.26, bw: 0.06, bh: 0.38, bd: 0.06, material: 'accent' },
       { bx: -0.52, by: 0.2, bz: 0.26, bw: 0.06, bh: 0.38, bd: 0.06, material: 'accent' },
       { bx: 0.52, by: 0.2, bz: 0.26, bw: 0.06, bh: 0.38, bd: 0.06, material: 'accent' },
-      // Decor tray
-      { bx: 0.15, by: 0.44, bz: 0, bw: 0.3, bh: 0.04, bd: 0.22, material: 'trim' },
+      // Decor tray + art books
+      { bx: 0.16, by: 0.44, bz: 0, bw: 0.32, bh: 0.03, bd: 0.22, material: 'trim' },
+      { bx: -0.22, by: 0.44, bz: 0.04, bw: 0.26, bh: 0.04, bd: 0.18, material: 'accent', color: '#2E4057' },
+      { bx: -0.22, by: 0.47, bz: 0.04, bw: 0.22, bh: 0.03, bd: 0.16, material: 'accent', color: '#B5744C' },
     ],
   },
   {
@@ -274,14 +303,19 @@ export const FURNITURE_CATALOG: CatalogItem[] = [
       // Main cabinet
       { bx: 0, by: 0.28, bz: 0, bw: 1.8, bh: 0.42, bd: 0.45, material: 'wood' },
       // Cabinet legs
-      { bx: -0.8, by: 0.05, bz: 0, bw: 0.08, bh: 0.1, bd: 0.38, material: 'accent' },
-      { bx: 0.8, by: 0.05, bz: 0, bw: 0.08, bh: 0.1, bd: 0.38, material: 'accent' },
-      // Drawer fronts
-      { bx: -0.44, by: 0.28, bz: 0.23, bw: 0.78, bh: 0.3, bd: 0.02, material: 'accent' },
-      { bx: 0.44, by: 0.28, bz: 0.23, bw: 0.78, bh: 0.3, bd: 0.02, material: 'accent' },
-      // TV screen on console
-      { bx: 0, by: 0.55, bz: -0.05, bw: 0.35, bh: 0.1, bd: 0.15, material: 'trim' },
-      { bx: 0, by: 0.94, bz: -0.05, bw: 1.35, bh: 0.72, bd: 0.05, material: 'trim' },
+      { bx: -0.8, by: 0.05, bz: 0, bw: 0.08, bh: 0.1, bd: 0.38, material: 'metal' },
+      { bx: 0.8, by: 0.05, bz: 0, bw: 0.08, bh: 0.1, bd: 0.38, material: 'metal' },
+      // Drawer fronts + brass pulls
+      { bx: -0.44, by: 0.28, bz: 0.23, bw: 0.78, bh: 0.3, bd: 0.02, material: 'wood' },
+      { bx: 0.44, by: 0.28, bz: 0.23, bw: 0.78, bh: 0.3, bd: 0.02, material: 'wood' },
+      { bx: -0.44, by: 0.32, bz: 0.25, bw: 0.16, bh: 0.02, bd: 0.02, material: 'metal' },
+      { bx: 0.44, by: 0.32, bz: 0.25, bw: 0.16, bh: 0.02, bd: 0.02, material: 'metal' },
+      // TV pedestal base & neck
+      { bx: 0, by: 0.51, bz: -0.05, bw: 0.42, bh: 0.03, bd: 0.22, material: 'metal', color: '#2B2E35' },
+      { bx: 0, by: 0.59, bz: -0.06, bw: 0.1, bh: 0.14, bd: 0.06, material: 'metal', color: '#2B2E35' },
+      // Sleek dark TV bezel & screen
+      { bx: 0, by: 1.0, bz: -0.05, bw: 1.42, bh: 0.78, bd: 0.04, material: 'accent', color: '#181A1E' },
+      { bx: 0, by: 1.0, bz: -0.025, bw: 1.34, bh: 0.71, bd: 0.01, material: 'accent', color: '#272C36' },
     ],
   },
   {
@@ -425,7 +459,7 @@ export const FURNITURE_CATALOG: CatalogItem[] = [
     isResizable: false,
     boxes: [
       { bx: 0, by: 0.12, bz: 0, bw: 0.18, bh: 0.24, bd: 0.18, material: 'accent' },
-      { bx: 0, by: 0.37, bz: 0, bw: 0.3, bh: 0.24, bd: 0.3, material: 'trim' },
+      { bx: 0, by: 0.37, bz: 0, bw: 0.3, bh: 0.24, bd: 0.3, material: 'lamp' },
     ],
   },
   {
@@ -439,9 +473,9 @@ export const FURNITURE_CATALOG: CatalogItem[] = [
     isResizable: false,
     boxes: [
       { bx: 0, by: 0.04, bz: 0, bw: 0.42, bh: 0.06, bd: 0.42, material: 'wood' },
-      { bx: 0, by: 0.95, bz: -0.1, bw: 0.05, bh: 1.8, bd: 0.05, material: 'accent' },
-      { bx: 0, by: 1.82, bz: 0.15, bw: 0.05, bh: 0.05, bd: 0.5, material: 'accent' },
-      { bx: 0, by: 1.68, bz: 0.36, bw: 0.36, bh: 0.25, bd: 0.36, material: 'trim' },
+      { bx: 0, by: 0.95, bz: -0.1, bw: 0.05, bh: 1.8, bd: 0.05, material: 'metal' },
+      { bx: 0, by: 1.82, bz: 0.15, bw: 0.05, bh: 0.05, bd: 0.5, material: 'metal' },
+      { bx: 0, by: 1.68, bz: 0.36, bw: 0.36, bh: 0.25, bd: 0.36, material: 'lamp' },
     ],
   },
   {
@@ -472,6 +506,348 @@ export const FURNITURE_CATALOG: CatalogItem[] = [
     flat: true,
     boxes: [
       { bx: 0, by: 0.01, bz: 0, bw: 2.5, bh: 0.02, bd: 3.5, material: 'fabric' },
+    ],
+  },
+
+  // ── Kitchen Furniture ──────────────────────────────────────────────────────
+  {
+    id: 'kitchen-counter-01',
+    name: 'Kitchen Counter & Sink',
+    category: 'kitchen',
+    dimensions: { width: 2.1, depth: 0.65, height: 0.9 },
+    price: 165000,
+    defaultColor: '#8B7B6B',
+    isResizable: false,
+    boxes: [
+      { bx: 0, by: 0.43, bz: 0, bw: 2.1, bh: 0.86, bd: 0.65, material: 'wood' },
+      { bx: 0, by: 0.88, bz: 0, bw: 2.12, bh: 0.05, bd: 0.67, material: 'trim' },
+      { bx: 0.25, by: 0.91, bz: -0.02, bw: 0.72, bh: 0.04, bd: 0.46, material: 'accent' },
+      { bx: 0.25, by: 1.05, bz: -0.22, bw: 0.05, bh: 0.24, bd: 0.05, material: 'accent' },
+    ],
+  },
+  {
+    id: 'kitchen-stove-01',
+    name: 'Range Oven & Cooktop',
+    category: 'kitchen',
+    dimensions: { width: 0.9, depth: 0.65, height: 0.92 },
+    price: 110000,
+    defaultColor: '#3A3A38',
+    isResizable: false,
+    boxes: [
+      { bx: 0, by: 0.45, bz: 0, bw: 0.9, bh: 0.9, bd: 0.65, material: 'accent' },
+      { bx: 0, by: 0.42, bz: 0.33, bw: 0.76, bh: 0.5, bd: 0.03, material: 'trim' },
+      { bx: -0.22, by: 0.92, bz: -0.1, bw: 0.22, bh: 0.03, bd: 0.22, material: 'wood' },
+      { bx: 0.22, by: 0.92, bz: -0.1, bw: 0.22, bh: 0.03, bd: 0.22, material: 'wood' },
+    ],
+  },
+  {
+    id: 'kitchen-fridge-01',
+    name: 'Double-Door Refrigerator',
+    category: 'kitchen',
+    dimensions: { width: 0.92, depth: 0.75, height: 1.88 },
+    price: 145000,
+    defaultColor: '#B8BDC2',
+    isResizable: false,
+    boxes: [
+      { bx: 0, by: 0.94, bz: 0, bw: 0.92, bh: 1.88, bd: 0.75, material: 'trim' },
+      { bx: -0.06, by: 0.98, bz: 0.38, bw: 0.03, bh: 0.85, bd: 0.04, material: 'accent' },
+      { bx: 0.06, by: 0.98, bz: 0.38, bw: 0.03, bh: 0.85, bd: 0.04, material: 'accent' },
+    ],
+  },
+  {
+    id: 'kitchen-island-01',
+    name: 'Kitchen Island',
+    category: 'kitchen',
+    dimensions: { width: 2.0, depth: 0.95, height: 0.92 },
+    price: 155000,
+    defaultColor: '#6D5D4F',
+    isResizable: false,
+    boxes: [
+      { bx: 0, by: 0.44, bz: -0.05, bw: 1.92, bh: 0.88, bd: 0.75, material: 'wood' },
+      { bx: 0, by: 0.9, bz: 0, bw: 2.0, bh: 0.06, bd: 0.95, material: 'trim' },
+    ],
+  },
+  {
+    id: 'kitchen-pantry-01',
+    name: 'Tall Pantry Cabinet',
+    category: 'storage',
+    dimensions: { width: 1.0, depth: 0.6, height: 2.1 },
+    price: 95000,
+    defaultColor: '#C5B8A5',
+    isResizable: false,
+    boxes: [
+      { bx: 0, by: 1.05, bz: 0, bw: 1.0, bh: 2.1, bd: 0.6, material: 'wood' },
+      { bx: -0.05, by: 1.1, bz: 0.31, bw: 0.03, bh: 0.65, bd: 0.03, material: 'accent' },
+      { bx: 0.05, by: 1.1, bz: 0.31, bw: 0.03, bh: 0.65, bd: 0.03, material: 'accent' },
+    ],
+  },
+  {
+    id: 'bar-stool-01',
+    name: 'Counter Bar Stool',
+    category: 'seating',
+    dimensions: { width: 0.44, depth: 0.44, height: 0.78 },
+    price: 19000,
+    defaultColor: '#A67B5B',
+    isResizable: false,
+    boxes: [
+      { bx: 0, by: 0.36, bz: 0, bw: 0.36, bh: 0.72, bd: 0.36, material: 'wood' },
+      { bx: 0, by: 0.74, bz: 0, bw: 0.44, bh: 0.08, bd: 0.44, material: 'fabric' },
+    ],
+  },
+
+  // ── Bathroom Fixtures ──────────────────────────────────────────────────────
+  {
+    id: 'bath-vanity-01',
+    name: 'Floating Vanity & Sink',
+    category: 'bath',
+    dimensions: { width: 1.2, depth: 0.52, height: 0.85 },
+    price: 92000,
+    defaultColor: '#9E856C',
+    isResizable: false,
+    boxes: [
+      { bx: 0, by: 0.5, bz: 0, bw: 1.2, bh: 0.62, bd: 0.52, material: 'wood' },
+      { bx: 0, by: 0.83, bz: 0, bw: 1.22, bh: 0.05, bd: 0.54, material: 'trim' },
+      { bx: 0, by: 1.38, bz: -0.22, bw: 1.0, bh: 0.75, bd: 0.04, material: 'glass' },
+    ],
+  },
+  {
+    id: 'bath-tub-01',
+    name: 'Freestanding Soaking Tub',
+    category: 'bath',
+    dimensions: { width: 1.75, depth: 0.82, height: 0.6 },
+    price: 185000,
+    defaultColor: '#F3EFE6',
+    isResizable: false,
+    boxes: [
+      { bx: 0, by: 0.3, bz: 0, bw: 1.75, bh: 0.6, bd: 0.82, material: 'trim' },
+      { bx: 0, by: 0.58, bz: 0, bw: 1.52, bh: 0.06, bd: 0.62, material: 'glass' },
+      { bx: 0.78, by: 0.7, bz: 0, bw: 0.06, bh: 0.22, bd: 0.06, material: 'metal' },
+    ],
+  },
+  {
+    id: 'bath-shower-01',
+    name: 'Walk-In Glass Shower',
+    category: 'bath',
+    dimensions: { width: 1.2, depth: 0.95, height: 2.1 },
+    price: 135000,
+    defaultColor: '#DCE4E8',
+    isResizable: false,
+    boxes: [
+      { bx: 0, by: 0.04, bz: 0, bw: 1.2, bh: 0.08, bd: 0.95, material: 'trim' },
+      { bx: 0, by: 1.05, bz: 0.46, bw: 1.2, bh: 2.05, bd: 0.03, material: 'glass' },
+      { bx: 0.58, by: 1.05, bz: 0, bw: 0.03, bh: 2.05, bd: 0.95, material: 'glass' },
+      { bx: -0.35, by: 1.9, bz: -0.35, bw: 0.2, bh: 0.06, bd: 0.2, material: 'metal' },
+    ],
+  },
+  {
+    id: 'bath-toilet-01',
+    name: 'Modern Toilet',
+    category: 'bath',
+    dimensions: { width: 0.42, depth: 0.68, height: 0.78 },
+    price: 38000,
+    defaultColor: '#F5F2EB',
+    isResizable: false,
+    boxes: [
+      { bx: 0, by: 0.21, bz: 0.08, bw: 0.38, bh: 0.42, bd: 0.5, material: 'trim' },
+      { bx: 0, by: 0.54, bz: -0.22, bw: 0.42, bh: 0.5, bd: 0.22, material: 'trim' },
+    ],
+  },
+  {
+    id: 'bath-linen-01',
+    name: 'Bath Linen Cabinet',
+    category: 'storage',
+    dimensions: { width: 0.55, depth: 0.4, height: 1.8 },
+    price: 54000,
+    defaultColor: '#B8A898',
+    isResizable: false,
+    boxes: [
+      { bx: 0, by: 0.9, bz: 0, bw: 0.55, bh: 1.8, bd: 0.4, material: 'wood' },
+      { bx: 0, by: 0.95, bz: 0.21, bw: 0.04, bh: 0.4, bd: 0.03, material: 'accent' },
+    ],
+  },
+
+  // ── Additional Bedroom, Living, Entryway & Decor Variety ──────────────────
+  {
+    id: 'bed-single-01',
+    name: 'Kids / Single Bed',
+    category: 'bed',
+    dimensions: { width: 1.05, depth: 2.0, height: 0.85 },
+    price: 52000,
+    defaultColor: '#D6CBB8',
+    isResizable: false,
+    boxes: [
+      { bx: 0, by: 0.15, bz: 0, bw: 1.05, bh: 0.28, bd: 2.0, material: 'wood' },
+      { bx: 0, by: 0.38, bz: 0.05, bw: 0.98, bh: 0.22, bd: 1.88, material: 'fabric' },
+      { bx: 0, by: 0.62, bz: -0.95, bw: 1.05, bh: 0.72, bd: 0.08, material: 'wood' },
+      { bx: 0, by: 0.54, bz: -0.68, bw: 0.55, bh: 0.14, bd: 0.34, material: 'trim' },
+    ],
+  },
+  {
+    id: 'chaise-lounge-01',
+    name: 'Luxury Chaise Lounge',
+    category: 'seating',
+    dimensions: { width: 0.82, depth: 1.65, height: 0.82 },
+    price: 78000,
+    defaultColor: '#D9CFC0',
+    isResizable: false,
+    boxes: [
+      { bx: 0, by: 0.22, bz: 0, bw: 0.82, bh: 0.26, bd: 1.65, material: 'fabric' },
+      { bx: 0, by: 0.55, bz: -0.65, bw: 0.82, bh: 0.5, bd: 0.25, material: 'fabric' },
+      { bx: 0, by: 0.06, bz: 0, bw: 0.74, bh: 0.12, bd: 1.5, material: 'wood' },
+    ],
+  },
+  {
+    id: 'credenza-mcm-01',
+    name: 'Mid-Century Credenza',
+    category: 'storage',
+    dimensions: { width: 1.9, depth: 0.48, height: 0.76 },
+    price: 88000,
+    defaultColor: '#6E4B32',
+    isResizable: false,
+    boxes: [
+      { bx: 0, by: 0.46, bz: 0, bw: 1.9, bh: 0.54, bd: 0.48, material: 'wood' },
+      { bx: -0.75, by: 0.1, bz: 0, bw: 0.06, bh: 0.2, bd: 0.36, material: 'accent' },
+      { bx: 0.75, by: 0.1, bz: 0, bw: 0.06, bh: 0.2, bd: 0.36, material: 'accent' },
+    ],
+  },
+  {
+    id: 'console-entry-01',
+    name: 'Entryway Console Table',
+    category: 'table',
+    dimensions: { width: 1.35, depth: 0.4, height: 0.8 },
+    price: 46000,
+    defaultColor: '#7D5636',
+    isResizable: false,
+    boxes: [
+      { bx: 0, by: 0.76, bz: 0, bw: 1.35, bh: 0.08, bd: 0.4, material: 'wood' },
+      { bx: -0.56, by: 0.38, bz: 0, bw: 0.07, bh: 0.76, bd: 0.34, material: 'accent' },
+      { bx: 0.56, by: 0.38, bz: 0, bw: 0.07, bh: 0.76, bd: 0.34, material: 'accent' },
+    ],
+  },
+  {
+    id: 'round-coffee-table-01',
+    name: 'Marble Coffee Table',
+    category: 'table',
+    dimensions: { width: 0.95, depth: 0.95, height: 0.42 },
+    price: 49000,
+    defaultColor: '#EAE4D8',
+    isResizable: false,
+    boxes: [
+      { bx: 0, by: 0.39, bz: 0, bw: 0.95, bh: 0.06, bd: 0.95, material: 'trim' },
+      { bx: 0, by: 0.19, bz: 0, bw: 0.42, bh: 0.36, bd: 0.42, material: 'wood' },
+    ],
+  },
+  {
+    id: 'bar-cart-01',
+    name: 'Brass Bar Cart',
+    category: 'table',
+    dimensions: { width: 0.85, depth: 0.45, height: 0.82 },
+    price: 39000,
+    defaultColor: '#C59B27',
+    isResizable: false,
+    boxes: [
+      { bx: 0, by: 0.22, bz: 0, bw: 0.8, bh: 0.04, bd: 0.42, material: 'glass' },
+      { bx: 0, by: 0.72, bz: 0, bw: 0.8, bh: 0.04, bd: 0.42, material: 'glass' },
+      { bx: -0.38, by: 0.41, bz: 0, bw: 0.04, bh: 0.82, bd: 0.42, material: 'metal' },
+      { bx: 0.38, by: 0.41, bz: 0, bw: 0.04, bh: 0.82, bd: 0.42, material: 'metal' },
+    ],
+  },
+  {
+    id: 'mirror-floor-01',
+    name: 'Full-Length Floor Mirror',
+    category: 'decor',
+    dimensions: { width: 0.75, depth: 0.35, height: 1.8 },
+    price: 34000,
+    defaultColor: '#C59B27',
+    isResizable: false,
+    boxes: [
+      { bx: 0, by: 0.9, bz: -0.05, bw: 0.75, bh: 1.8, bd: 0.06, material: 'metal' },
+      { bx: 0, by: 0.9, bz: -0.01, bw: 0.66, bh: 1.68, bd: 0.04, material: 'glass' },
+    ],
+  },
+  {
+    id: 'sculptural-plinth-01',
+    name: 'Sculptural Plinth & Vase',
+    category: 'decor',
+    dimensions: { width: 0.45, depth: 0.45, height: 1.15 },
+    price: 26000,
+    defaultColor: '#D8CFC2',
+    isResizable: false,
+    boxes: [
+      { bx: 0, by: 0.42, bz: 0, bw: 0.42, bh: 0.84, bd: 0.42, material: 'trim' },
+      { bx: 0, by: 0.99, bz: 0, bw: 0.24, bh: 0.3, bd: 0.24, material: 'accent' },
+    ],
+  },
+  {
+    id: 'lamp-tripod-01',
+    name: 'Brass Tripod Floor Lamp',
+    category: 'lighting',
+    dimensions: { width: 0.5, depth: 0.5, height: 1.65 },
+    price: 29000,
+    defaultColor: '#C59B27',
+    isResizable: false,
+    boxes: [
+      { bx: -0.16, by: 0.68, bz: 0.12, bw: 0.04, bh: 1.36, bd: 0.04, material: 'metal' },
+      { bx: 0.16, by: 0.68, bz: 0.12, bw: 0.04, bh: 1.36, bd: 0.04, material: 'metal' },
+      { bx: 0, by: 0.68, bz: -0.16, bw: 0.04, bh: 1.36, bd: 0.04, material: 'metal' },
+      { bx: 0, by: 1.48, bz: 0, bw: 0.44, bh: 0.34, bd: 0.44, material: 'lamp' },
+    ],
+  },
+  {
+    id: 'curtain-linen-01',
+    name: 'Sheer Linen Curtains',
+    category: 'decor',
+    dimensions: { width: 1.8, depth: 0.16, height: 2.35 },
+    price: 24000,
+    defaultColor: '#F4F1EA',
+    isResizable: true,
+    boxes: [
+      // Brushed silver rod
+      { bx: 0, by: 2.32, bz: 0, bw: 1.88, bh: 0.03, bd: 0.03, material: 'metal', color: '#C8CDD2' },
+      // Left sheer pleated folds (no hardcoded box color so user color picker works)
+      { bx: -0.78, by: 1.24, bz: 0, bw: 0.12, bh: 2.14, bd: 0.1, material: 'fabric' },
+      { bx: -0.64, by: 1.24, bz: 0.03, bw: 0.12, bh: 2.14, bd: 0.12, material: 'fabric' },
+      { bx: -0.5, by: 1.24, bz: 0, bw: 0.12, bh: 2.14, bd: 0.1, material: 'fabric' },
+      // Right sheer pleated folds
+      { bx: 0.5, by: 1.24, bz: 0, bw: 0.12, bh: 2.14, bd: 0.1, material: 'fabric' },
+      { bx: 0.64, by: 1.24, bz: 0.03, bw: 0.12, bh: 2.14, bd: 0.12, material: 'fabric' },
+      { bx: 0.78, by: 1.24, bz: 0, bw: 0.12, bh: 2.14, bd: 0.1, material: 'fabric' },
+    ],
+  },
+  {
+    id: 'curtain-velvet-01',
+    name: 'Luxury Velvet Drapes',
+    category: 'decor',
+    dimensions: { width: 2.0, depth: 0.18, height: 2.42 },
+    price: 36000,
+    defaultColor: '#3B4D3B',
+    isResizable: true,
+    boxes: [
+      // Aged brass rod + finials
+      { bx: 0, by: 2.4, bz: 0, bw: 2.12, bh: 0.04, bd: 0.04, material: 'metal' },
+      // Tailored top valance / pelmet
+      { bx: 0, by: 2.3, bz: 0.03, bw: 2.02, bh: 0.2, bd: 0.14, material: 'fabric' },
+      // Left heavy pleated velvet panels + gold tie-back
+      { bx: -0.82, by: 1.15, bz: 0.01, bw: 0.16, bh: 2.26, bd: 0.15, material: 'fabric' },
+      { bx: -0.64, by: 1.15, bz: 0.04, bw: 0.16, bh: 2.26, bd: 0.17, material: 'fabric' },
+      { bx: -0.73, by: 1.02, bz: 0.05, bw: 0.36, bh: 0.06, bd: 0.18, material: 'metal' },
+      // Right heavy pleated velvet panels + gold tie-back
+      { bx: 0.64, by: 1.15, bz: 0.04, bw: 0.16, bh: 2.26, bd: 0.17, material: 'fabric' },
+      { bx: 0.82, by: 1.15, bz: 0.01, bw: 0.16, bh: 2.26, bd: 0.15, material: 'fabric' },
+      { bx: 0.73, by: 1.02, bz: 0.05, bw: 0.36, bh: 0.06, bd: 0.18, material: 'metal' },
+    ],
+  },
+  {
+    id: 'rug-runner-01',
+    name: 'Woven Runner Rug 0.9×2.6m',
+    category: 'decor',
+    dimensions: { width: 0.9, depth: 2.6, height: 0.02 },
+    price: 18000,
+    defaultColor: '#DFD4C1',
+    isResizable: true,
+    flat: true,
+    boxes: [
+      { bx: 0, by: 0.01, bz: 0, bw: 0.9, bh: 0.02, bd: 2.6, material: 'fabric' },
     ],
   },
 ];
