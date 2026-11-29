@@ -8,6 +8,8 @@ import { useRoomStore } from '@/store/roomStore';
 import { useAuthStore } from '@/store/authStore';
 import { ROOM_CATEGORIES, getRoomPreset } from '@/data/roomPresets';
 import { formatLength, formatArea } from '@/lib/units';
+import { useSpeechRecognition } from '@/hooks/useSpeechRecognition';
+import type { ProjectsVoiceAction } from '@/components/navigation/GlobalVoiceControl';
 import AppHeader from '@/components/navigation/AppHeader';
 import AppFooter from '@/components/navigation/AppFooter';
 import RoomWiseStudio from '@/components/studio/RoomWiseStudio';
@@ -32,6 +34,8 @@ import {
   X,
   Check,
   Download,
+  Mic,
+  MicOff,
 } from 'lucide-react';
 
 const ROOM_TYPES = ['All', ...ROOM_CATEGORIES];
@@ -73,6 +77,14 @@ export default function ProjectsPage() {
   const [projectToRename, setProjectToRename] = useState<{ id: string; name: string } | null>(null);
   const [renameInputValue, setRenameInputValue] = useState('');
 
+  const searchVoice = useSpeechRecognition({
+    onFinalResult: (spoken) => setSearchQuery(spoken),
+  });
+
+  const modalNameVoice = useSpeechRecognition({
+    onFinalResult: (spoken) => setNewName(spoken),
+  });
+
   useEffect(() => {
     useAuthStore.getState().initAuth();
     if (!useAuthStore.getState().currentUser) {
@@ -81,6 +93,37 @@ export default function ProjectsPage() {
     }
     initFromStorage();
   }, [initFromStorage, router]);
+
+  useEffect(() => {
+    const applyVoiceAction = (action: ProjectsVoiceAction) => {
+      if (action.type === 'FILTER') setSelectedType(action.roomType);
+      else if (action.type === 'SEARCH') setSearchQuery(action.query);
+      else if (action.type === 'VIEW') setViewMode(action.viewMode);
+      else if (action.type === 'DELETE_PROJECT') {
+        // Open the delete confirmation modal for the already-matched project
+        setProjectToDelete({ id: action.id, name: action.name });
+      } else if (action.type === 'RENAME_PROJECT') {
+        // Open rename modal pre-filled with new name so user just confirms
+        setProjectToRename({ id: action.id, name: action.name });
+        setRenameInputValue(action.newName);
+      } else if (action.type === 'OPEN_CREATE') {
+        setIsCreateModalOpen(true);
+      }
+    };
+
+    const win = window as unknown as { __roomwisePendingProjectsVoice?: ProjectsVoiceAction };
+    if (win.__roomwisePendingProjectsVoice) {
+      applyVoiceAction(win.__roomwisePendingProjectsVoice);
+      delete win.__roomwisePendingProjectsVoice;
+    }
+
+    const handler = (e: Event) => {
+      const detail = (e as CustomEvent<ProjectsVoiceAction>).detail;
+      if (detail) applyVoiceAction(detail);
+    };
+    window.addEventListener('roomwise:projects-voice', handler);
+    return () => window.removeEventListener('roomwise:projects-voice', handler);
+  }, []);
 
   // Filtered projects
   const filteredProjects = useMemo(() => {
@@ -224,17 +267,38 @@ export default function ProjectsPage() {
                 placeholder="Search rooms or styles…"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-white/90 border border-[#161513]/15 rounded-full pl-9 pr-4 py-2 text-xs font-sans placeholder:text-[#161513]/40 focus:outline-none focus:ring-1 focus:ring-[#B5744C]"
+                className="w-full bg-white/90 border border-[#161513]/15 rounded-full pl-9 pr-14 py-2 text-xs font-sans placeholder:text-[#161513]/40 focus:outline-none focus:ring-1 focus:ring-[#B5744C]"
               />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#161513]/40 hover:text-[#161513]"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
+              <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="p-1 text-[#161513]/40 hover:text-[#161513] cursor-pointer"
+                    title="Clear search"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+                {searchVoice.isSupported && (
+                  <button
+                    type="button"
+                    onClick={searchVoice.toggleListening}
+                    className={`p-1 rounded-full transition-colors cursor-pointer ${
+                      searchVoice.isListening
+                        ? 'bg-[#B5744C] text-white'
+                        : 'text-[#B5744C] hover:bg-[#B5744C]/10'
+                    }`}
+                    title={searchVoice.isListening ? 'Stop voice search' : 'Search by voice'}
+                  >
+                    {searchVoice.isListening ? (
+                      <MicOff className="w-3.5 h-3.5" />
+                    ) : (
+                      <Mic className="w-3.5 h-3.5" />
+                    )}
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="hidden sm:flex items-center p-1 bg-white/70 rounded-full border border-[#161513]/15">
@@ -297,6 +361,7 @@ export default function ProjectsPage() {
               const dateStr = new Date(project.updatedAt).toLocaleDateString('en-US', {
                 month: 'short',
                 day: 'numeric',
+                timeZone: 'UTC',
               });
 
               return (
@@ -552,9 +617,34 @@ export default function ProjectsPage() {
 
               <form onSubmit={handleCreateSubmit} className="space-y-4 text-xs font-sans">
                 <div>
-                  <label className="block font-semibold mb-1 uppercase tracking-wider text-[11px] text-[#596034]">
-                    Project Name
-                  </label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="font-semibold uppercase tracking-wider text-[11px] text-[#596034]">
+                      Project Name
+                    </label>
+                    {modalNameVoice.isSupported && (
+                      <button
+                        type="button"
+                        onClick={modalNameVoice.toggleListening}
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border cursor-pointer transition-colors ${
+                          modalNameVoice.isListening
+                            ? 'bg-[#B5744C] text-white border-[#B5744C]'
+                            : 'bg-white text-[#161513] border-[#161513]/15 hover:border-[#B5744C]'
+                        }`}
+                      >
+                        {modalNameVoice.isListening ? (
+                          <>
+                            <MicOff className="w-3 h-3" />
+                            <span>Listening…</span>
+                          </>
+                        ) : (
+                          <>
+                            <Mic className="w-3 h-3 text-[#B5744C]" />
+                            <span>Speak</span>
+                          </>
+                        )}
+                      </button>
+                    )}
+                  </div>
                   <input
                     type="text"
                     required

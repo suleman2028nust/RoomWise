@@ -69,6 +69,20 @@ export default function SettingsPage() {
   const [passwordMessage, setPasswordMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   useEffect(() => {
+    const win = window as unknown as { __roomwisePendingSettingsTab?: 'profile' | 'preferences' | 'data' };
+    if (win.__roomwisePendingSettingsTab) {
+      setActiveTab(win.__roomwisePendingSettingsTab);
+      delete win.__roomwisePendingSettingsTab;
+    }
+    const handler = (e: Event) => {
+      const tab = (e as CustomEvent<'profile' | 'preferences' | 'data'>).detail;
+      if (tab) setActiveTab(tab);
+    };
+    window.addEventListener('roomwise:settings-tab', handler);
+    return () => window.removeEventListener('roomwise:settings-tab', handler);
+  }, []);
+
+  useEffect(() => {
     useAuthStore.getState().initAuth();
     if (!useAuthStore.getState().currentUser) {
       router.replace('/');

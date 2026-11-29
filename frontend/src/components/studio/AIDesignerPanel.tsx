@@ -1,9 +1,11 @@
 'use client';
 
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useRoomStore } from '@/store/roomStore';
 import { fileToImagePayload } from '@/lib/roomwiseApi';
+import { useSpeechRecognition, useSpeechSynthesis } from '@/hooks/useSpeechRecognition';
+import { formatLength, getCurrencySymbol } from '@/lib/units';
 import {
   Sparkles,
   CheckCircle2,
@@ -15,6 +17,10 @@ import {
   MessageSquareText,
   Lightbulb,
   Plus,
+  Mic,
+  MicOff,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 
 const QUICK_SUGGESTION_PROMPTS = [
@@ -54,6 +60,7 @@ export default function AIDesignerPanel() {
     addFurnitureFromCatalog,
     backendOnline,
     checkBackend,
+    settings,
   } = useRoomStore();
 
   const [aiMode, setAiMode] = useState<'generate' | 'suggest'>('generate');
@@ -61,6 +68,101 @@ export default function AIDesignerPanel() {
   const [question, setQuestion] = useState('');
   const [imageError, setImageError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const briefVoice = useSpeechRecognition({
+    onFinalResult: (spoken) => {
+      const current = useRoomStore.getState().preferences.brief.trim();
+      setPreferences({ brief: current ? `${current} ${spoken}` : spoken });
+    },
+  });
+
+  const questionVoice = useSpeechRecognition({
+    onFinalResult: (spoken) => {
+      setQuestion((prev) => (prev.trim() ? `${prev.trim()} ${spoken}` : spoken));
+    },
+  });
+
+  const tts = useSpeechSynthesis();
+
+  const voiceLatestRef = useRef({
+    designMode,
+    question,
+    furnitureLen: furniture.length,
+    proposedDesign,
+    suggestionReport,
+    tts,
+  });
+  voiceLatestRef.current = {
+    designMode,
+    question,
+    furnitureLen: furniture.length,
+    proposedDesign,
+    suggestionReport,
+    tts,
+  };
+
+  useEffect(() => {
+    type AIActionType =
+      | 'generate'
+      | 'suggest'
+      | 'apply'
+      | 'discard'
+      | 'mode_generate'
+      | 'mode_suggest'
+      | 'mode_enhance'
+      | 'mode_replace'
+      | 'read'
+      | 'stop_read';
+
+    const handler = (e: Event) => {
+      const action = (e as CustomEvent<AIActionType>).detail;
+      if (!action) return;
+      const cur = voiceLatestRef.current;
+      const store = useRoomStore.getState();
+
+      switch (action) {
+        case 'generate':
+          setAiMode('generate');
+          store.requestAIDesign(cur.furnitureLen > 0 ? cur.designMode : 'replace');
+          break;
+        case 'suggest':
+          setAiMode('suggest');
+          store.requestAISuggestions(cur.question);
+          break;
+        case 'apply':
+          store.applyProposedDesign();
+          break;
+        case 'discard':
+          store.discardProposedDesign();
+          break;
+        case 'mode_generate':
+          setAiMode('generate');
+          break;
+        case 'mode_suggest':
+          setAiMode('suggest');
+          break;
+        case 'mode_enhance':
+          setAiMode('generate');
+          setDesignMode('enhance');
+          break;
+        case 'mode_replace':
+          setAiMode('generate');
+          setDesignMode('replace');
+          break;
+        case 'read': {
+          const text = cur.proposedDesign?.summary ?? cur.suggestionReport?.headline ?? '';
+          if (text) cur.tts.speak(text);
+          break;
+        }
+        case 'stop_read':
+          cur.tts.stop();
+          break;
+      }
+    };
+
+    window.addEventListener('roomwise:ai-action', handler);
+    return () => window.removeEventListener('roomwise:ai-action', handler);
+  }, []);
 
   const handleFileUpload = async (
     e: React.ChangeEvent<HTMLInputElement>,
@@ -159,9 +261,29 @@ export default function AIDesignerPanel() {
                   Proposal Ready
                 </span>
               </div>
-              <span className="text-[11px] text-white/50 font-mono">
-                {generationMeta?.model || 'RoomWise AI'}
-              </span>
+              <div className="flex items-center gap-2">
+                {tts.isSupported && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      tts.isSpeaking
+                        ? tts.stop()
+                        : tts.speak(`${proposedDesign.styleName}. ${proposedDesign.summary}`)
+                    }
+                    className="p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white/80 hover:text-white transition-colors cursor-pointer"
+                    title={tts.isSpeaking ? 'Stop reading' : 'Read summary aloud'}
+                  >
+                    {tts.isSpeaking ? (
+                      <VolumeX className="w-3.5 h-3.5 text-[#DEC8A8]" />
+                    ) : (
+                      <Volume2 className="w-3.5 h-3.5 text-[#DEC8A8]" />
+                    )}
+                  </button>
+                )}
+                <span className="text-[11px] text-white/50 font-mono">
+                  {generationMeta?.model || 'RoomWise AI'}
+                </span>
+              </div>
             </div>
 
             <div>
@@ -355,9 +477,42 @@ export default function AIDesignerPanel() {
 
           {/* Design Brief / Instructions */}
           <div>
-            <label className="block text-[11px] font-semibold tracking-wider uppercase text-[#596034] mb-2">
-              Design Brief &amp; Preferences
-            </label>
+            <div className="flex items-center justify-between mb-2">
+              <label className="text-[11px] font-semibold tracking-wider uppercase text-[#596034]">
+                Design Brief &amp; Preferences
+              </label>
+              <button
+                type="button"
+                onClick={briefVoice.toggleListening}
+                disabled={!briefVoice.isSupported}
+                title={
+                  !briefVoice.isSupported
+                    ? 'Voice dictation requires Chrome, Edge, or Safari'
+                    : briefVoice.isListening
+                    ? 'Stop listening'
+                    : 'Dictate design brief'
+                }
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-all ${
+                  !briefVoice.isSupported
+                    ? 'opacity-45 cursor-not-allowed bg-white/50 border-[#161513]/15 text-[#4A453D]'
+                    : briefVoice.isListening
+                    ? 'bg-[#B5744C] text-white border-[#B5744C] cursor-pointer shadow-xs'
+                    : 'bg-white/80 text-[#161513] border-[#161513]/15 hover:border-[#B5744C] cursor-pointer'
+                }`}
+              >
+                {briefVoice.isListening ? (
+                  <>
+                    <MicOff className="w-3 h-3" />
+                    <span>Listening…</span>
+                  </>
+                ) : (
+                  <>
+                    <Mic className="w-3 h-3 text-[#B5744C]" />
+                    <span>Speak</span>
+                  </>
+                )}
+              </button>
+            </div>
             <textarea
               rows={3}
               value={preferences.brief}
@@ -365,6 +520,14 @@ export default function AIDesignerPanel() {
               placeholder="e.g. A serene living room with a sofa facing the TV, warm lighting, and clear walkways."
               className="w-full text-xs font-sans p-3 rounded-xl border border-[#161513]/20 bg-white/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#B5744C] transition-all leading-relaxed"
             />
+            {briefVoice.isListening && briefVoice.interimTranscript && (
+              <p className="text-[11px] text-[#B5744C] italic mt-1 m-0">
+                “{briefVoice.interimTranscript}…”
+              </p>
+            )}
+            {briefVoice.error && (
+              <p className="text-[11px] text-red-600 mt-1 m-0">{briefVoice.error}</p>
+            )}
           </div>
 
           {/* Budget & Max Items */}
@@ -384,7 +547,7 @@ export default function AIDesignerPanel() {
                   className="w-full text-xs font-mono p-2.5 pl-7 rounded-xl border border-[#161513]/20 bg-white/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#B5744C]"
                 />
                 <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-sans text-black/50">
-                  $
+                  {getCurrencySymbol(preferences.currency || settings.defaultCurrency).trim()}
                 </span>
               </div>
             </div>
@@ -503,7 +666,7 @@ export default function AIDesignerPanel() {
                 Current Room Snapshot
               </span>
               <span className="text-[11px] font-mono text-[#4A453D]">
-                {room.width}m × {room.length}m
+                {formatLength(room.width, settings.units)} × {formatLength(room.length, settings.units)}
               </span>
             </div>
             <p className="text-xs text-[#4A453D] m-0">
@@ -513,9 +676,42 @@ export default function AIDesignerPanel() {
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold tracking-wider uppercase text-[#596034] mb-1.5">
-              Ask the AI Designer (Optional)
-            </label>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="text-[11px] font-semibold tracking-wider uppercase text-[#596034]">
+                Ask the AI Designer (Optional)
+              </label>
+              <button
+                type="button"
+                onClick={questionVoice.toggleListening}
+                disabled={!questionVoice.isSupported}
+                title={
+                  !questionVoice.isSupported
+                    ? 'Voice input requires Chrome, Edge, or Safari'
+                    : questionVoice.isListening
+                    ? 'Stop listening'
+                    : 'Ask by voice'
+                }
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-all ${
+                  !questionVoice.isSupported
+                    ? 'opacity-45 cursor-not-allowed bg-white/50 border-[#161513]/15 text-[#4A453D]'
+                    : questionVoice.isListening
+                    ? 'bg-[#B5744C] text-white border-[#B5744C] cursor-pointer shadow-xs'
+                    : 'bg-white/80 text-[#161513] border-[#161513]/15 hover:border-[#B5744C] cursor-pointer'
+                }`}
+              >
+                {questionVoice.isListening ? (
+                  <>
+                    <MicOff className="w-3 h-3" />
+                    <span>Listening…</span>
+                  </>
+                ) : (
+                  <>
+                    <Mic className="w-3 h-3 text-[#B5744C]" />
+                    <span>Speak</span>
+                  </>
+                )}
+              </button>
+            </div>
             <textarea
               rows={2}
               value={question}
@@ -523,6 +719,14 @@ export default function AIDesignerPanel() {
               placeholder="e.g. Are my sofa and TV positioned well? How can I improve circulation?"
               className="w-full text-xs font-sans p-3 rounded-xl border border-[#161513]/20 bg-white/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#B5744C] leading-relaxed"
             />
+            {questionVoice.isListening && questionVoice.interimTranscript && (
+              <p className="text-[11px] text-[#B5744C] italic mt-1 m-0">
+                “{questionVoice.interimTranscript}…”
+              </p>
+            )}
+            {questionVoice.error && (
+              <p className="text-[11px] text-red-600 mt-1 m-0">{questionVoice.error}</p>
+            )}
             <div className="flex flex-wrap gap-1.5 mt-2">
               {QUICK_SUGGESTION_PROMPTS.map((chip) => (
                 <button
@@ -584,6 +788,26 @@ export default function AIDesignerPanel() {
                     Layout Review
                   </span>
                   <div className="flex items-center gap-2">
+                    {tts.isSupported && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          tts.isSpeaking
+                            ? tts.stop()
+                            : tts.speak(
+                                `Room score ${suggestionReport.overallScore.toFixed(1)} out of 10. ${suggestionReport.headline}`,
+                              )
+                        }
+                        className="p-1 rounded-full hover:bg-white/15 text-white/75 hover:text-white cursor-pointer"
+                        title={tts.isSpeaking ? 'Stop reading' : 'Read review aloud'}
+                      >
+                        {tts.isSpeaking ? (
+                          <VolumeX className="w-3.5 h-3.5 text-[#DEC8A8]" />
+                        ) : (
+                          <Volume2 className="w-3.5 h-3.5 text-[#DEC8A8]" />
+                        )}
+                      </button>
+                    )}
                     <span className="px-2.5 py-0.5 rounded-full bg-[#B5744C] text-white font-mono text-xs font-bold">
                       {suggestionReport.overallScore.toFixed(1)} / 10
                     </span>

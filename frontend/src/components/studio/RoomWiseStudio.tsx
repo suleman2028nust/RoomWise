@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useRoomStore } from '@/store/roomStore';
 import RoomViewport from './RoomViewport';
@@ -8,6 +9,9 @@ import AIDesignerPanel from './AIDesignerPanel';
 import { FURNITURE_CATALOG } from '@/data/furnitureCatalog';
 import { ROOM_CATEGORIES, getRoomPreset } from '@/data/roomPresets';
 import { formatLength, formatArea } from '@/lib/units';
+import { useSpeechRecognition } from '@/hooks/useSpeechRecognition';
+import { STUDIO_THEME_PRESETS } from '@/lib/voiceCommands';
+import { executeVoiceCommandAction } from '@/lib/voiceExecutor';
 import { OpeningType, WallOrientation, WallTextureType, FloorMaterialType } from '@/types/roomwise';
 import {
   Sparkles,
@@ -28,9 +32,13 @@ import {
   Copy,
   FolderOpen,
   Search,
+  Mic,
+  MicOff,
 } from 'lucide-react';
 
 export default function RoomWiseStudio() {
+  const router = useRouter();
+  const pathname = usePathname();
   const {
     isStudioOpen,
     closeStudio,
@@ -57,6 +65,13 @@ export default function RoomWiseStudio() {
     isPreviewing,
     resetProject,
     settings,
+    setActiveView,
+    furniture,
+    selectedFurnitureId,
+    updateFurniture,
+    removeFurniture,
+    previousFurniture,
+    undoApplyDesign,
   } = useRoomStore();
 
   const [activeTab, setActiveTab] = useState<'ai' | 'catalog' | 'room'>('ai');
@@ -78,6 +93,60 @@ export default function RoomWiseStudio() {
   const [newInteriorWidth, setNewInteriorWidth] = useState(5.5);
   const [newInteriorLength, setNewInteriorLength] = useState(6.0);
   const [newInteriorHeight, setNewInteriorHeight] = useState(2.8);
+  const [voiceFeedback, setVoiceFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [showVoiceHelp, setShowVoiceHelp] = useState(false);
+
+  const showVoiceNotice = (ok: boolean, text: string) => {
+    setVoiceFeedback({ ok, text });
+    setTimeout(() => {
+      setVoiceFeedback((prev) => (prev?.text === text ? null : prev));
+    }, 3500);
+  };
+
+  const studioVoice = useSpeechRecognition({
+    persistent: true,
+    onFinalResult: (spoken) =>
+      executeVoiceCommandAction(spoken, {
+        pathname,
+        navigate: (p) => router.push(p),
+        showNotice: showVoiceNotice,
+        stopListening: () => studioVoice.stopListening(),
+        setActiveTab,
+      }),
+  });
+
+  // Turn off Studio voice automatically when Studio closes
+  useEffect(() => {
+    if (!isStudioOpen) {
+      studioVoice.stopListening();
+      setShowVoiceHelp(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isStudioOpen]);
+
+  const interiorNameVoice = useSpeechRecognition({
+    onFinalResult: (spoken) => setNewInteriorName(spoken),
+  });
+
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const tab = (e as CustomEvent<'ai' | 'catalog' | 'room'>).detail;
+      if (tab) setActiveTab(tab);
+    };
+    window.addEventListener('roomwise:studio-tab', handler);
+    return () => window.removeEventListener('roomwise:studio-tab', handler);
+  }, []);
+
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const detail = (e as CustomEvent<{ category?: string; search?: string }>).detail;
+      if (!detail) return;
+      if (detail.category !== undefined) setCatalogCategory(detail.category);
+      if (detail.search !== undefined) setCatalogSearch(detail.search);
+    };
+    window.addEventListener('roomwise:studio-catalog', handler);
+    return () => window.removeEventListener('roomwise:studio-catalog', handler);
+  }, []);
 
   if (!isStudioOpen) return null;
 
@@ -309,8 +378,84 @@ export default function RoomWiseStudio() {
           <span>{formatArea(room.width * room.length, settings.units)}</span>
         </div>
 
-        {/* Right Actions: New Interior, Save, Reset & Exit */}
+        {/* Right Actions: Voice Command, New Interior, Save, Reset & Exit */}
         <div className="flex items-center gap-2.5">
+          {/* Voice Command Trigger + Help */}
+          <div className="relative flex items-center">
+            <button
+              type="button"
+              onClick={() => {
+                setShowVoiceHelp(false);
+                studioVoice.toggleListening();
+              }}
+              disabled={!studioVoice.isSupported}
+              title={
+                !studioVoice.isSupported
+                  ? 'Voice commands require Chrome, Edge, or Safari'
+                  : studioVoice.isListening
+                  ? 'Stop voice command'
+                  : 'Voice command (e.g. "Add lamp", "Switch to 2D", "Rotate")'
+              }
+              className={`text-xs font-medium px-3 py-1.5 rounded-full border flex items-center gap-1.5 transition-all shadow-2xs ${
+                !studioVoice.isSupported
+                  ? 'opacity-45 cursor-not-allowed bg-white border-[#161513]/10 text-[#4A453D]'
+                  : studioVoice.isListening
+                  ? 'bg-[#B5744C] text-white border-[#B5744C] cursor-pointer'
+                  : 'bg-white border-[#161513]/15 text-[#161513] hover:border-[#B5744C] cursor-pointer'
+              }`}
+            >
+              {studioVoice.isListening ? (
+                <>
+                  <MicOff className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Listening…</span>
+                </>
+              ) : (
+                <>
+                  <Mic className="w-3.5 h-3.5 text-[#B5744C]" />
+                  <span className="hidden sm:inline">Voice</span>
+                </>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowVoiceHelp((v) => !v)}
+              className="ml-1 w-6 h-6 rounded-full text-[#4A453D] hover:text-[#161513] hover:bg-black/5 flex items-center justify-center cursor-pointer"
+              title="Supported voice commands"
+              aria-label="Supported voice commands"
+            >
+              <HelpCircle className="w-3.5 h-3.5" />
+            </button>
+
+            {showVoiceHelp && (
+              <div className="absolute right-0 top-11 z-50 w-72 bg-[#161513] text-[#F4F1EA] rounded-2xl p-4 shadow-2xl border border-white/10 text-xs space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-[#DEC8A8] uppercase tracking-wider text-[11px]">
+                    Voice Commands
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowVoiceHelp(false)}
+                    className="text-white/60 hover:text-white cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                <ul className="space-y-1.5 text-[11px] text-white/85 m-0 p-0 list-none">
+                  <li><span className="text-[#DEC8A8] font-mono">“Add chair / curtains / lamp / sofa”</span></li>
+                  <li><span className="text-[#DEC8A8] font-mono">“Select sofa”</span> / <span className="text-[#DEC8A8] font-mono">“Move to left wall”</span></li>
+                  <li><span className="text-[#DEC8A8] font-mono">“Move left / right / up / down”</span></li>
+                  <li><span className="text-[#DEC8A8] font-mono">“Rotate / Center / Delete / Duplicate it”</span></li>
+                  <li><span className="text-[#DEC8A8] font-mono">“Make it navy”</span> — change furniture color</li>
+                  <li><span className="text-[#DEC8A8] font-mono">“Change wall color to sage green”</span></li>
+                  <li><span className="text-[#DEC8A8] font-mono">“Change theme”</span> / <span className="text-[#DEC8A8] font-mono">“Apply Japandi”</span></li>
+                  <li><span className="text-[#DEC8A8] font-mono">“Switch to 2D / 3D”</span> / <span className="text-[#DEC8A8] font-mono">“Save project”</span></li>
+                  <li><span className="text-[#DEC8A8] font-mono">“Open / Duplicate / Delete [name]”</span></li>
+                  <li><span className="text-[#DEC8A8] font-mono">“Stop listening”</span> — turn mic off</li>
+                </ul>
+              </div>
+            )}
+          </div>
+
           <button
             type="button"
             onClick={() => {
@@ -364,6 +509,30 @@ export default function RoomWiseStudio() {
 
       {/* Main Studio Body: Viewport + Inspector Sidebar */}
       <div className="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
+        {/* Live Voice Status & Feedback Pill */}
+        {(studioVoice.isListening || studioVoice.error || voiceFeedback) && (
+          <div className="absolute top-3 left-1/2 -translate-x-1/2 z-30 pointer-events-none">
+            <div
+              className={`px-4 py-2 rounded-full shadow-xl border text-xs font-sans flex items-center gap-2 backdrop-blur-md ${
+                studioVoice.error || voiceFeedback?.ok === false
+                  ? 'bg-red-950/90 text-red-100 border-red-400/30'
+                  : 'bg-[#161513]/90 text-[#F4F1EA] border-white/15'
+              }`}
+            >
+              <Mic className={`w-3.5 h-3.5 text-[#B5744C] ${studioVoice.isListening && !settings.reducedMotion ? 'animate-pulse' : ''}`} />
+              <span>
+                {studioVoice.isListening && studioVoice.interimTranscript
+                  ? `“${studioVoice.interimTranscript}…”`
+                  : voiceFeedback
+                  ? voiceFeedback.text
+                  : studioVoice.isListening
+                  ? 'Listening for a command…'
+                  : studioVoice.error}
+              </span>
+            </div>
+          </div>
+        )}
+
         {/* Left: Interactive 2D & 3D Room Viewport with Drag & Drop */}
         <main className="flex-1 p-3 sm:p-5 overflow-hidden flex flex-col">
           <RoomViewport className="w-full h-full" />
@@ -553,25 +722,7 @@ export default function RoomWiseStudio() {
                       Interior Theme
                     </span>
                     <div className="grid grid-cols-2 gap-1.5">
-                      {(
-                        [
-                          { name: 'Warm Minimalist', wallColor: '#F4F1EA', wallTexture: 'solid', floorColor: '#D4B48C', floorMaterial: 'hardwood', accentColor: '#A79B8E' },
-                          { name: 'Modern Contemporary', wallColor: '#E8DFD6', wallTexture: 'wainscoting', floorColor: '#B5A493', floorMaterial: 'marble', accentColor: '#2E4057' },
-                          { name: 'Natural Scandinavian', wallColor: '#F4F1EA', wallTexture: 'solid', floorColor: '#E3D3C2', floorMaterial: 'hardwood', accentColor: '#9AA08C' },
-                          { name: 'Japandi', wallColor: '#E7DFD2', wallTexture: 'slats', floorColor: '#C4A882', floorMaterial: 'hardwood', accentColor: '#5D4E37' },
-                          { name: 'Industrial Loft', wallColor: '#EBE7E0', wallTexture: 'brick', floorColor: '#8C6D53', floorMaterial: 'hardwood', accentColor: '#C28B63' },
-                          { name: 'Mid-Century Modern', wallColor: '#F1ECE2', wallTexture: 'slats', floorColor: '#6B4A33', floorMaterial: 'hardwood', accentColor: '#2F6F73' },
-                          { name: 'Dark Luxury', wallColor: '#1F2421', wallTexture: 'wainscoting', floorColor: '#3B2D26', floorMaterial: 'herringbone', accentColor: '#D4AF37' },
-                          { name: 'Bohemian Organic', wallColor: '#F4F1EA', wallTexture: 'botanical', floorColor: '#D2B48C', floorMaterial: 'terrazzo', accentColor: '#C28B63' },
-                        ] as Array<{
-                          name: string;
-                          wallColor: string;
-                          wallTexture: WallTextureType;
-                          floorColor: string;
-                          floorMaterial: FloorMaterialType;
-                          accentColor: string;
-                        }>
-                      ).map((theme) => (
+                      {STUDIO_THEME_PRESETS.map((theme) => (
                         <button
                           key={theme.name}
                           type="button"
@@ -1149,9 +1300,34 @@ export default function RoomWiseStudio() {
 
               <form onSubmit={handleCreateNewInterior} className="space-y-4 text-xs">
                 <div>
-                  <label className="block font-semibold mb-1.5 uppercase tracking-wider text-[11px] text-[#596034]">
-                    Interior Name
-                  </label>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="font-semibold uppercase tracking-wider text-[11px] text-[#596034]">
+                      Interior Name
+                    </label>
+                    {interiorNameVoice.isSupported && (
+                      <button
+                        type="button"
+                        onClick={interiorNameVoice.toggleListening}
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border cursor-pointer transition-colors ${
+                          interiorNameVoice.isListening
+                            ? 'bg-[#B5744C] text-white border-[#B5744C]'
+                            : 'bg-white text-[#161513] border-[#161513]/15 hover:border-[#B5744C]'
+                        }`}
+                      >
+                        {interiorNameVoice.isListening ? (
+                          <>
+                            <MicOff className="w-3 h-3" />
+                            <span>Listening…</span>
+                          </>
+                        ) : (
+                          <>
+                            <Mic className="w-3 h-3 text-[#B5744C]" />
+                            <span>Speak</span>
+                          </>
+                        )}
+                      </button>
+                    )}
+                  </div>
                   <input
                     type="text"
                     required
