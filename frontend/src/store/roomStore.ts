@@ -118,6 +118,7 @@ export interface RoomState {
 
   // Data Export & Import
   exportAllProjectsJSON: () => string;
+  exportSelectedProjectsJSON: (ids: string[]) => string;
   importProjectsJSON: (jsonStr: string) => boolean;
   clearAllLocalData: () => void;
 
@@ -972,7 +973,7 @@ export const useRoomStore = create<RoomState>((set, get) => ({
         style: style || 'Warm Minimalist',
         brief: `Spacious, functional ${roomType.toLowerCase()} layout with natural lighting and considered flow.`,
         budget: 250000,
-        currency: 'USD',
+        currency: get().settings.defaultCurrency || 'USD',
         maxFurnitureItems: 8,
       },
       activePalette: DEFAULT_PALETTE,
@@ -1222,6 +1223,16 @@ export const useRoomStore = create<RoomState>((set, get) => ({
     set((state) => {
       const newSettings = { ...state.settings, ...partial };
       safeStorageSet(SETTINGS_STORAGE_KEY, newSettings);
+      if (partial.defaultCurrency && partial.defaultCurrency !== state.preferences.currency) {
+        const nextPrefs = { ...state.preferences, currency: partial.defaultCurrency };
+        const updatedProjects = state.projects.map((p) =>
+          p.id === state.activeProjectId
+            ? { ...p, preferences: { ...p.preferences, currency: partial.defaultCurrency } }
+            : p,
+        );
+        saveProjectsToStorage(updatedProjects);
+        return { settings: newSettings, preferences: nextPrefs, projects: updatedProjects };
+      }
       return { settings: newSettings };
     });
   },
@@ -1254,23 +1265,45 @@ export const useRoomStore = create<RoomState>((set, get) => ({
     return JSON.stringify(exportBundle, null, 2);
   },
 
+  exportSelectedProjectsJSON: (ids: string[]) => {
+    const { projects, settings } = get();
+    const selected = projects.filter((p) => ids.includes(p.id));
+    const exportBundle = {
+      app: 'RoomWise',
+      version: '2.0.0',
+      exportedAt: new Date().toISOString(),
+      projects: selected,
+      settings,
+      activityHistory: [],
+    };
+    return JSON.stringify(exportBundle, null, 2);
+  },
+
   importProjectsJSON: (jsonStr) => {
     try {
       const parsed = JSON.parse(jsonStr);
       if (!parsed.projects || !Array.isArray(parsed.projects)) return false;
 
+      const existing = get().projects;
+      const incoming = parsed.projects as typeof existing;
+      const incomingMap = new Map(incoming.map((p) => [p.id, p]));
+      const merged = [
+        ...incoming,
+        ...existing.filter((p) => !incomingMap.has(p.id)),
+      ];
+
       set({
-        projects: parsed.projects,
+        projects: merged,
         settings: parsed.settings ? { ...DEFAULT_SETTINGS, ...parsed.settings } : get().settings,
         activityHistory: parsed.activityHistory || get().activityHistory,
       });
 
-      saveProjectsToStorage(parsed.projects);
+      saveProjectsToStorage(merged);
       if (parsed.settings) safeStorageSet(SETTINGS_STORAGE_KEY, parsed.settings);
       if (parsed.activityHistory) safeStorageSet(ACTIVITY_STORAGE_KEY, parsed.activityHistory);
 
-      if (parsed.projects.length > 0) {
-        get().loadProject(parsed.projects[0].id);
+      if (incoming.length > 0) {
+        get().loadProject(incoming[0].id);
       }
       return true;
     } catch {

@@ -9,26 +9,22 @@ import AppHeader from '@/components/navigation/AppHeader';
 import AppFooter from '@/components/navigation/AppFooter';
 import RoomWiseStudio from '@/components/studio/RoomWiseStudio';
 import {
-  Settings,
   User,
   Sliders,
-  FolderKanban,
   Database,
   Download,
   Upload,
-  Trash2,
-  Check,
   AlertTriangle,
   Info,
   CheckCircle2,
-  X,
-  Compass,
+  Lock,
+  Square,
+  CheckSquare,
 } from 'lucide-react';
 
 const TABS = [
   { id: 'profile', label: 'Designer Profile', icon: User },
   { id: 'preferences', label: 'Preferences & Units', icon: Sliders },
-  { id: 'workspace', label: 'Default Workspace', icon: FolderKanban },
   { id: 'data', label: 'Storage & Backup', icon: Database },
 ];
 
@@ -39,26 +35,38 @@ export default function SettingsPage() {
     updateSettings,
     projects,
     exportAllProjectsJSON,
+    exportSelectedProjectsJSON,
     importProjectsJSON,
     clearAllLocalData,
     initFromStorage,
   } = useRoomStore();
 
-  const [activeTab, setActiveTab] = useState<'profile' | 'preferences' | 'workspace' | 'data'>('profile');
+  const { currentUser, updateProfile, changePassword } = useAuthStore();
+
+  const [activeTab, setActiveTab] = useState<'profile' | 'preferences' | 'data'>('profile');
   const [saveBanner, setSaveBanner] = useState(false);
   const [importStatus, setImportStatus] = useState<string | null>(null);
   const [isClearModalOpen, setIsClearModalOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // Export selection state
+  const [selectedExportIds, setSelectedExportIds] = useState<Set<string>>(new Set());
+
   // Form states
-  const [designerName, setDesignerName] = useState(settings.designerName);
+  const resolvedName = currentUser?.displayName || currentUser?.username || settings.designerName;
+  const [designerName, setDesignerName] = useState(resolvedName);
   const [designerRole, setDesignerRole] = useState(settings.designerRole);
-  const [bio, setBio] = useState(settings.bio);
   const [units, setUnits] = useState(settings.units);
   const [reducedMotion, setReducedMotion] = useState(settings.reducedMotion);
   const [gridSnapping, setGridSnapping] = useState(settings.gridSnapping);
   const [showDimensionLabels, setShowDimensionLabels] = useState(settings.showDimensionLabels);
   const [defaultCurrency, setDefaultCurrency] = useState(settings.defaultCurrency);
+
+  // Password change states
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordMessage, setPasswordMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   useEffect(() => {
     useAuthStore.getState().initAuth();
@@ -70,24 +78,43 @@ export default function SettingsPage() {
   }, [initFromStorage, router]);
 
   useEffect(() => {
-    setDesignerName(settings.designerName);
+    setDesignerName(currentUser?.displayName || currentUser?.username || settings.designerName);
     setDesignerRole(settings.designerRole);
-    setBio(settings.bio);
     setUnits(settings.units);
     setReducedMotion(settings.reducedMotion);
     setGridSnapping(settings.gridSnapping);
     setShowDimensionLabels(settings.showDimensionLabels);
     setDefaultCurrency(settings.defaultCurrency);
-  }, [settings]);
+  }, [settings, currentUser]);
 
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
+    const cleanName = designerName.trim() || currentUser?.username || 'Designer';
+    setDesignerName(cleanName);
     updateSettings({
-      designerName,
-      designerRole,
-      bio,
+      designerName: cleanName,
+      designerRole: designerRole.trim() || 'Interior Planner',
     });
+    updateProfile({ displayName: cleanName });
     triggerSaveBanner();
+  };
+
+  const handleChangePassword = (e: React.FormEvent) => {
+    e.preventDefault();
+    setPasswordMessage(null);
+    if (newPassword !== confirmPassword) {
+      setPasswordMessage({ type: 'error', text: 'New passwords do not match.' });
+      return;
+    }
+    const res = changePassword(currentPassword, newPassword);
+    if (res.success) {
+      setPasswordMessage({ type: 'success', text: 'Password updated successfully.' });
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+    } else {
+      setPasswordMessage({ type: 'error', text: res.error || 'Could not update password.' });
+    }
   };
 
   const handleSavePreferences = (e: React.FormEvent) => {
@@ -109,13 +136,44 @@ export default function SettingsPage() {
 
   const handleExportBackup = () => {
     const jsonStr = exportAllProjectsJSON();
+    triggerDownload(jsonStr, `roomwise-backup-${new Date().toISOString().slice(0, 10)}.json`);
+  };
+
+  const handleExportSelected = () => {
+    if (selectedExportIds.size === 0) return;
+    const jsonStr = exportSelectedProjectsJSON(Array.from(selectedExportIds));
+    const names = projects
+      .filter((p) => selectedExportIds.has(p.id))
+      .map((p) => p.name.toLowerCase().replace(/\s+/g, '-').slice(0, 20))
+      .join('_');
+    triggerDownload(jsonStr, `roomwise-${names}-${new Date().toISOString().slice(0, 10)}.json`);
+  };
+
+  const triggerDownload = (jsonStr: string, filename: string) => {
     const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(jsonStr);
-    const downloadAnchor = document.createElement('a');
-    downloadAnchor.setAttribute('href', dataStr);
-    downloadAnchor.setAttribute('download', `roomwise-backup-${new Date().toISOString().slice(0, 10)}.json`);
-    document.body.appendChild(downloadAnchor);
-    downloadAnchor.click();
-    downloadAnchor.remove();
+    const a = document.createElement('a');
+    a.setAttribute('href', dataStr);
+    a.setAttribute('download', filename);
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  };
+
+  const toggleExportId = (id: string) => {
+    setSelectedExportIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectAll = () => {
+    if (selectedExportIds.size === projects.length) {
+      setSelectedExportIds(new Set());
+    } else {
+      setSelectedExportIds(new Set(projects.map((p) => p.id)));
+    }
   };
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -213,86 +271,169 @@ export default function SettingsPage() {
           <div className="lg:col-span-9 bg-white/80 p-6 sm:p-9 rounded-3xl border border-[#161513]/10 shadow-xs">
             {/* Tab 1: Profile */}
             {activeTab === 'profile' && (
-              <form onSubmit={handleSaveProfile} className="space-y-6">
-                <div>
-                  <h2 className="font-display font-medium text-2xl text-[#161513] m-0">
-                    Designer Profile
-                  </h2>
-                  <p className="text-xs text-[#4A453D] mt-1 m-0 font-light leading-relaxed">
-                    Personalize your interior designer workspace identity.
-                  </p>
-                </div>
-
-                {/* Honest guest notice */}
-                <div className="bg-amber-50/70 border border-amber-200/80 p-3.5 rounded-2xl text-xs text-amber-900 flex items-start gap-3">
-                  <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
-                  <div className="leading-relaxed font-light">
-                    <strong>Guest Local Workspace:</strong> RoomWise runs client-side with no cloud account required. Your profile and projects persist in your browser's private local storage.
-                  </div>
-                </div>
-
-                {/* Avatar Preview */}
-                <div className="flex items-center gap-4 pt-2">
-                  <div className="w-16 h-16 rounded-full bg-[#596034] text-[#F4F1EA] flex items-center justify-center font-display font-medium text-2xl shadow-md border-2 border-white">
-                    {designerName ? designerName.charAt(0) : 'A'}
-                  </div>
+              <div className="space-y-8">
+                <form onSubmit={handleSaveProfile} className="space-y-6">
                   <div>
-                    <div className="font-display font-medium text-base text-[#161513]">
-                      {designerName || 'Designer'}
-                    </div>
-                    <div className="text-xs text-[#596034] font-mono">
-                      {designerRole || 'Lead Planner'}
+                    <h2 className="font-display font-medium text-2xl text-[#161513] m-0">
+                      Designer Profile
+                    </h2>
+                    <p className="text-xs text-[#4A453D] mt-1 m-0 font-light leading-relaxed">
+                      Personalize your RoomWise account identity and workspace role.
+                    </p>
+                  </div>
+
+                  {/* Signed-in account notice */}
+                  <div className="bg-[#596034]/8 border border-[#596034]/20 p-3.5 rounded-2xl text-xs text-[#161513] flex items-start gap-3">
+                    <Info className="w-4 h-4 text-[#596034] shrink-0 mt-0.5" />
+                    <div className="leading-relaxed font-light">
+                      <strong>Signed in as @{currentUser?.username || 'designer'}:</strong> Your profile, room projects, and workspace preferences are saved privately to your account on this browser.
                     </div>
                   </div>
-                </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-semibold uppercase tracking-wider text-[#596034] mb-1">
-                      Designer Name
-                    </label>
-                    <input
-                      type="text"
-                      value={designerName}
-                      onChange={(e) => setDesignerName(e.target.value)}
-                      className="w-full bg-white border border-[#161513]/20 rounded-xl p-3 text-xs focus:ring-1 focus:ring-[#B5744C] outline-none"
-                    />
+                  {/* Avatar Preview */}
+                  <div className="flex items-center gap-4 pt-2">
+                    <div className="w-16 h-16 rounded-full bg-[#596034] text-[#F4F1EA] flex items-center justify-center font-display font-medium text-2xl shadow-md border-2 border-white uppercase">
+                      {designerName ? designerName.charAt(0) : 'D'}
+                    </div>
+                    <div>
+                      <div className="font-display font-medium text-base text-[#161513]">
+                        {designerName || currentUser?.username || 'Designer'}
+                      </div>
+                      <div className="text-xs text-[#596034] font-mono">
+                        {designerRole || 'Lead Planner'} · @{currentUser?.username || 'designer'}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold uppercase tracking-wider text-[#596034] mb-1">
+                        Display Name
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={designerName}
+                        onChange={(e) => setDesignerName(e.target.value)}
+                        className="w-full bg-white border border-[#161513]/20 rounded-xl p-3 text-xs focus:ring-1 focus:ring-[#B5744C] outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold uppercase tracking-wider text-[#596034] mb-1">
+                        Role / Title
+                      </label>
+                      <input
+                        type="text"
+                        value={designerRole}
+                        onChange={(e) => setDesignerRole(e.target.value)}
+                        className="w-full bg-white border border-[#161513]/20 rounded-xl p-3 text-xs focus:ring-1 focus:ring-[#B5744C] outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="pt-1">
+                    <button
+                      type="submit"
+                      className="py-2.5 px-6 rounded-full bg-[#161513] text-[#F4F1EA] hover:bg-[#B5744C] text-xs font-semibold cursor-pointer transition-colors shadow-sm"
+                    >
+                      Save Profile Changes
+                    </button>
+                  </div>
+                </form>
+
+                {/* Change Password Section */}
+                <form
+                  onSubmit={handleChangePassword}
+                  className="pt-6 border-t border-[#161513]/10 space-y-5"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-full bg-[#161513]/5 border border-[#161513]/10 flex items-center justify-center">
+                      <Lock className="w-4 h-4 text-[#596034]" />
+                    </div>
+                    <div>
+                      <h3 className="font-display font-medium text-lg text-[#161513] m-0">
+                        Change Password
+                      </h3>
+                      <p className="text-xs text-[#4A453D] m-0 font-light">
+                        Update your account password (minimum 6 characters).
+                      </p>
+                    </div>
+                  </div>
+
+                  {passwordMessage && (
+                    <div
+                      className={`p-3 rounded-2xl text-xs font-medium flex items-center gap-2 border ${
+                        passwordMessage.type === 'success'
+                          ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+                          : 'bg-red-50 border-red-200 text-red-900'
+                      }`}
+                    >
+                      {passwordMessage.type === 'success' ? (
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                      ) : (
+                        <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
+                      )}
+                      <span>{passwordMessage.text}</span>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold uppercase tracking-wider text-[#596034] mb-1">
+                        Current Password
+                      </label>
+                      <input
+                        type="password"
+                        required
+                        value={currentPassword}
+                        onChange={(e) => setCurrentPassword(e.target.value)}
+                        placeholder="••••••••"
+                        className="w-full bg-white border border-[#161513]/20 rounded-xl p-3 text-xs focus:ring-1 focus:ring-[#B5744C] outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold uppercase tracking-wider text-[#596034] mb-1">
+                        New Password
+                      </label>
+                      <input
+                        type="password"
+                        required
+                        minLength={6}
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        placeholder="Min 6 characters"
+                        className="w-full bg-white border border-[#161513]/20 rounded-xl p-3 text-xs focus:ring-1 focus:ring-[#B5744C] outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold uppercase tracking-wider text-[#596034] mb-1">
+                        Confirm Password
+                      </label>
+                      <input
+                        type="password"
+                        required
+                        minLength={6}
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        placeholder="Repeat new password"
+                        className="w-full bg-white border border-[#161513]/20 rounded-xl p-3 text-xs focus:ring-1 focus:ring-[#B5744C] outline-none"
+                      />
+                    </div>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold uppercase tracking-wider text-[#596034] mb-1">
-                      Role / Title
-                    </label>
-                    <input
-                      type="text"
-                      value={designerRole}
-                      onChange={(e) => setDesignerRole(e.target.value)}
-                      className="w-full bg-white border border-[#161513]/20 rounded-xl p-3 text-xs focus:ring-1 focus:ring-[#B5744C] outline-none"
-                    />
+                    <button
+                      type="submit"
+                      className="py-2.5 px-6 rounded-full bg-white border border-[#161513]/20 hover:border-[#161513] hover:bg-[#161513] hover:text-[#F4F1EA] text-[#161513] text-xs font-semibold cursor-pointer transition-colors"
+                    >
+                      Update Password
+                    </button>
                   </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-[#596034] mb-1">
-                    Design Philosophy / Bio
-                  </label>
-                  <textarea
-                    rows={3}
-                    value={bio}
-                    onChange={(e) => setBio(e.target.value)}
-                    className="w-full bg-white border border-[#161513]/20 rounded-xl p-3 text-xs focus:ring-1 focus:ring-[#B5744C] outline-none leading-relaxed"
-                  />
-                </div>
-
-                <div className="pt-2">
-                  <button
-                    type="submit"
-                    className="py-2.5 px-6 rounded-full bg-[#161513] text-[#F4F1EA] hover:bg-[#B5744C] text-xs font-semibold cursor-pointer transition-colors shadow-sm"
-                  >
-                    Save Profile Changes
-                  </button>
-                </div>
-              </form>
+                </form>
+              </div>
             )}
 
             {/* Tab 2: Preferences */}
@@ -425,65 +566,7 @@ export default function SettingsPage() {
               </form>
             )}
 
-            {/* Tab 3: Workspace */}
-            {activeTab === 'workspace' && (
-              <div className="space-y-6">
-                <div>
-                  <h2 className="font-display font-medium text-2xl text-[#161513] m-0">
-                    Default Workspace Specs
-                  </h2>
-                  <p className="text-xs text-[#4A453D] mt-1 m-0 font-light leading-relaxed">
-                    Default dimensions applied when generating new rooms or launching empty templates.
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div className="bg-white p-4 rounded-2xl border border-[#161513]/10">
-                    <span className="text-[11px] uppercase tracking-wider text-[#596034] font-semibold block mb-1">
-                      Standard Width
-                    </span>
-                    <span className="font-display font-medium text-xl text-[#161513]">5.5 Metres</span>
-                    <span className="text-[11px] text-[#4A453D] block mt-1">East-West axis</span>
-                  </div>
-
-                  <div className="bg-white p-4 rounded-2xl border border-[#161513]/10">
-                    <span className="text-[11px] uppercase tracking-wider text-[#596034] font-semibold block mb-1">
-                      Standard Length
-                    </span>
-                    <span className="font-display font-medium text-xl text-[#161513]">6.0 Metres</span>
-                    <span className="text-[11px] text-[#4A453D] block mt-1">North-South axis</span>
-                  </div>
-
-                  <div className="bg-white p-4 rounded-2xl border border-[#161513]/10">
-                    <span className="text-[11px] uppercase tracking-wider text-[#596034] font-semibold block mb-1">
-                      Ceiling Height
-                    </span>
-                    <span className="font-display font-medium text-xl text-[#161513]">2.8 Metres</span>
-                    <span className="text-[11px] text-[#4A453D] block mt-1">Vertical clearance</span>
-                  </div>
-                </div>
-
-                <div className="bg-white/90 p-4 rounded-2xl border border-[#161513]/10 flex items-center justify-between gap-4">
-                  <div>
-                    <h3 className="font-display font-medium text-base text-[#161513] m-0">
-                      You currently have {projects.length} room project(s)
-                    </h3>
-                    <p className="text-xs text-[#4A453D] mt-0.5 m-0 font-light">
-                      Each project maintains its own furniture layout, door clearances, and color palettes.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => (window.location.href = '/projects')}
-                    className="py-2 px-4 rounded-full bg-[#161513] text-[#F4F1EA] text-xs font-medium hover:bg-[#B5744C] cursor-pointer shrink-0"
-                  >
-                    View Projects
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* Tab 4: Data & Backup */}
+            {/* Tab 3: Data & Backup */}
             {activeTab === 'data' && (
               <div className="space-y-6">
                 <div>
@@ -491,7 +574,7 @@ export default function SettingsPage() {
                     Storage & Backup
                   </h2>
                   <p className="text-xs text-[#4A453D] mt-1 m-0 font-light leading-relaxed">
-                    Export your designs as standalone JSON files to back up or transfer to another device.
+                    Export selected or all designs as JSON files. Import a backup to restore a previous workspace.
                   </p>
                 </div>
 
@@ -502,73 +585,136 @@ export default function SettingsPage() {
                   </div>
                 )}
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {/* Export Backup Card */}
-                  <div className="bg-white p-5 rounded-2xl border border-[#161513]/10 flex flex-col justify-between space-y-4">
-                    <div>
-                      <div className="flex items-center gap-2 text-xs font-semibold text-[#596034] uppercase tracking-wider mb-1">
-                        <Download className="w-4 h-4" />
-                        <span>Export Backup</span>
-                      </div>
-                      <h3 className="font-display font-medium text-lg text-[#161513] m-0 mb-1">
-                        Download All Projects
-                      </h3>
-                      <p className="text-xs text-[#4A453D] font-light leading-relaxed m-0">
-                        Bundles all {projects.length} room layouts, furniture coordinates, and designer preferences into a single JSON file.
-                      </p>
+                {/* Project Selection for Export */}
+                <div className="bg-white rounded-2xl border border-[#161513]/10 overflow-hidden">
+                  {/* Header row */}
+                  <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-[#161513]/10 bg-[#F4F1EA]/60">
+                    <div className="flex items-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={toggleSelectAll}
+                        className="flex items-center gap-2 cursor-pointer group"
+                      >
+                        {selectedExportIds.size === projects.length && projects.length > 0 ? (
+                          <CheckSquare className="w-4 h-4 text-[#596034]" />
+                        ) : (
+                          <Square className="w-4 h-4 text-[#161513]/40 group-hover:text-[#596034]" />
+                        )}
+                        <span className="text-xs font-semibold text-[#161513] uppercase tracking-wider">
+                          {selectedExportIds.size === projects.length && projects.length > 0
+                            ? 'Deselect All'
+                            : 'Select All'}
+                        </span>
+                      </button>
+                      {selectedExportIds.size > 0 && (
+                        <span className="text-[11px] text-[#596034] font-mono bg-[#596034]/10 px-2 py-0.5 rounded-full">
+                          {selectedExportIds.size} selected
+                        </span>
+                      )}
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={handleExportBackup}
-                      className="w-full py-2.5 px-4 rounded-xl bg-[#161513] text-[#F4F1EA] hover:bg-[#B5744C] text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
-                    >
-                      <Download className="w-3.5 h-3.5 text-[#DEC8A8]" />
-                      <span>Download .roomwise JSON</span>
-                    </button>
+                    <div className="flex items-center gap-2">
+                      {selectedExportIds.size > 0 && selectedExportIds.size < projects.length && (
+                        <button
+                          type="button"
+                          onClick={handleExportSelected}
+                          className="flex items-center gap-1.5 py-1.5 px-3.5 rounded-full bg-[#596034] text-[#F4F1EA] hover:bg-[#4a5230] text-xs font-semibold cursor-pointer transition-colors"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          <span>Download Selected ({selectedExportIds.size})</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={handleExportBackup}
+                        className="flex items-center gap-1.5 py-1.5 px-3.5 rounded-full bg-[#161513] text-[#F4F1EA] hover:bg-[#B5744C] text-xs font-semibold cursor-pointer transition-colors"
+                      >
+                        <Download className="w-3.5 h-3.5 text-[#DEC8A8]" />
+                        <span>Download All</span>
+                      </button>
+                    </div>
                   </div>
 
-                  {/* Restore Backup Card */}
-                  <div className="bg-white p-5 rounded-2xl border border-[#161513]/10 flex flex-col justify-between space-y-4">
-                    <div>
-                      <div className="flex items-center gap-2 text-xs font-semibold text-[#596034] uppercase tracking-wider mb-1">
-                        <Upload className="w-4 h-4" />
-                        <span>Restore Backup</span>
-                      </div>
-                      <h3 className="font-display font-medium text-lg text-[#161513] m-0 mb-1">
-                        Import Backup File
-                      </h3>
-                      <p className="text-xs text-[#4A453D] font-light leading-relaxed m-0">
-                        Load a previously exported RoomWise JSON file into your browser. Existing projects will be updated.
-                      </p>
-                    </div>
-
-                    <label className="w-full py-2.5 px-4 rounded-xl border border-[#161513]/20 bg-white hover:bg-black/5 text-xs font-medium text-[#161513] flex items-center justify-center gap-1.5 cursor-pointer transition-colors">
-                      <Upload className="w-3.5 h-3.5 text-[#596034]" />
-                      <span>Select JSON File</span>
-                      <input
-                        ref={fileInputRef}
-                        type="file"
-                        accept=".json,application/json"
-                        onChange={handleFileUpload}
-                        className="hidden"
-                      />
-                    </label>
+                  {/* Project list */}
+                  <div className="divide-y divide-[#161513]/8">
+                    {projects.map((project) => {
+                      const isSelected = selectedExportIds.has(project.id);
+                      const area = (project.room.width * project.room.length).toFixed(1);
+                      return (
+                        <label
+                          key={project.id}
+                          className={`flex items-center gap-4 px-5 py-3.5 cursor-pointer transition-colors ${
+                            isSelected ? 'bg-[#596034]/6' : 'hover:bg-black/3'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={() => toggleExportId(project.id)}
+                            className="w-4 h-4 rounded accent-[#596034] shrink-0"
+                          />
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-sm font-medium text-[#161513] truncate font-display">
+                                {project.name}
+                              </span>
+                              <span className="text-[11px] text-[#596034] bg-[#596034]/10 px-2 py-0.5 rounded-full font-sans">
+                                {project.preferences.roomType}
+                              </span>
+                            </div>
+                            <div className="text-[11px] text-[#4A453D]/70 font-mono mt-0.5">
+                              {project.room.width}m × {project.room.length}m · {area} m² ·{' '}
+                              {project.furniture.length} items · {project.preferences.style}
+                            </div>
+                          </div>
+                          <div className="text-[11px] text-[#4A453D]/50 font-mono shrink-0">
+                            {new Date(project.updatedAt).toLocaleDateString('en-US', {
+                              month: 'short',
+                              day: 'numeric',
+                            })}
+                          </div>
+                        </label>
+                      );
+                    })}
                   </div>
                 </div>
 
-                {/* Danger Zone: Clear Local Data */}
-                <div className="pt-6 border-t border-[#161513]/10">
+                {/* Restore Backup */}
+                <div className="bg-white p-5 rounded-2xl border border-[#161513]/10 space-y-3">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-[#596034] uppercase tracking-wider">
+                    <Upload className="w-4 h-4" />
+                    <span>Restore Backup</span>
+                  </div>
+                  <div>
+                    <h3 className="font-display font-medium text-base text-[#161513] m-0 mb-0.5">Import Backup File</h3>
+                    <p className="text-xs text-[#4A453D] font-light leading-relaxed m-0">
+                      Load a previously exported RoomWise JSON file into your browser. Projects in the file will be merged in.
+                    </p>
+                  </div>
+                  <label className="inline-flex items-center gap-1.5 py-2.5 px-5 rounded-xl border border-[#161513]/20 bg-white hover:bg-black/5 text-xs font-medium text-[#161513] cursor-pointer transition-colors">
+                    <Upload className="w-3.5 h-3.5 text-[#596034]" />
+                    <span>Select JSON File</span>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept=".json,application/json"
+                      onChange={handleFileUpload}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+
+                {/* Danger Zone */}
+                <div className="pt-2 border-t border-[#161513]/10">
                   <div className="bg-red-50/60 border border-red-200/80 p-5 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                     <div>
                       <h3 className="font-display font-medium text-base text-red-950 m-0">
                         Reset Local Workspace
                       </h3>
                       <p className="text-xs text-red-800/80 mt-1 font-light leading-relaxed m-0">
-                        Clears all projects, activity logs, and preferences from local storage and restores default room configurations.
+                        Clears all projects and preferences from local storage and restores default room configurations.
                       </p>
                     </div>
-
                     <button
                       type="button"
                       onClick={() => setIsClearModalOpen(true)}

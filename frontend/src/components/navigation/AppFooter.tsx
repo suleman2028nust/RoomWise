@@ -43,9 +43,6 @@ export default function AppFooter() {
               <Link href="/studio" className="text-[#F4F1EA]/75 hover:text-[#F4F1EA] transition-colors text-decoration-none">
                 2D/3D Studio
               </Link>
-              <Link href="/history" className="text-[#F4F1EA]/75 hover:text-[#F4F1EA] transition-colors text-decoration-none">
-                Design History
-              </Link>
             </div>
 
             <div className="flex flex-col gap-2.5 font-sans text-xs">
@@ -70,7 +67,7 @@ export default function AppFooter() {
               <span className="font-semibold uppercase tracking-wider text-[#DEC8A8] text-[11px] mb-1">
                 Studio
               </span>
-              <span className="text-[#F4F1EA]/75">No login required</span>
+              <span className="text-[#F4F1EA]/75">Account-based workspaces</span>
               <span className="text-[#F4F1EA]/75">Local storage persistence</span>
               <span className="text-[#F4F1EA]/75">Groq OSS 120B AI</span>
               <span className="text-emerald-400/90 font-mono text-[11px]">v2.0 Production Ready</span>

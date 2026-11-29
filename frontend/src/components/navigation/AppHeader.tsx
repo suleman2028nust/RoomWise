@@ -11,7 +11,6 @@ import {
   Sparkles,
   Settings,
   HelpCircle,
-  Clock,
   Menu,
   X,
   ArrowRight,
@@ -25,7 +24,6 @@ interface AppHeaderProps {
 
 const NAV_LINKS = [
   { name: 'Projects', href: '/projects', icon: FolderKanban },
-  { name: 'Activity', href: '/history', icon: Clock },
   { name: 'Help', href: '/help', icon: HelpCircle },
   { name: 'Settings', href: '/settings', icon: Settings },
 ];

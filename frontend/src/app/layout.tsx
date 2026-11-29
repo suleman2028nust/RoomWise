@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import MotionProvider from "@/components/MotionProvider";
 
 export const metadata: Metadata = {
   title: "RoomWise — Intelligent Home Décor Assistant",
@@ -23,7 +24,7 @@ export default function RootLayout({
         />
       </head>
       <body className="bg-[#F4F1EA] text-[#161513] font-sans antialiased selection:bg-[#B5744C] selection:text-[#F4F1EA]">
-        {children}
+        <MotionProvider>{children}</MotionProvider>
       </body>
     </html>
   );

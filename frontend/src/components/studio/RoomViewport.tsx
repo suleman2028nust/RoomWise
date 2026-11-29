@@ -4,6 +4,7 @@ import React, { useRef, useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useRoomStore } from '@/store/roomStore';
 import { FURNITURE_CATALOG } from '@/data/furnitureCatalog';
+import { formatLength, formatArea } from '@/lib/units';
 import { FurnitureInstance, OpeningType, PaletteSwatch, WallOrientation } from '@/types/roomwise';
 import { Layers, Eye, RotateCw, RotateCcw, Trash2, CheckCircle2, AlertTriangle, Sparkles, Compass, Palette, DoorOpen, Square, X } from 'lucide-react';
 
@@ -89,6 +90,7 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
     validationReport,
     activePalette,
     togglePreviewMode,
+    settings,
   } = useRoomStore();
 
   const [compareWithOriginal, setCompareWithOriginal] = useState(false);
@@ -1187,9 +1189,14 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
                   dzRoom = -d_rx * sinYaw + d_rz * cosYaw;
                 }
 
+                const rawX = dragRef.current.itemX + dxRoom;
+                const rawZ = dragRef.current.itemZ + dzRoom;
+                const targetX = settings.gridSnapping ? Math.round(rawX * 10) / 10 : rawX;
+                const targetZ = settings.gridSnapping ? Math.round(rawZ * 10) / 10 : rawZ;
+
                 const clamped = clampPositionToRoom(
-                  dragRef.current.itemX + dxRoom,
-                  dragRef.current.itemZ + dzRoom,
+                  targetX,
+                  targetZ,
                   item.dimensions.width,
                   item.dimensions.depth,
                   item.rotationY,
@@ -1240,14 +1247,14 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
         })}
 
         {/* Room dimension labels in 2D View */}
-        {se === 1 && (
+        {se === 1 && settings.showDimensionLabels && (
           <g className="pointer-events-none text-xs font-mono font-medium fill-[#596034]">
             {/* Width along south wall */}
             {(() => {
               const p = projectPoint(room.width / 2, 0, -0.35);
               return (
                 <text x={p[0]} y={p[1]} textAnchor="middle" fontSize={12} fontWeight={600}>
-                  {room.width} m width
+                  {formatLength(room.width, settings.units, 1, true)} width
                 </text>
               );
             })()}
@@ -1256,7 +1263,7 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
               const p = projectPoint(-0.35, 0, room.length / 2);
               return (
                 <text x={p[0]} y={p[1]} textAnchor="end" fontSize={12} fontWeight={600}>
-                  {room.length} m length
+                  {formatLength(room.length, settings.units, 1, true)} length
                 </text>
               );
             })()}
@@ -1394,7 +1401,7 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
             animate={{ opacity: 1, scale: 1 }}
             className="flex items-center gap-2 bg-[#B5744C] text-[#F4F1EA] px-3.5 py-1.5 rounded-full shadow-md text-xs font-sans font-semibold tracking-wide"
           >
-            <Sparkles className="w-3.5 h-3.5 animate-spin" />
+            <Sparkles className={`w-3.5 h-3.5 ${settings.reducedMotion ? '' : 'animate-spin'}`} />
             <span>AI PROPOSAL PREVIEW</span>
           </motion.div>
         )}
@@ -1427,8 +1434,10 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
             <div className="flex flex-col">
               <span className="font-semibold text-white">{selectedItem.name}</span>
               <span className="text-[11px] text-white/60 font-mono">
-                {selectedItem.dimensions.width}m × {selectedItem.dimensions.depth}m | x:{' '}
-                {selectedItem.position.x.toFixed(1)}m, z: {selectedItem.position.z.toFixed(1)}m
+                {formatLength(selectedItem.dimensions.width, settings.units)} ×{' '}
+                {formatLength(selectedItem.dimensions.depth, settings.units)} | x:{' '}
+                {formatLength(selectedItem.position.x, settings.units)}, z:{' '}
+                {formatLength(selectedItem.position.z, settings.units)}
               </span>
             </div>
 
@@ -1545,7 +1554,7 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
             <div className="flex flex-col">
               <span className="font-semibold text-white capitalize">{selectedOpening.type}</span>
               <span className="text-[11px] text-white/60 font-mono">
-                {selectedOpening.wall} wall · {selectedOpening.width.toFixed(1)}m wide · drag to slide
+                {selectedOpening.wall} wall · {formatLength(selectedOpening.width, settings.units)} wide · drag to slide
               </span>
             </div>
 
@@ -1571,8 +1580,8 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
       <div className="absolute bottom-4 left-4 z-10 pointer-events-none bg-[#161513]/70 backdrop-blur-sm text-white/90 px-3 py-1.5 rounded-full text-[11px] font-sans font-medium flex items-center gap-2">
         <span className="w-1.5 h-1.5 rounded-full bg-[#B5744C]" />
         <span>
-          {room.width}m × {room.length}m ({(room.width * room.length).toFixed(1)} m² /{' '}
-          {Math.round(room.width * room.length * 10.764)} sq ft)
+          {formatLength(room.width, settings.units)} × {formatLength(room.length, settings.units)} (
+          {formatArea(room.width * room.length, settings.units)})
         </span>
         <span className="text-white/40">|</span>
         <span>{displayedFurniture.length} items</span>

@@ -7,6 +7,7 @@ import RoomViewport from './RoomViewport';
 import AIDesignerPanel from './AIDesignerPanel';
 import { FURNITURE_CATALOG } from '@/data/furnitureCatalog';
 import { ROOM_CATEGORIES, getRoomPreset } from '@/data/roomPresets';
+import { formatLength, formatArea } from '@/lib/units';
 import { OpeningType, WallOrientation, WallTextureType, FloorMaterialType } from '@/types/roomwise';
 import {
   Sparkles,
@@ -301,12 +302,11 @@ export default function RoomWiseStudio() {
         {/* Center: Quick Room Summary */}
         <div className="hidden md:flex items-center gap-2 text-xs text-[#4A453D] font-mono bg-[#161513]/5 px-3 py-1.5 rounded-full border border-[#161513]/10">
           <span>
-            {room.width}m × {room.length}m × {room.height}m
+            {formatLength(room.width, settings.units)} × {formatLength(room.length, settings.units)} ×{' '}
+            {formatLength(room.height, settings.units)}
           </span>
           <span>·</span>
-          <span>
-            {(room.width * room.length).toFixed(1)} m² ({Math.round(room.width * room.length * 10.764)} sq ft)
-          </span>
+          <span>{formatArea(room.width * room.length, settings.units)}</span>
         </div>
 
         {/* Right Actions: New Interior, Save, Reset & Exit */}
