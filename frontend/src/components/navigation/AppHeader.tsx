@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useRoomStore } from '@/store/roomStore';
 import { useAuthStore } from '@/store/authStore';
+import GlobalVoiceControl from './GlobalVoiceControl';
 import {
   FolderKanban,
   Sparkles,
@@ -141,6 +142,7 @@ export default function AppHeader({ className = '', transparentOnTop = false }: 
 
           {/* Right Action buttons */}
           <div className="flex items-center gap-2.5">
+            <GlobalVoiceControl />
 
             {/* User profile pill */}
             {currentUser ? (
