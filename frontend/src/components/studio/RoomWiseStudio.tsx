@@ -6,7 +6,8 @@ import { useRoomStore } from '@/store/roomStore';
 import RoomViewport from './RoomViewport';
 import AIDesignerPanel from './AIDesignerPanel';
 import { FURNITURE_CATALOG } from '@/data/furnitureCatalog';
-import { OpeningType, WallOrientation } from '@/types/roomwise';
+import { ROOM_CATEGORIES, getRoomPreset } from '@/data/roomPresets';
+import { OpeningType, WallOrientation, WallTextureType, FloorMaterialType } from '@/types/roomwise';
 import {
   Sparkles,
   Layers,
@@ -25,6 +26,7 @@ import {
   ChevronDown,
   Copy,
   FolderOpen,
+  Search,
 } from 'lucide-react';
 
 export default function RoomWiseStudio() {
@@ -41,6 +43,8 @@ export default function RoomWiseStudio() {
     saveCurrentProject,
     room,
     setRoomDimensions,
+    preferences,
+    setPreferences,
     openings,
     addOpening,
     updateOpening,
@@ -67,6 +71,7 @@ export default function RoomWiseStudio() {
   const [isProjectMenuOpen, setIsProjectMenuOpen] = useState(false);
   const [isNewInteriorOpen, setIsNewInteriorOpen] = useState(false);
   const [selectedColorWall, setSelectedColorWall] = useState<'all' | WallOrientation>('all');
+  const [catalogSearch, setCatalogSearch] = useState('');
   const [newInteriorName, setNewInteriorName] = useState('New Living Room');
   const [newInteriorType, setNewInteriorType] = useState('Living room');
   const [newInteriorWidth, setNewInteriorWidth] = useState(5.5);
@@ -75,11 +80,18 @@ export default function RoomWiseStudio() {
 
   if (!isStudioOpen) return null;
 
-  const categories = ['all', 'bed', 'seating', 'storage', 'table', 'lighting', 'decor'];
-  const filteredCatalog =
-    catalogCategory === 'all'
-      ? FURNITURE_CATALOG
-      : FURNITURE_CATALOG.filter((c) => c.category === catalogCategory);
+  const categories = ['all', 'bed', 'seating', 'storage', 'table', 'kitchen', 'bath', 'lighting', 'decor'];
+  const searchTerm = catalogSearch.trim().toLowerCase();
+  const filteredCatalog = FURNITURE_CATALOG.filter((c) => {
+    const matchesCategory = catalogCategory === 'all' || c.category === catalogCategory;
+    if (!matchesCategory) return false;
+    if (!searchTerm) return true;
+    return (
+      c.name.toLowerCase().includes(searchTerm) ||
+      c.category.toLowerCase().includes(searchTerm) ||
+      c.id.toLowerCase().includes(searchTerm)
+    );
+  });
 
   const handleAddOpeningSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -419,6 +431,28 @@ export default function RoomWiseStudio() {
                   </span>
                 </div>
 
+                {/* Search Bar */}
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-[#4A453D]/70 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={catalogSearch}
+                    onChange={(e) => setCatalogSearch(e.target.value)}
+                    placeholder="Search sofa, kitchen, vanity, mirror..."
+                    className="w-full bg-white/80 border border-[#161513]/15 rounded-xl pl-8 pr-8 py-2 text-xs text-[#161513] placeholder:text-[#4A453D]/55 focus:outline-none focus:border-[#B5744C] transition-colors"
+                  />
+                  {catalogSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setCatalogSearch('')}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#4A453D]/60 hover:text-[#161513] cursor-pointer"
+                      title="Clear search"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+
                 {/* Category Pills */}
                 <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
                   {categories.map((cat) => (
@@ -479,6 +513,105 @@ export default function RoomWiseStudio() {
             {/* Tab 3: Room Specs */}
             {activeTab === 'room' && (
               <div className="space-y-6">
+                {/* Room Type & Theme (Immediate Preview + AI Sync) */}
+                <div className="space-y-3 bg-white/70 p-4 rounded-xl border border-[#161513]/10">
+                  <div>
+                    <h3 className="font-display font-medium text-base m-0 mb-0.5">Room Type & Theme</h3>
+                    <p className="text-[11px] text-[#4A453D] m-0">
+                      Selecting a theme immediately updates wall & floor finishes (keeps your furniture).
+                    </p>
+                  </div>
+
+                  <div>
+                    <span className="block text-[11px] font-semibold uppercase tracking-wider text-[#596034] mb-1.5">
+                      Room Type
+                    </span>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {ROOM_CATEGORIES.map((t) => (
+                        <button
+                          key={t}
+                          type="button"
+                          onClick={() => {
+                            const preset = getRoomPreset(t);
+                            setPreferences({ roomType: t });
+                            setRoomDimensions({ width: preset.width, length: preset.length, height: preset.height });
+                          }}
+                          className={`py-1.5 px-2.5 rounded-lg text-[11px] font-medium text-left border cursor-pointer transition-all truncate ${
+                            preferences.roomType === t
+                              ? 'bg-[#161513] text-[#F4F1EA] border-[#161513]'
+                              : 'bg-white text-[#161513] border-[#161513]/15 hover:border-[#161513]/35'
+                          }`}
+                        >
+                          {t}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <span className="block text-[11px] font-semibold uppercase tracking-wider text-[#596034] mb-1.5">
+                      Interior Theme
+                    </span>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {(
+                        [
+                          { name: 'Warm Minimalist', wallColor: '#F4F1EA', wallTexture: 'solid', floorColor: '#D4B48C', floorMaterial: 'hardwood', accentColor: '#A79B8E' },
+                          { name: 'Modern Contemporary', wallColor: '#E8DFD6', wallTexture: 'wainscoting', floorColor: '#B5A493', floorMaterial: 'marble', accentColor: '#2E4057' },
+                          { name: 'Natural Scandinavian', wallColor: '#F4F1EA', wallTexture: 'solid', floorColor: '#E3D3C2', floorMaterial: 'hardwood', accentColor: '#9AA08C' },
+                          { name: 'Japandi', wallColor: '#E7DFD2', wallTexture: 'slats', floorColor: '#C4A882', floorMaterial: 'hardwood', accentColor: '#5D4E37' },
+                          { name: 'Industrial Loft', wallColor: '#EBE7E0', wallTexture: 'brick', floorColor: '#8C6D53', floorMaterial: 'hardwood', accentColor: '#C28B63' },
+                          { name: 'Mid-Century Modern', wallColor: '#F1ECE2', wallTexture: 'slats', floorColor: '#6B4A33', floorMaterial: 'hardwood', accentColor: '#2F6F73' },
+                          { name: 'Dark Luxury', wallColor: '#1F2421', wallTexture: 'wainscoting', floorColor: '#3B2D26', floorMaterial: 'herringbone', accentColor: '#D4AF37' },
+                          { name: 'Bohemian Organic', wallColor: '#F4F1EA', wallTexture: 'botanical', floorColor: '#D2B48C', floorMaterial: 'terrazzo', accentColor: '#C28B63' },
+                        ] as Array<{
+                          name: string;
+                          wallColor: string;
+                          wallTexture: WallTextureType;
+                          floorColor: string;
+                          floorMaterial: FloorMaterialType;
+                          accentColor: string;
+                        }>
+                      ).map((theme) => (
+                        <button
+                          key={theme.name}
+                          type="button"
+                          onClick={() => {
+                            setPreferences({ style: theme.name });
+                            setRoomDimensions({
+                              wallColor: theme.wallColor,
+                              wallColors: undefined,
+                              wallTexture: theme.wallTexture,
+                              floorColor: theme.floorColor,
+                              floorMaterial: theme.floorMaterial,
+                            });
+                          }}
+                          className={`py-1.5 px-2.5 rounded-lg text-[11px] font-medium text-left border cursor-pointer transition-all flex items-center gap-1.5 truncate ${
+                            preferences.style === theme.name
+                              ? 'bg-[#161513] text-[#F4F1EA] border-[#161513]'
+                              : 'bg-white text-[#161513] border-[#161513]/15 hover:border-[#161513]/35'
+                          }`}
+                        >
+                          <span className="flex items-center -space-x-1 shrink-0">
+                            <span
+                              className="w-2.5 h-2.5 rounded-full border border-black/20"
+                              style={{ backgroundColor: theme.wallColor }}
+                            />
+                            <span
+                              className="w-2.5 h-2.5 rounded-full border border-black/20"
+                              style={{ backgroundColor: theme.floorColor }}
+                            />
+                            <span
+                              className="w-2.5 h-2.5 rounded-full border border-black/20"
+                              style={{ backgroundColor: theme.accentColor }}
+                            />
+                          </span>
+                          <span className="truncate">{theme.name}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
                 <div>
                   <h3 className="font-display font-medium text-lg m-0 mb-1">Room Dimensions</h3>
                   <p className="text-xs text-[#4A453D] m-0">
@@ -626,6 +759,35 @@ export default function RoomWiseStudio() {
                         </div>
                       );
                     })()}
+                    {/* Wallpaper / Wall Texture */}
+                    <div className="pt-1.5">
+                      <span className="text-[11px] text-[#4A453D] block mb-1">Wallpaper / Texture</span>
+                      <div className="flex flex-wrap gap-1">
+                        {(
+                          [
+                            ['solid', 'Paint'],
+                            ['slats', 'Wood Slats'],
+                            ['wainscoting', 'Wainscoting'],
+                            ['geometric', 'Geometric'],
+                            ['botanical', 'Botanical'],
+                            ['brick', 'Brick'],
+                          ] as Array<[WallTextureType, string]>
+                        ).map(([val, label]) => (
+                          <button
+                            key={val}
+                            type="button"
+                            onClick={() => setRoomDimensions({ wallTexture: val })}
+                            className={`px-2 py-0.5 rounded-md text-[10px] font-medium border cursor-pointer transition-colors ${
+                              (room.wallTexture || 'solid') === val
+                                ? 'bg-[#161513] text-[#F4F1EA] border-[#161513]'
+                                : 'bg-white text-[#4A453D] border-[#161513]/15 hover:border-[#161513]/35'
+                            }`}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                   </div>
 
                   {/* Floor Color */}
@@ -662,6 +824,36 @@ export default function RoomWiseStudio() {
                           className="opacity-0 w-0 h-0"
                         />
                       </label>
+                    </div>
+
+                    {/* Flooring Material */}
+                    <div className="pt-1.5">
+                      <span className="text-[11px] text-[#4A453D] block mb-1">Flooring Material</span>
+                      <div className="flex flex-wrap gap-1">
+                        {(
+                          [
+                            ['solid', 'Smooth'],
+                            ['hardwood', 'Hardwood'],
+                            ['herringbone', 'Herringbone'],
+                            ['tile', 'Tile Grid'],
+                            ['terrazzo', 'Terrazzo'],
+                            ['marble', 'Marble'],
+                          ] as Array<[FloorMaterialType, string]>
+                        ).map(([val, label]) => (
+                          <button
+                            key={val}
+                            type="button"
+                            onClick={() => setRoomDimensions({ floorMaterial: val })}
+                            className={`px-2 py-0.5 rounded-md text-[10px] font-medium border cursor-pointer transition-colors ${
+                              (room.floorMaterial || 'solid') === val
+                                ? 'bg-[#161513] text-[#F4F1EA] border-[#161513]'
+                                : 'bg-white text-[#4A453D] border-[#161513]/15 hover:border-[#161513]/35'
+                            }`}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -975,11 +1167,17 @@ export default function RoomWiseStudio() {
                     Room Type
                   </label>
                   <div className="grid grid-cols-2 gap-2">
-                    {['Bedroom', 'Living room', 'Dining room', 'Study / Home Office'].map((t) => (
+                    {ROOM_CATEGORIES.map((t) => (
                       <button
                         key={t}
                         type="button"
-                        onClick={() => setNewInteriorType(t)}
+                        onClick={() => {
+                          const preset = getRoomPreset(t);
+                          setNewInteriorType(t);
+                          setNewInteriorWidth(preset.width);
+                          setNewInteriorLength(preset.length);
+                          setNewInteriorHeight(preset.height);
+                        }}
                         className={`py-2 px-3 rounded-lg border text-left font-medium transition-all cursor-pointer ${
                           newInteriorType === t
                             ? 'bg-[#161513] text-[#F4F1EA] border-[#161513]'

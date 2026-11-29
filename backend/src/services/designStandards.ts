@@ -151,35 +151,75 @@ function buildRoomScaleGuidance(room: GenerateDesignRequest['room']): string {
   return notes.join('\n');
 }
 
+export function getThemeGuidance(style: string): string {
+  const s = style.toLowerCase();
+  if (s.includes('dark') || s.includes('luxury')) {
+    return `THEME (${style}): Deep midnight charcoal/iron walls (#1F2421) with wainscoting; ebonized dark walnut herringbone floor (#3B2D26); warm taupe/cream bouclé upholstery (#5C534D / #EAE3D5) for contrast; aged brass/gold 10% accents (#D4AF37) on lamps, mirror, bar cart; warm 2700K layered lighting.`;
+  }
+  if (s.includes('mid-century') || s.includes('mcm')) {
+    return `THEME (${style}): Warm alabaster walls (#F1ECE2) with optional wood-slat accent wall; rich walnut hardwood floor (#6B4A33); putty/tweed upholstery (#E6DDCD), warm teak wood (#A0643A), retro petrol teal (#2F6F73) & mustard (#D4A23A) 10% accents.`;
+  }
+  if (s.includes('scandi')) {
+    return `THEME (${style}): Soft plaster white walls (#F4F1EA), light ash/birch hardwood floor (#E3D3C2), oatmeal/flax linen upholstery (#DFCAA8), muted sage (#9AA08C) & matte black (#33322F) accents.`;
+  }
+  if (s.includes('japandi')) {
+    return `THEME (${style}): Warm oat walls (#E7DFD2) with wood slats, blonde/smoked oak hardwood floor (#C4A882), greige stone (#CFC5B4) & muted walnut (#5D4E37) furniture, muted clay (#B98C6E) & sumi charcoal (#33322F) accents.`;
+  }
+  if (s.includes('industrial')) {
+    return `THEME (${style}): Warm gypsum plaster/exposed-brick walls (#EBE7E0, brick texture), distressed honey-oak/teak floor (#8C6D53), charcoal slate seating (#3A3F44), terracotta (#C28B63) & earthy olive (#4A5D4E) accents.`;
+  }
+  if (s.includes('bohemian') || s.includes('organic')) {
+    return `THEME (${style}): Chalky alabaster walls (#F4F1EA) with botanical texture, blond oak/terrazzo floor (#D2B48C), undyed oatmeal linen (#A39081), saddle leather (#8B4513) & terracotta (#C28B63) accents, abundant greenery.`;
+  }
+  if (s.includes('contemporary') || s.includes('modern')) {
+    return `THEME (${style}): Architectural pale greige walls (#E8DFD6) with wainscoting, warm greige marble/porcelain floor (#B5A493), tailored slate/caramel upholstery (#3A3F44 / #E0A96D), deep slate (#2E4057) accents.`;
+  }
+  return `THEME (${style}): Soft plaster white walls (#F4F1EA), blonde white oak hardwood floor (#D4B48C), warm greige/taupe textiles (#CFC5B4 / #A79B8E), muted sage/clay 10% accents.`;
+}
+
 export function getRoomTypeBlueprint(roomType: string): string {
   const rt = roomType.toLowerCase();
+  if (rt.includes('kitchen')) {
+    return `KITCHEN ARCHITECTURAL STANDARDS:
+  - Core pieces: Kitchen Counter & Sink, Range Oven & Cooktop, Double-Door Refrigerator, Kitchen Island (if width >= 4.2m & length >= 4.0m), 2–3 Counter Bar Stools, Tall Pantry Cabinet, Runner Rug.
+  - Work triangle & clearances: Counter, Stove, and Fridge sit flush along walls; leave >= 1.05m work aisle between wall counters and the Kitchen Island!
+  - Bar stools sit along the outer/room-facing edge of the island, facing INTO the island.
+  - Floor: tile, terrazzo, or hardwood (never carpet).`;
+  }
+  if (rt.includes('bath')) {
+    return `BATHROOM ARCHITECTURAL STANDARDS:
+  - Core pieces: Floating Vanity & Sink, Walk-In Glass Shower (or Freestanding Soaking Tub if room >= 3.2m), Modern Toilet, Bath Linen Cabinet, Runner/Bath Rug, Plant.
+  - Plumbing & clearances: Vanity, Shower, and Toilet sit flush against walls; leave >= 0.75m clear in front of vanity/toilet and >= 0.38m side clearance around toilet. Never block windows with tall linen cabinets.
+  - Floor: marble, tile, or terrazzo.`;
+  }
+  if (rt.includes('kid')) {
+    return `KIDS ROOM ARCHITECTURAL STANDARDS:
+  - Core pieces: Kids / Single Bed (flush against solid wall), Bedside Nightstand, Writing Desk + Desk Chair (near window for daylight), Tall Bookshelf, 3-Door Wardrobe (away from windows), Woven Floor Rug (play zone), Lamp.
+  - Safety & flow: Keep center floor open for play (>= 1.0m clear) and >= 0.85m chair push-back space at the desk.`;
+  }
+  if (rt.includes('entry') || rt.includes('foyer')) {
+    return `ENTRYWAY / FOYER ARCHITECTURAL STANDARDS:
+  - Core pieces: Entryway Console Table (flush against non-door wall), Full-Length Floor Mirror, End-of-Bed Bench (or Ottoman) for seating, Woven Runner Rug aligned with entry path, Sculptural Plinth or Plant, Floor/Table Lamp.
+  - Sightline & flow: Keep >= 1.10m clear entry path from the front door; console & mirror create an immediate welcoming focal point.`;
+  }
   if (rt.includes('living') || rt.includes('lounge') || rt.includes('family')) {
     return `LIVING ROOM ARCHITECTURAL STANDARDS:
-  - Essential core pieces: 3-Seater or L-Shape Sofa (anchor), Coffee Table, Media & TV Console, Area Rug, Accent Armchair/Ottoman, Side Table, Lighting (Arc or Floor Lamp), Plant.
-  - Focal-point rule: Sofa MUST face the Media & TV Console across the room (ideal viewing distance 2.0m–3.5m).
-  - Coffee table sits parallel to and 0.40m–0.50m in front of the sofa seat edge.
-  - Area rug sits under the front legs of the sofa and under the coffee table.
-  - Maintain >= 0.85m main walkway from the entry door into the seating zone.`;
+  - Core pieces: 3-Seater or L-Shape Sofa (anchor), Coffee Table (or Marble Coffee Table), Media & TV Console (or Mid-Century Credenza), Large Living Rug, Accent Armchair, Side Table, Arc/Tripod/Floor Lamp, Tall Plant, Bar Cart (if spacious).
+  - Pairing & distances: Sofa faces TV Console across 2.0m–3.5m viewing distance; Coffee Table sits 0.40m–0.50m in front of sofa; Side Table + Floor/Arc Lamp flank sofa/armchair; Rug anchors under front legs of sofa + coffee table. Keep >= 0.85m walkway from door.`;
   }
   if (rt.includes('dining')) {
     return `DINING ROOM ARCHITECTURAL STANDARDS:
-  - Essential core pieces: Dining Table (6-seater for rooms >= 4.8m, 4-seater for smaller rooms), 4–6 Dining Chairs, Dining Sideboard Buffet against a solid wall, Area Rug under table, Lighting/Plant.
-  - Clearance rule: Leave >= 0.90m between table edge and walls/sideboard so chairs can pull out comfortably.
-  - Chair orientation: Every dining chair MUST face INWARD toward the dining table center (table on North side -> chair rotationY=3.1416; South side -> 0; West side -> -1.5708; East side -> 1.5708).
-  - Sideboard buffet sits flush against a non-door wall with its front facing the dining table.`;
+  - Core pieces: 6-Seater (if >= 4.8m) or 4-Seater Dining Table, 4–6 Dining Chairs, Dining Sideboard Buffet (or Mid-Century Credenza) against solid wall, Area Rug under table, Floor Lamp / Bar Cart / Plant.
+  - Clearances: >= 0.90m pull-out space around table; chairs face INWARD toward table center.`;
   }
   if (rt.includes('office') || rt.includes('study') || rt.includes('work')) {
     return `HOME OFFICE / STUDY ARCHITECTURAL STANDARDS:
-  - Essential core pieces: Writing Desk, Desk Chair, Tall Bookshelf, Floor/Table Lamp, Reading Armchair (if space allows), Area Rug, Plant.
-  - Lighting & glare: Position desk near a window (perpendicular to window is ideal) or facing into the room, never blocking a door.
-  - Chair placement: Desk Chair sits on the FRONT (+z local) side of the desk, ~0.15m–0.25m gap, facing DIRECTLY INTO the desk (chair rotationY = desk rotationY + π), with >= 0.85m push-back space behind the chair.
-  - Bookshelf sits flush against a solid wall (never blocking windows).`;
+  - Core pieces: Writing Desk, Desk Chair, Tall Bookshelf, Floor/Table Lamp, Accent Armchair / Chaise Lounge (if space allows), Area Rug, Plant.
+  - Lighting & pairing: Desk perpendicular to window (no glare); Desk Chair sits 0.15m–0.25m in front of desk facing INTO desk, with >= 0.85m push-back clearance.`;
   }
   return `BEDROOM ARCHITECTURAL STANDARDS:
-  - Essential core pieces: Queen or King Bed (anchor), 2 Bedside Nightstands, Wardrobe (against solid non-window wall), Dresser with Mirror, Floor/Table Lamp, Area Rug, End-of-Bed Bench (if length >= 5.0m), Plant.
-  - Bed placement: Headboard MUST sit flush against a solid wall (preferring walls without doors or windows). Leave >= 0.60m walking clearance on both left and right sides of the bed.
-  - Nightstands flank the bed symmetrically with the SAME rotationY as the bed, flush against the headboard wall.
-  - Wardrobe (height 2.1m) MUST NOT block windows or doors.`;
+  - Core pieces: Queen or King Bed (anchor), 2 Bedside Nightstands, 3-Door Wardrobe (solid non-window wall), Dresser with Mirror, End-of-Bed Bench (if length >= 4.8m), Floor/Table Lamp, Full-Length Mirror, Woven Rug, Plant.
+  - Pairing & sightline: Bed headboard flush on solid focal wall (visible from door, not hidden behind door); Nightstands hug bed sides (<= 0.10m gap, same rotationY); Bench centered 0.15m from bed foot; Rug centered under lower 2/3 of bed extending >= 0.60m past sides; >= 0.60m clearance on both bed sides.`;
 }
 
 export function buildDesignSystemInstruction(): string {
@@ -231,6 +271,12 @@ STRICT RULES:
    - In REPLACE MODE: Design a complete, cohesive room layout from scratch.
    - Always follow the user's explicit brief literally — if they ask for specific items or walls, do exactly what they asked.
 
+4-PILLAR ARCHITECTURAL, LIGHTING & LUXURY STANDARDS:
+1. ADJACENCY & PAIRING: Functional pairs MUST stay together (nightstands <=0.10m from bed sides; coffee table 0.40-0.50m in front of sofa; floor/arc lamp beside sofa/armchair/desk/dark corner; desk chair facing into desk; dining chairs facing table; bar stools along island). Entry sightline from door should hit the main focal anchor, never the side of a tall wardrobe.
+2. ERGONOMICS: Door swing >=0.95m clear; main walkways >=0.85m; bed sides >=0.60m; wardrobe/dresser front >=0.80m; kitchen island aisle >=1.05m; no tall items (>=1.5m) blocking windows.
+3. 3-LAYER LIGHTING: Pair natural window daylight with task/accent lighting (floor/arc/table lamps) in corners opposite windows or beside reading/sleeping zones.
+4. LUXURY & THEME COHESION: Match the selected THEME's materials, wood tones, wallpaper ("wallTexture"), and flooring ("floorMaterial"). Use symmetry, oversized grounding rugs, and warm metallic/botanical 10% accents.
+
 OUTPUT FORMAT: Respond ONLY with valid JSON:
 {
   "styleName": "string",
@@ -243,7 +289,9 @@ OUTPUT FORMAT: Respond ONLY with valid JSON:
       "east":  "#RRGGBB",
       "west":  "#RRGGBB"
     },
-    "floor":   "#RRGGBB",
+    "wallTexture": "solid | slats | wainscoting | geometric | botanical | brick",
+    "floor": "#RRGGBB",
+    "floorMaterial": "solid | hardwood | herringbone | tile | terrazzo | marble",
     "ceiling": "#F8F5EE"
   },
   "furniture": [
@@ -337,6 +385,8 @@ ${buildRoomScaleGuidance(room)}
 
 ${getRoomTypeBlueprint(preferences.roomType)}
 
+${getThemeGuidance(preferences.style)}
+
 ${modeInstruction}
 
 CURRENT FURNITURE IN ROOM:
@@ -382,12 +432,27 @@ export function buildSuggestPrompts(
     .map((c) => `${c.id}: ${c.name} (${c.category}, ${c.dimensions.width}×${c.dimensions.depth}m)`)
     .join('; ');
 
+  const wallColorText = (() => {
+    const wc = (req.room as Record<string, unknown>).wallColors as Record<string, string> | undefined;
+    const wSingle = (req.room as Record<string, unknown>).wallColor as string | undefined;
+    const tex = ((req.room as Record<string, unknown>).wallTexture as string | undefined) || 'solid';
+    const base = wc && Object.keys(wc).length > 0 ? JSON.stringify(wc) : wSingle || 'default';
+    return `${base} (texture: ${tex})`;
+  })();
+  const floorDesc = `${((req.room as Record<string, unknown>).floorColor as string | undefined) || 'default'} (material: ${((req.room as Record<string, unknown>).floorMaterial as string | undefined) || 'solid'})`;
+
   const systemPrompt = `You are a senior interior architect reviewing a user's current room layout in RoomWise.
 Coordinate system: (0,0) is SW corner, +x is East (0..${req.room.width}m), +z is North (0..${req.room.length}m).
 
 ${getRoomTypeBlueprint(req.preferences.roomType)}
 
-Give practical, specific, spatially accurate advice referencing the user's actual furniture, walls (North/South/East/West), doors, windows, and clearances.
+${getThemeGuidance(req.preferences.style)}
+
+4-PILLAR ARCHITECTURAL AUDIT RUBRIC (address ALL relevant gaps with exact wall/coordinate/item advice):
+1. FURNITURE ADJACENCY & PAIRING: Check if functional pairs are properly grouped (nightstands hugging bed, coffee table 0.45m from sofa, lamp beside seating/dark corner, desk chair facing desk, bar stools at island, rug anchoring zone) and entry sightline is inviting.
+2. ERGONOMICS & CLEARANCES: Check door swing (>=0.95m), walkways (>=0.85m), bed-side access (>=0.60m), wardrobe/drawer front clearance (>=0.80m), window obstructions, and glare.
+3. 3-LAYER LIGHTING: Check natural daylight vs. dark corners; recommend task + warm ambient/accent lamps (floor/arc/table lamps) where light is missing.
+4. LUXURY, COLOR & THEME ELEVATION: Critique wall/floor colors, wallTexture, floorMaterial, and 60-30-10 contrast; suggest specific upgrades (e.g. wood slats/wainscoting, herringbone/marble floor, oversized rug, brass mirror/plinth/lamp) matching the ${req.preferences.style} theme.
 
 Respond ONLY with valid JSON matching:
 {
@@ -399,7 +464,7 @@ Respond ONLY with valid JSON matching:
       "category": "layout" | "orientation" | "lighting" | "circulation" | "color" | "furniture",
       "priority": "high" | "medium" | "low",
       "title": "string",
-      "detail": "string (specific advice referencing walls/coordinates/openings)"
+      "detail": "string (specific advice referencing exact walls, distances, coordinates, lighting, or textures)"
     }
   ],
   "recommendedAdditions": [
@@ -412,8 +477,11 @@ Respond ONLY with valid JSON matching:
 }`;
 
   const userPrompt = `ROOM: ${req.room.width}m (W) × ${req.room.length}m (L) × ${req.room.height}m (H)
-ROOM TYPE: ${req.preferences.roomType} | STYLE: ${req.preferences.style}
+ROOM TYPE: ${req.preferences.roomType} | THEME: ${req.preferences.style}
 ${req.preferences.brief ? `USER BRIEF: ${req.preferences.brief}` : ''}
+SURFACES: Walls=${wallColorText} | Floor=${floorDesc}
+WALL SPANS:
+${buildWallSpatialSummary(req.room)}
 OPENINGS:
 ${openingsText}
 
@@ -424,7 +492,7 @@ DETECTED GEOMETRY ISSUES:
 ${geometryIssues.length > 0 ? geometryIssues.map((i) => `  - ${i}`).join('\n') : 'None — all items fit cleanly.'}
 
 USER QUESTION / REQUEST:
-${req.question?.trim() ? req.question.trim() : 'Review my room layout against interior design standards and give actionable suggestions for orientation, flow, lighting, and missing essentials.'}
+${req.question?.trim() ? req.question.trim() : 'Audit my layout for furniture pairing, ergonomics, 3-layer lighting, theme alignment, and luxury elevation.'}
 
 CATALOGUE ITEMS AVAILABLE TO RECOMMEND:
 ${catalogueBrief}`;

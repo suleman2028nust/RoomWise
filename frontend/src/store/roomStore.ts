@@ -630,18 +630,44 @@ export const useRoomStore = create<RoomState>((set, get) => ({
     if (!item) return;
 
     set((state) => {
-      const pos = customPos ?? {
+      let pos = customPos ?? {
         x: Number((state.room.width / 2).toFixed(2)),
         z: Number((state.room.length / 2).toFixed(2)),
       };
+      let rotY = 0;
+      const dims = { ...item.dimensions };
+
+      // Auto-snap curtains onto the first window in the room
+      if (!customPos && item.id.includes('curtain')) {
+        const win = state.openings.find((o) => o.type === 'window');
+        if (win) {
+          const along = win.offsetFromCorner + win.width / 2;
+          const wallInset = item.dimensions.depth / 2 + 0.02;
+          dims.width = Number(Math.max(1.2, win.width + 0.36).toFixed(2));
+          if (win.wall === 'north') {
+            pos = { x: Number(along.toFixed(2)), z: Number((state.room.length - wallInset).toFixed(2)) };
+            rotY = Number(Math.PI.toFixed(4));
+          } else if (win.wall === 'south') {
+            pos = { x: Number(along.toFixed(2)), z: Number(wallInset.toFixed(2)) };
+            rotY = 0;
+          } else if (win.wall === 'west') {
+            pos = { x: Number(wallInset.toFixed(2)), z: Number(along.toFixed(2)) };
+            rotY = Number((-Math.PI / 2).toFixed(4));
+          } else {
+            pos = { x: Number((state.room.width - wallInset).toFixed(2)), z: Number(along.toFixed(2)) };
+            rotY = Number((Math.PI / 2).toFixed(4));
+          }
+        }
+      }
+
       const newInstance: FurnitureInstance = {
         id: `f-${item.id}-${Date.now()}`,
         catalogItemId: item.id,
         name: item.name,
         category: item.category,
         position: pos,
-        rotationY: 0,
-        dimensions: { ...item.dimensions },
+        rotationY: rotY,
+        dimensions: dims,
         modelPath: item.modelPath,
         color: item.defaultColor,
         price: item.price,
@@ -825,15 +851,21 @@ export const useRoomStore = create<RoomState>((set, get) => ({
       const updatedFurniture = [...proposedDesign.furniture];
       const updatedPalette = proposedDesign.palette.length > 0 ? proposedDesign.palette : state.activePalette;
 
-      // Apply wall/floor colors from AI's 60-30-10 color decisions
+      // Apply wall/floor colors & textures from AI's 60-30-10 color decisions
       let updatedRoom = { ...state.room };
       if (proposedDesign.roomColors) {
         const rc = proposedDesign.roomColors;
         if (rc.walls && Object.keys(rc.walls).length > 0) {
           updatedRoom = { ...updatedRoom, wallColors: { ...updatedRoom.wallColors, ...rc.walls } };
         }
+        if (rc.wallTexture) {
+          updatedRoom = { ...updatedRoom, wallTexture: rc.wallTexture };
+        }
         if (rc.floor) {
           updatedRoom = { ...updatedRoom, floorColor: rc.floor };
+        }
+        if (rc.floorMaterial) {
+          updatedRoom = { ...updatedRoom, floorMaterial: rc.floorMaterial };
         }
       }
 

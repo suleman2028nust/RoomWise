@@ -151,7 +151,10 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
     ? proposedDesign.palette
     : activePalette;
 
-  const getMatColor = (mat: string, lum = 1, alpha = 1, customColor?: string) => {
+  const getMatColor = (mat: string, lum = 1, alpha = 1, customColor?: string, boxColor?: string) => {
+    if (boxColor) {
+      return shadeHex(boxColor, lum, alpha);
+    }
     if (customColor) {
       if (mat === 'fabric') return shadeHex(customColor, lum, alpha);
       if (mat === 'wood') return shadeHex(customColor, lum * 0.86, alpha);
@@ -168,6 +171,12 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
         return `rgba(250, 246, 238, ${alpha})`;
       case 'leaf':
         return `rgba(94, 122, 69, ${alpha})`;
+      case 'glass':
+        return `rgba(218, 230, 238, ${alpha})`;
+      case 'lamp':
+        return `rgba(255, 238, 166, ${alpha})`;
+      case 'metal':
+        return `rgba(196, 162, 92, ${alpha})`;
       case 'wall':
         return `rgba(233, 223, 208, ${alpha})`;
       case 'floor':
@@ -245,6 +254,9 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
   const previewRoomColors =
     isPreviewing && proposedDesign && !compareWithOriginal ? proposedDesign.roomColors : undefined;
 
+  const activeFloorMaterial = previewRoomColors?.floorMaterial || room.floorMaterial || 'solid';
+  const activeWallTexture = previewRoomColors?.wallTexture || room.wallTexture || 'solid';
+
   const floorFill = previewRoomColors?.floor || room.floorColor || '#E8DFC8';
   const getWallFill = (wall: WallOrientation) => {
     const custom = previewRoomColors?.walls?.[wall] || room.wallColors?.[wall] || room.wallColor;
@@ -266,42 +278,135 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
     strokeWidth: se === 1 ? 2.5 : 1.5,
     strokeOpacity: 0.35,
   });
-
-  // Floor grid lines (1m intervals)
-  const gridLines: React.ReactNode[] = [];
-  for (let x = 1; x < room.width; x++) {
-    const p1 = projectPoint(x, 0, 0);
-    const p2 = projectPoint(x, 0, room.length);
-    gridLines.push(
-      <line
-        key={`grid-x-${x}`}
-        x1={p1[0]}
-        y1={p1[1]}
-        x2={p2[0]}
-        y2={p2[1]}
-        stroke="#161513"
-        strokeWidth={1}
-        strokeOpacity={0.08}
-        strokeDasharray="4 4"
-      />,
-    );
+  if (activeFloorMaterial === 'terrazzo' || activeFloorMaterial === 'marble') {
+    addPoly(floorPts, `url(#floor-pattern-${activeFloorMaterial})`, {
+      pointerEvents: 'none',
+    });
   }
-  for (let z = 1; z < room.length; z++) {
-    const p1 = projectPoint(0, 0, z);
-    const p2 = projectPoint(room.width, 0, z);
-    gridLines.push(
-      <line
-        key={`grid-z-${z}`}
-        x1={p1[0]}
-        y1={p1[1]}
-        x2={p2[0]}
-        y2={p2[1]}
-        stroke="#161513"
-        strokeWidth={1}
-        strokeOpacity={0.08}
-        strokeDasharray="4 4"
-      />,
-    );
+
+  // Floor grid lines (1m intervals) + perspective flooring material lines (pushed to polygons so they stay UNDER furniture)
+  const gridLines: React.ReactNode[] = [];
+  if (activeFloorMaterial === 'hardwood') {
+    const plankW = 0.24;
+    let colIdx = 0;
+    for (let x = 0; x < room.width; x += plankW) {
+      const nx = Math.min(room.width, x + plankW);
+      const stagger = (colIdx % 3) * 0.55;
+      for (let z = 0; z < room.length; z += 1.65) {
+        const z0 = Math.max(0, z - (colIdx % 2 === 0 ? 0 : stagger));
+        const z1 = Math.min(room.length, z0 + 1.65);
+        if (z1 <= z0) continue;
+        const pts = [
+          projectPoint(x, 0, z0),
+          projectPoint(nx, 0, z0),
+          projectPoint(nx, 0, z1),
+          projectPoint(x, 0, z1),
+        ];
+        const tone =
+          colIdx % 3 === 0
+            ? 'rgba(255,255,255,0.06)'
+            : colIdx % 3 === 1
+            ? 'rgba(22,18,14,0.04)'
+            : 'transparent';
+        addPoly(pts, tone, {
+          stroke: 'rgba(40,26,14,0.22)',
+          strokeWidth: 0.75,
+          pointerEvents: 'none',
+        });
+      }
+      colIdx++;
+    }
+  } else if (activeFloorMaterial === 'herringbone') {
+    const step = 0.48;
+    let ix = 0;
+    for (let x = 0; x < room.width; x += step) {
+      let iz = 0;
+      for (let z = 0; z < room.length; z += step) {
+        const nx = Math.min(room.width, x + step);
+        const nz = Math.min(room.length, z + step);
+        const midX = (x + nx) / 2;
+        const midZ = (z + nz) / 2;
+        const horizontal = (ix + iz) % 2 === 0;
+        if (horizontal) {
+          addPoly(
+            [projectPoint(x, 0, z), projectPoint(nx, 0, z), projectPoint(nx, 0, midZ), projectPoint(x, 0, midZ)],
+            'rgba(255,255,255,0.05)',
+            { stroke: 'rgba(30,20,12,0.22)', strokeWidth: 0.7, pointerEvents: 'none' },
+          );
+          addPoly(
+            [projectPoint(x, 0, midZ), projectPoint(nx, 0, midZ), projectPoint(nx, 0, nz), projectPoint(x, 0, nz)],
+            'rgba(22,18,14,0.05)',
+            { stroke: 'rgba(30,20,12,0.22)', strokeWidth: 0.7, pointerEvents: 'none' },
+          );
+        } else {
+          addPoly(
+            [projectPoint(x, 0, z), projectPoint(midX, 0, z), projectPoint(midX, 0, nz), projectPoint(x, 0, nz)],
+            'rgba(255,255,255,0.03)',
+            { stroke: 'rgba(30,20,12,0.22)', strokeWidth: 0.7, pointerEvents: 'none' },
+          );
+          addPoly(
+            [projectPoint(midX, 0, z), projectPoint(nx, 0, z), projectPoint(nx, 0, nz), projectPoint(midX, 0, nz)],
+            'rgba(22,18,14,0.07)',
+            { stroke: 'rgba(30,20,12,0.22)', strokeWidth: 0.7, pointerEvents: 'none' },
+          );
+        }
+        iz++;
+      }
+      ix++;
+    }
+  } else if (activeFloorMaterial === 'tile') {
+    const tileStep = 0.65;
+    let ix = 0;
+    for (let x = 0; x < room.width; x += tileStep) {
+      let iz = 0;
+      for (let z = 0; z < room.length; z += tileStep) {
+        const nx = Math.min(room.width, x + tileStep);
+        const nz = Math.min(room.length, z + tileStep);
+        const pts = [projectPoint(x, 0, z), projectPoint(nx, 0, z), projectPoint(nx, 0, nz), projectPoint(x, 0, nz)];
+        addPoly(pts, (ix + iz) % 2 === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(22,21,19,0.03)', {
+          stroke: 'rgba(244,241,234,0.45)',
+          strokeWidth: 1.1,
+          pointerEvents: 'none',
+        });
+        iz++;
+      }
+      ix++;
+    }
+  } else {
+    for (let x = 1; x < room.width; x++) {
+      const p1 = projectPoint(x, 0, 0);
+      const p2 = projectPoint(x, 0, room.length);
+      gridLines.push(
+        <line
+          key={`grid-x-${x}`}
+          x1={p1[0]}
+          y1={p1[1]}
+          x2={p2[0]}
+          y2={p2[1]}
+          stroke="#161513"
+          strokeWidth={1}
+          strokeOpacity={0.08}
+          strokeDasharray="4 4"
+        />,
+      );
+    }
+    for (let z = 1; z < room.length; z++) {
+      const p1 = projectPoint(0, 0, z);
+      const p2 = projectPoint(room.width, 0, z);
+      gridLines.push(
+        <line
+          key={`grid-z-${z}`}
+          x1={p1[0]}
+          y1={p1[1]}
+          x2={p2[0]}
+          y2={p2[1]}
+          stroke="#161513"
+          strokeWidth={1}
+          strokeOpacity={0.08}
+          strokeDasharray="4 4"
+        />,
+      );
+    }
   }
 
   // 2. Walls (Render only back walls whose inward normal faces the camera)
@@ -313,56 +418,127 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
   };
 
   if (se < 0.9) {
+    const renderWallOverlay = (wall: WallOrientation, pts: [number, number][]) => {
+      if (activeWallTexture === 'solid') return;
+      if (activeWallTexture === 'geometric' || activeWallTexture === 'botanical' || activeWallTexture === 'brick') {
+        addPoly(pts, `url(#wall-pattern-${activeWallTexture})`, {
+          opacity: wallOpacity * 0.75,
+          pointerEvents: 'none',
+        });
+        return;
+      }
+      const isXWall = wall === 'north' || wall === 'south';
+      const wallLen = isXWall ? room.width : room.length;
+      const fixedCoord = wall === 'north' ? room.length : wall === 'east' ? room.width : 0;
+      const pt = (along: number, h: number) =>
+        isXWall ? projectPoint(along, h, fixedCoord) : projectPoint(fixedCoord, h, along);
+
+      if (activeWallTexture === 'slats') {
+        const step = 0.18;
+        for (let d = 0; d < wallLen; d += step) {
+          const nd = Math.min(wallLen, d + step * 0.68);
+          addPoly(
+            [pt(d, 0), pt(nd, 0), pt(nd, room.height), pt(d, room.height)],
+            'rgba(139, 90, 43, 0.24)',
+            {
+              stroke: 'rgba(22, 18, 14, 0.24)',
+              strokeWidth: 0.7,
+              opacity: wallOpacity,
+              pointerEvents: 'none',
+            },
+          );
+        }
+      } else if (activeWallTexture === 'wainscoting') {
+        const railH = Math.min(1.08, room.height * 0.38);
+        // Baseboard & lower solid fill
+        addPoly(
+          [pt(0, 0), pt(wallLen, 0), pt(wallLen, railH), pt(0, railH)],
+          'rgba(22, 21, 19, 0.05)',
+          { pointerEvents: 'none' },
+        );
+        const r1 = pt(0, railH);
+        const r2 = pt(wallLen, railH);
+        polygons.push(
+          <line
+            key={`wain-rail-${wall}`}
+            x1={r1[0]} y1={r1[1]} x2={r2[0]} y2={r2[1]}
+            stroke="rgba(255,255,255,0.45)" strokeWidth={2} strokeOpacity={wallOpacity}
+          />,
+        );
+        const panelCount = Math.max(2, Math.round(wallLen / 1.05));
+        const panelSpan = wallLen / panelCount;
+        for (let i = 0; i < panelCount; i++) {
+          const a0 = i * panelSpan + 0.12;
+          const a1 = (i + 1) * panelSpan - 0.12;
+          if (a1 <= a0) continue;
+          addPoly([pt(a0, 0.16), pt(a1, 0.16), pt(a1, railH - 0.12), pt(a0, railH - 0.12)], 'transparent', {
+            stroke: 'rgba(255,255,255,0.35)',
+            strokeWidth: 1.2,
+            opacity: wallOpacity,
+            pointerEvents: 'none',
+          });
+          if (a1 - a0 > 0.25) {
+            addPoly([pt(a0 + 0.07, 0.23), pt(a1 - 0.07, 0.23), pt(a1 - 0.07, railH - 0.19), pt(a0 + 0.07, railH - 0.19)], 'transparent', {
+              stroke: 'rgba(22,21,19,0.22)',
+              strokeWidth: 0.9,
+              opacity: wallOpacity,
+              pointerEvents: 'none',
+            });
+          }
+        }
+      }
+    };
+
     if (visibleWalls.north) {
-      addPoly(
-        [
-          projectPoint(0, 0, room.length),
-          projectPoint(room.width, 0, room.length),
-          projectPoint(room.width, room.height, room.length),
-          projectPoint(0, room.height, room.length),
-        ],
-        getWallFill('north'),
-        { opacity: wallOpacity * 0.95, stroke: 'rgba(22,21,19,0.1)', strokeWidth: 1 },
-      );
+      const northPts = [
+        projectPoint(0, 0, room.length),
+        projectPoint(room.width, 0, room.length),
+        projectPoint(room.width, room.height, room.length),
+        projectPoint(0, room.height, room.length),
+      ];
+      addPoly(northPts, getWallFill('north'), {
+        opacity: wallOpacity * 0.95, stroke: 'rgba(22,21,19,0.1)', strokeWidth: 1,
+      });
+      renderWallOverlay('north', northPts);
     }
 
     if (visibleWalls.south) {
-      addPoly(
-        [
-          projectPoint(0, 0, 0),
-          projectPoint(room.width, 0, 0),
-          projectPoint(room.width, room.height, 0),
-          projectPoint(0, room.height, 0),
-        ],
-        getWallFill('south'),
-        { opacity: wallOpacity * 0.95, stroke: 'rgba(22,21,19,0.1)', strokeWidth: 1 },
-      );
+      const southPts = [
+        projectPoint(0, 0, 0),
+        projectPoint(room.width, 0, 0),
+        projectPoint(room.width, room.height, 0),
+        projectPoint(0, room.height, 0),
+      ];
+      addPoly(southPts, getWallFill('south'), {
+        opacity: wallOpacity * 0.95, stroke: 'rgba(22,21,19,0.1)', strokeWidth: 1,
+      });
+      renderWallOverlay('south', southPts);
     }
 
     if (visibleWalls.west) {
-      addPoly(
-        [
-          projectPoint(0, 0, 0),
-          projectPoint(0, 0, room.length),
-          projectPoint(0, room.height, room.length),
-          projectPoint(0, room.height, 0),
-        ],
-        getWallFill('west'),
-        { opacity: wallOpacity * 0.85, stroke: 'rgba(22,21,19,0.1)', strokeWidth: 1 },
-      );
+      const westPts = [
+        projectPoint(0, 0, 0),
+        projectPoint(0, 0, room.length),
+        projectPoint(0, room.height, room.length),
+        projectPoint(0, room.height, 0),
+      ];
+      addPoly(westPts, getWallFill('west'), {
+        opacity: wallOpacity * 0.85, stroke: 'rgba(22,21,19,0.1)', strokeWidth: 1,
+      });
+      renderWallOverlay('west', westPts);
     }
 
     if (visibleWalls.east) {
-      addPoly(
-        [
-          projectPoint(room.width, 0, 0),
-          projectPoint(room.width, 0, room.length),
-          projectPoint(room.width, room.height, room.length),
-          projectPoint(room.width, room.height, 0),
-        ],
-        getWallFill('east'),
-        { opacity: wallOpacity * 0.85, stroke: 'rgba(22,21,19,0.1)', strokeWidth: 1 },
-      );
+      const eastPts = [
+        projectPoint(room.width, 0, 0),
+        projectPoint(room.width, 0, room.length),
+        projectPoint(room.width, room.height, room.length),
+        projectPoint(room.width, room.height, 0),
+      ];
+      addPoly(eastPts, getWallFill('east'), {
+        opacity: wallOpacity * 0.85, stroke: 'rgba(22,21,19,0.1)', strokeWidth: 1,
+      });
+      renderWallOverlay('east', eastPts);
     }
   }
 
@@ -387,11 +563,13 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
 
     // Compute 3D panel polygon when on a visible back wall
     let panelPts: [number, number][] | null = null;
+    let y1 = 0;
+    let y2 = 0;
     if (se < 0.9 && visibleWalls[op.wall]) {
       const defaultHeight = op.type === 'window' ? 1.4 : 2.1;
       const opHeight = op.height ?? defaultHeight;
-      const y1 = op.type === 'window' ? 0.9 : 0;
-      const y2 = op.type === 'window' ? Math.min(room.height - 0.2, y1 + opHeight) : Math.min(room.height - 0.1, opHeight);
+      y1 = op.type === 'window' ? 0.9 : 0;
+      y2 = op.type === 'window' ? Math.min(room.height - 0.2, y1 + opHeight) : Math.min(room.height - 0.1, opHeight);
       panelPts = [
         getWallPoint(startAlong, y1),
         getWallPoint(endAlong, y1),
@@ -464,19 +642,53 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
       >
         {/* 3D panel on visible back wall */}
         {panelPts && (
-          <polygon
-            points={formatPoints(panelPts)}
-            fill={
-              op.type === 'window'
-                ? 'rgba(214, 232, 244, 0.85)'
-                : op.type === 'archway'
-                ? 'rgba(232, 223, 200, 0.7)'
-                : '#8B6244'
-            }
-            stroke={isOpSelected ? '#B5744C' : '#FAF6EE'}
-            strokeWidth={isOpSelected ? 3.5 : 2.5}
-            opacity={wallOpacity}
-          />
+          <>
+            <polygon
+              points={formatPoints(panelPts)}
+              fill={
+                op.type === 'window'
+                  ? '#DCE9F2'
+                  : op.type === 'archway'
+                  ? '#E8DFC8'
+                  : '#8B6244'
+              }
+              stroke={isOpSelected ? '#B5744C' : '#FAF6EE'}
+              strokeWidth={isOpSelected ? 3.5 : 2.5}
+              opacity={wallOpacity}
+            />
+            {/* Window cross-mullions & subtle glass sheen */}
+            {op.type === 'window' && (() => {
+              const midAlong = (startAlong + endAlong) / 2;
+              const midY = (y1 + y2) / 2;
+              const v1 = getWallPoint(midAlong, y1);
+              const v2 = getWallPoint(midAlong, y2);
+              const h1 = getWallPoint(startAlong, midY);
+              const h2 = getWallPoint(endAlong, midY);
+              const s1 = getWallPoint(startAlong + (endAlong - startAlong) * 0.18, y2 - (y2 - y1) * 0.15);
+              const s2 = getWallPoint(startAlong + (endAlong - startAlong) * 0.42, y1 + (y2 - y1) * 0.35);
+              return (
+                <>
+                  <line x1={v1[0]} y1={v1[1]} x2={v2[0]} y2={v2[1]} stroke="#FAF6EE" strokeWidth={1.6} opacity={wallOpacity} />
+                  <line x1={h1[0]} y1={h1[1]} x2={h2[0]} y2={h2[1]} stroke="#FAF6EE" strokeWidth={1.6} opacity={wallOpacity} />
+                  <line x1={s1[0]} y1={s1[1]} x2={s2[0]} y2={s2[1]} stroke="rgba(255,255,255,0.65)" strokeWidth={2.5} strokeLinecap="round" opacity={wallOpacity} />
+                </>
+              );
+            })()}
+            {/* Door handle (brass lever + backplate) */}
+            {op.type === 'door' && (() => {
+              const handleAlong = startAlong + (endAlong - startAlong) * 0.82;
+              const hBase = getWallPoint(handleAlong, 1.0);
+              const hTip = getWallPoint(handleAlong - 0.1, 1.0);
+              const pTop = getWallPoint(handleAlong, 1.08);
+              const pBot = getWallPoint(handleAlong, 0.92);
+              return (
+                <>
+                  <line x1={pTop[0]} y1={pTop[1]} x2={pBot[0]} y2={pBot[1]} stroke="#C59B27" strokeWidth={4} strokeLinecap="round" opacity={wallOpacity} />
+                  <line x1={hBase[0]} y1={hBase[1]} x2={hTip[0]} y2={hTip[1]} stroke="#E2C15A" strokeWidth={3} strokeLinecap="round" opacity={wallOpacity} />
+                </>
+              );
+            })()}
+          </>
         )}
         {/* 2D Floorplan line (only shown in 2D view so 3D walls stay clean) */}
         {se === 1 && (
@@ -510,6 +722,9 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
       </g>,
     );
   });
+
+  // Snapshot where room surfaces end so openings render on walls (behind furniture & curtains)
+  const surfaceEndIdx = polygons.length;
 
   // 4. Furniture processing & rendering
   interface RenderBox {
@@ -617,7 +832,7 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
         const lum = 0.58 + 0.42 * Math.max(dotCam, 0);
         sideFaces.push({
           pts,
-          fill: getMatColor(box.material, lum, 1, customColor),
+          fill: getMatColor(box.material, lum, 1, customColor, box.color),
         });
       });
 
@@ -638,7 +853,7 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
         topPts,
         bottomPts,
         sideFaces,
-        topFill: getMatColor(box.material, 1.05, 1, customColor),
+        topFill: getMatColor(box.material, 1.05, 1, customColor, box.color),
         price: item.price,
         centerScreen,
       });
@@ -652,7 +867,8 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
   if (se < 0.9) {
     displayedFurniture.forEach((item) => {
       if (item.dimensions.height > 0.1) {
-        const shadowShift = Math.min(item.dimensions.height, 1.5) * 0.25;
+        // Subtle directional soft shadow, clamped strictly inside the room boundary
+        const shadowShift = Math.min(item.dimensions.height, 1.4) * 0.08;
         const hw = item.dimensions.width / 2;
         const hd = item.dimensions.depth / 2;
         const cosR = Math.cos(item.rotationY);
@@ -664,12 +880,15 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
           [hw, hd],
           [-hw, hd],
         ].map(([dx, dz]) => {
-          const rx = item.position.x + dx * cosR - dz * sinR + shadowShift;
-          const rz = item.position.z + dx * sinR + dz * cosR + shadowShift;
+          const rx = Math.max(0.02, Math.min(room.width - 0.02, item.position.x + dx * cosR - dz * sinR + shadowShift));
+          const rz = Math.max(0.02, Math.min(room.length - 0.02, item.position.z + dx * sinR + dz * cosR + shadowShift));
           return projectPoint(rx, 0, rz);
         });
 
-        addPoly(shadowCorners, 'rgba(40, 30, 20, 0.08)');
+        addPoly(shadowCorners, 'rgba(22, 18, 14, 0.16)', {
+          filter: 'url(#soft-shadow)',
+          pointerEvents: 'none',
+        });
       }
     });
   }
@@ -832,9 +1051,69 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
           setSelectedOpeningId(null);
         }}
       >
-        {polygons}
+        <defs>
+          <filter id="soft-shadow" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur stdDeviation="4" />
+          </filter>
+          <radialGradient id="lamp-glow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#FFE98A" stopOpacity="0.6" />
+            <stop offset="55%" stopColor="#FFD86B" stopOpacity="0.22" />
+            <stop offset="100%" stopColor="#FFD86B" stopOpacity="0" />
+          </radialGradient>
+          <pattern id="floor-pattern-terrazzo" width="32" height="32" patternUnits="userSpaceOnUse">
+            <polygon points="4,5 9,3 8,9" fill="rgba(194,139,99,0.28)" />
+            <polygon points="18,4 23,7 19,11" fill="rgba(74,93,78,0.24)" />
+            <polygon points="11,16 16,14 14,20" fill="rgba(51,50,47,0.2)" />
+            <polygon points="24,20 29,18 27,25" fill="rgba(255,255,255,0.35)" />
+            <polygon points="5,25 10,23 8,29" fill="rgba(139,69,19,0.18)" />
+            <circle cx="22" cy="14" r="1.1" fill="rgba(22,21,19,0.14)" />
+          </pattern>
+          <pattern id="floor-pattern-marble" width="64" height="64" patternUnits="userSpaceOnUse">
+            <path d="M0 16 C 18 8, 36 28, 64 14" fill="none" stroke="rgba(255,255,255,0.38)" strokeWidth="1.6" />
+            <path d="M0 44 C 22 34, 42 54, 64 40" fill="none" stroke="rgba(167,155,142,0.24)" strokeWidth="1.1" />
+            <path d="M18 0 C 26 24, 14 44, 28 64" fill="none" stroke="rgba(197,155,39,0.15)" strokeWidth="0.8" />
+            <rect width="64" height="64" fill="none" stroke="rgba(255,255,255,0.2)" strokeWidth="0.8" />
+          </pattern>
+          <pattern id="wall-pattern-geometric" width="30" height="30" patternUnits="userSpaceOnUse">
+            <path d="M15 0 L30 15 L15 30 L0 15 Z" fill="none" stroke="rgba(197,155,39,0.22)" strokeWidth="1" />
+            <path d="M0 15 Q15 0 30 15" fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth="0.9" />
+            <circle cx="15" cy="15" r="2.2" fill="rgba(197,155,39,0.16)" />
+          </pattern>
+          <pattern id="wall-pattern-botanical" width="36" height="36" patternUnits="userSpaceOnUse">
+            <path d="M18 4 Q25 11 18 19 Q11 11 18 4 Z" fill="rgba(89,96,52,0.15)" />
+            <path d="M8 22 Q14 25 11 32 Q5 28 8 22 Z" fill="rgba(154,160,140,0.2)" />
+            <path d="M27 20 Q32 25 27 32 Q22 25 27 20 Z" fill="rgba(89,96,52,0.12)" />
+            <path d="M18 18 Q18 28 15 35" fill="none" stroke="rgba(89,96,52,0.18)" strokeWidth="0.9" />
+          </pattern>
+          <pattern id="wall-pattern-brick" width="36" height="20" patternUnits="userSpaceOnUse">
+            <rect x="1" y="1" width="16" height="8" rx="1" fill="rgba(181,116,76,0.14)" stroke="rgba(244,241,234,0.35)" strokeWidth="0.8" />
+            <rect x="19" y="1" width="16" height="8" rx="1" fill="rgba(167,120,92,0.12)" stroke="rgba(244,241,234,0.35)" strokeWidth="0.8" />
+            <rect x="-8" y="11" width="16" height="8" rx="1" fill="rgba(167,120,92,0.12)" stroke="rgba(244,241,234,0.35)" strokeWidth="0.8" />
+            <rect x="10" y="11" width="16" height="8" rx="1" fill="rgba(181,116,76,0.16)" stroke="rgba(244,241,234,0.35)" strokeWidth="0.8" />
+            <rect x="28" y="11" width="16" height="8" rx="1" fill="rgba(140,109,83,0.12)" stroke="rgba(244,241,234,0.35)" strokeWidth="0.8" />
+          </pattern>
+        </defs>
+        {polygons.slice(0, surfaceEndIdx)}
         {gridLines}
         {openingElements}
+        {polygons.slice(surfaceEndIdx)}
+        {se < 0.9 &&
+          displayedFurniture
+            .filter((f) => f.category === 'lighting')
+            .map((lamp) => {
+              const glowPos = projectPoint(lamp.position.x, Math.max(0.4, lamp.dimensions.height * 0.88), lamp.position.z);
+              const radius = Math.max(28, S * 0.65);
+              return (
+                <circle
+                  key={`glow-${lamp.id}`}
+                  cx={glowPos[0]}
+                  cy={glowPos[1]}
+                  r={radius}
+                  fill="url(#lamp-glow)"
+                  className="pointer-events-none"
+                />
+              );
+            })}
 
         {/* 2D / 3D Clickable Hit Areas (flat/larger items first so smaller items on top win clicks) */}
         {[...displayedFurniture]

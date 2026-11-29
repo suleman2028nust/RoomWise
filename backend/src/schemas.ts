@@ -29,8 +29,12 @@ const RoomSchema = z.object({
     east: z.string().optional(),
     west: z.string().optional(),
   }).optional(),
+  /** Current wallpaper / wall texture */
+  wallTexture: z.string().optional(),
   /** Current floor color */
   floorColor: z.string().optional(),
+  /** Current flooring material */
+  floorMaterial: z.string().optional(),
 });
 
 const PreferencesSchema = z.object({

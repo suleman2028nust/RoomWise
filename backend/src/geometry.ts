@@ -291,6 +291,7 @@ export function validateGeometry(
 
       if (windowRect) {
         for (const p of placements) {
+          if (p.catalogItemId.includes('curtain')) continue;
           const height = p.dimensions.height ?? 0;
           if (height >= 1.5 && satOverlap(windowRect, toORect(p))) {
             issues.push({

@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useRoomStore } from '@/store/roomStore';
 import { useAuthStore } from '@/store/authStore';
+import { ROOM_CATEGORIES, getRoomPreset } from '@/data/roomPresets';
 import AppHeader from '@/components/navigation/AppHeader';
 import AppFooter from '@/components/navigation/AppFooter';
 import RoomWiseStudio from '@/components/studio/RoomWiseStudio';
@@ -31,7 +32,7 @@ import {
   Check,
 } from 'lucide-react';
 
-const ROOM_TYPES = ['All', 'Bedroom', 'Living room', 'Study / Home Office', 'Kids room'];
+const ROOM_TYPES = ['All', ...ROOM_CATEGORIES];
 
 export default function ProjectsPage() {
   const router = useRouter();
@@ -53,12 +54,13 @@ export default function ProjectsPage() {
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
 
   // Create Project Modal state
+  const defaultLivingPreset = getRoomPreset('Living room');
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [newName, setNewName] = useState('Primary Living Suite');
-  const [newRoomType, setNewRoomType] = useState('Living room');
-  const [newWidth, setNewWidth] = useState(6.0);
-  const [newLength, setNewLength] = useState(7.0);
-  const [newHeight, setNewHeight] = useState(2.8);
+  const [newRoomType, setNewRoomType] = useState(defaultLivingPreset.type);
+  const [newWidth, setNewWidth] = useState(defaultLivingPreset.width);
+  const [newLength, setNewLength] = useState(defaultLivingPreset.length);
+  const [newHeight, setNewHeight] = useState(defaultLivingPreset.height);
 
   // Delete confirmation modal state
   const [projectToDelete, setProjectToDelete] = useState<{ id: string; name: string } | null>(null);
@@ -529,11 +531,17 @@ export default function ProjectsPage() {
                     Room Category
                   </label>
                   <div className="grid grid-cols-2 gap-2">
-                    {ROOM_TYPES.filter((t) => t !== 'All').map((type) => (
+                    {ROOM_CATEGORIES.map((type) => (
                       <button
                         key={type}
                         type="button"
-                        onClick={() => setNewRoomType(type)}
+                        onClick={() => {
+                          const preset = getRoomPreset(type);
+                          setNewRoomType(type);
+                          setNewWidth(preset.width);
+                          setNewLength(preset.length);
+                          setNewHeight(preset.height);
+                        }}
                         className={`p-2.5 rounded-xl text-left border text-xs font-medium transition-all cursor-pointer ${
                           newRoomType === type
                             ? 'bg-[#161513] text-[#F4F1EA] border-[#161513]'
@@ -554,7 +562,7 @@ export default function ProjectsPage() {
                     <input
                       type="number"
                       step={0.1}
-                      min={3}
+                      min={2.5}
                       max={15}
                       value={newWidth}
                       onChange={(e) => setNewWidth(Number(e.target.value))}
@@ -569,7 +577,7 @@ export default function ProjectsPage() {
                     <input
                       type="number"
                       step={0.1}
-                      min={3}
+                      min={2.5}
                       max={15}
                       value={newLength}
                       onChange={(e) => setNewLength(Number(e.target.value))}

@@ -37,6 +37,9 @@ export interface FurnitureInstance {
   isResizable: boolean;
 }
 
+export type WallTextureType = 'solid' | 'slats' | 'wainscoting' | 'geometric' | 'botanical' | 'brick';
+export type FloorMaterialType = 'solid' | 'hardwood' | 'herringbone' | 'tile' | 'terrazzo' | 'marble';
+
 /** Room surface colors assigned by the AI following the 60-30-10 color rule. */
 export interface RoomColors {
   walls?: {
@@ -45,7 +48,9 @@ export interface RoomColors {
     east?: string;
     west?: string;
   };
+  wallTexture?: WallTextureType;
   floor?: string;
+  floorMaterial?: FloorMaterialType;
   ceiling?: string;
 }
 

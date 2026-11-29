@@ -25,8 +25,10 @@ export interface GenerateDesignPayload {
     /** Current wall colors so the AI knows existing surface state */
     wallColor?: string;
     wallColors?: Partial<Record<'north' | 'south' | 'east' | 'west', string>>;
-    /** Current floor color */
+    wallTexture?: string;
+    /** Current floor color & material */
     floorColor?: string;
+    floorMaterial?: string;
   };
   preferences: {
     roomType: string;
@@ -149,10 +151,12 @@ export async function generateAIDesign(
         offsetFromCorner: Number(o.offsetFromCorner.toFixed(2)),
         width: Number(o.width.toFixed(2)),
       })),
-      // Pass current surface colors so AI can build on or evolve them
+      // Pass current surface colors & textures so AI can build on or evolve them
       ...(room.wallColor ? { wallColor: room.wallColor } : {}),
       ...(room.wallColors && Object.keys(room.wallColors).length > 0 ? { wallColors: room.wallColors } : {}),
+      ...(room.wallTexture ? { wallTexture: room.wallTexture } : {}),
       ...(room.floorColor ? { floorColor: room.floorColor } : {}),
+      ...(room.floorMaterial ? { floorMaterial: room.floorMaterial } : {}),
     },
     preferences: {
       roomType: preferences.roomType || 'Bedroom',
@@ -260,6 +264,11 @@ export async function suggestAIDesign(
         offsetFromCorner: Number(o.offsetFromCorner.toFixed(2)),
         width: Number(o.width.toFixed(2)),
       })),
+      ...(room.wallColor ? { wallColor: room.wallColor } : {}),
+      ...(room.wallColors && Object.keys(room.wallColors).length > 0 ? { wallColors: room.wallColors } : {}),
+      ...(room.wallTexture ? { wallTexture: room.wallTexture } : {}),
+      ...(room.floorColor ? { floorColor: room.floorColor } : {}),
+      ...(room.floorMaterial ? { floorMaterial: room.floorMaterial } : {}),
     },
     preferences: {
       roomType: preferences.roomType || 'Bedroom',

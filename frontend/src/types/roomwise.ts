@@ -10,13 +10,18 @@ export interface RoomOpening {
   height?: number;          // metres (opening height, default varies by type)
 }
 
+export type WallTextureType = 'solid' | 'slats' | 'wainscoting' | 'geometric' | 'botanical' | 'brick';
+export type FloorMaterialType = 'solid' | 'hardwood' | 'herringbone' | 'tile' | 'terrazzo' | 'marble';
+
 export interface RoomDimensions {
   width: number;   // metres (x-axis)
   length: number;  // metres (z-axis)
   height: number;  // metres (ceiling)
   wallColor?: string;
   wallColors?: Partial<Record<WallOrientation, string>>;
+  wallTexture?: WallTextureType;
   floorColor?: string;
+  floorMaterial?: FloorMaterialType;
 }
 
 export interface FurnitureBoxGeometry {
@@ -27,13 +32,15 @@ export interface FurnitureBoxGeometry {
   bw: number;
   bh: number;
   bd: number;
-  material: 'wood' | 'fabric' | 'accent' | 'trim' | 'leaf' | 'wall' | 'floor';
+  material: 'wood' | 'fabric' | 'accent' | 'trim' | 'leaf' | 'wall' | 'floor' | 'glass' | 'lamp' | 'metal';
+  /** Optional per-box hex override (e.g. TV screen, book spines, pillows) */
+  color?: string;
 }
 
 export interface CatalogItem {
   id: string;
   name: string;
-  category: 'bed' | 'seating' | 'storage' | 'table' | 'lighting' | 'decor';
+  category: 'bed' | 'seating' | 'storage' | 'table' | 'lighting' | 'decor' | 'kitchen' | 'bath';
   dimensions: {
     width: number;
     depth: number;
@@ -92,7 +99,9 @@ export interface ImagePayload {
 /** Room surface colors assigned by the AI following the 60-30-10 rule. */
 export interface AIRoomColors {
   walls?: Partial<Record<WallOrientation, string>>;
+  wallTexture?: WallTextureType;
   floor?: string;
+  floorMaterial?: FloorMaterialType;
   ceiling?: string;
 }
 

@@ -327,7 +327,22 @@ export function generateFallbackDesign(req: GenerateDesignRequest): {
   const arcLamp = byId('arc-lamp-01') ?? floorLamp;
   const livingRug = byId('rug-living-01') ?? byId('rug-rect-01') ?? catalogue.find((c) => c.id.includes('rug'));
   const rectRug = byId('rug-rect-01') ?? livingRug;
+  const runnerRug = byId('rug-runner-01') ?? rectRug;
   const plant = byId('plant-fiddle-01') ?? byId('plant-monstera-01') ?? catalogue.find((c) => c.id.includes('plant'));
+  const singleBed = byId('bed-single-01') ?? queenBed;
+  const kitchenCounter = byId('kitchen-counter-01');
+  const kitchenStove = byId('kitchen-stove-01');
+  const kitchenFridge = byId('kitchen-fridge-01');
+  const kitchenIsland = byId('kitchen-island-01');
+  const kitchenPantry = byId('kitchen-pantry-01');
+  const barStool = byId('bar-stool-01');
+  const bathVanity = byId('bath-vanity-01');
+  const bathShower = byId('bath-shower-01');
+  const bathTub = byId('bath-tub-01');
+  const bathToilet = byId('bath-toilet-01');
+  const bathLinen = byId('bath-linen-01');
+  const entryConsole = byId('console-entry-01') ?? sideboard;
+  const floorMirror = byId('mirror-floor-01');
 
   let summary = '';
   const notes: string[] = [];
@@ -468,6 +483,65 @@ export function generateFallbackDesign(req: GenerateDesignRequest): {
     if (plant) {
       tryAddOnBestWall(plant, rankedWalls, [0.88, 0.12], 0.1);
     }
+  } else if (roomType.includes('kitchen')) {
+    summary = `A functional ${preferences.style} kitchen organized around an ergonomic work triangle and generous prep clearances.`;
+    notes.push('Counter, range oven, and refrigerator sit flush against perimeter walls with clear work aisles.');
+    if (kitchenCounter) tryAddOnBestWall(kitchenCounter, rankedWalls, [0.45, 0.55], 0.05);
+    if (kitchenStove) tryAddOnBestWall(kitchenStove, rankedWalls, [0.78, 0.22], 0.05);
+    if (kitchenFridge) tryAddOnBestWall(kitchenFridge, rankedWalls, [0.18, 0.82], 0.05);
+    if (kitchenPantry) tryAddOnBestWall(kitchenPantry, rankedWalls, [0.5, 0.25, 0.75], 0.05);
+    if (kitchenIsland && room.width >= 4.2 && room.length >= 4.0) {
+      const islandRes = tryAdd(kitchenIsland, room.width / 2, room.length / 2, 0);
+      if (islandRes && barStool) {
+        const iy = islandRes.position.z + kitchenIsland.dimensions.depth / 2 + barStool.dimensions.depth / 2 + 0.1;
+        tryAdd(barStool, islandRes.position.x - 0.55, iy, Math.PI, 'S1');
+        tryAdd(barStool, islandRes.position.x + 0.55, iy, Math.PI, 'S2');
+      }
+    }
+    if (runnerRug) tryAdd(runnerRug, room.width / 2, room.length / 2, 0);
+  } else if (roomType.includes('bath')) {
+    summary = `A spa-inspired ${preferences.style} bathroom with moisture-safe clearances around every fixture.`;
+    notes.push('Vanity, shower, and toilet are wall-anchored with comfortable front access.');
+    if (bathShower) tryAddOnBestWall(bathShower, rankedWalls, [0.2, 0.8], 0.05);
+    if (bathVanity) tryAddOnBestWall(bathVanity, rankedWalls, [0.55, 0.45], 0.05);
+    if (bathToilet) tryAddOnBestWall(bathToilet, rankedWalls, [0.85, 0.15], 0.05);
+    if (bathTub && room.width >= 3.5 && room.length >= 3.5) {
+      tryAddOnBestWall(bathTub, rankedWalls, [0.5, 0.3, 0.7], 0.08);
+    }
+    if (bathLinen) tryAddOnBestWall(bathLinen, rankedWalls, [0.15, 0.85], 0.05);
+    if (plant) tryAddOnBestWall(plant, rankedWalls, [0.9, 0.1], 0.1);
+  } else if (roomType.includes('kid')) {
+    summary = `A playful yet organized ${preferences.style} kids room balancing sleep, study, and open play floor space.`;
+    notes.push('Single bed anchored against a solid wall; study desk positioned for clear chair pull-back.');
+    const bedRes = tryAddOnBestWall(singleBed, rankedWalls, [0.28, 0.72, 0.5], 0.06);
+    if (bedRes && nightstand) {
+      const b = bedRes.item;
+      const rx = Math.cos(b.rotationY);
+      const rz = Math.sin(b.rotationY);
+      const offset = b.dimensions.width / 2 + nightstand.dimensions.width / 2 + 0.12;
+      tryAdd(nightstand, b.position.x + rx * offset, b.position.z + rz * offset, b.rotationY);
+    }
+    const otherWalls = rankedWalls.filter((w) => w !== bedRes?.wall);
+    const deskRes = tryAddOnBestWall(desk, otherWalls, [0.5, 0.35, 0.65], 0.08);
+    if (deskRes && deskChair) {
+      const d = deskRes.item;
+      const fx = -Math.sin(d.rotationY);
+      const fz = Math.cos(d.rotationY);
+      const dist = d.dimensions.depth / 2 + deskChair.dimensions.depth / 2 + 0.14;
+      tryAdd(deskChair, d.position.x + fx * dist, d.position.z + fz * dist, (d.rotationY + Math.PI) % (Math.PI * 2));
+    }
+    if (bookshelf) tryAddOnBestWall(bookshelf, otherWalls, [0.82, 0.18], 0.06);
+    if (wardrobe) tryAddOnBestWall(wardrobe, rankedWalls, [0.5, 0.3, 0.7], 0.06);
+    if (rectRug) tryAdd(rectRug, room.width / 2, room.length / 2, 0);
+    if (floorLamp) tryAddOnBestWall(floorLamp, rankedWalls, [0.14, 0.86], 0.12);
+  } else if (roomType.includes('entry') || roomType.includes('foyer')) {
+    summary = `A welcoming ${preferences.style} entryway with a clear sightline and anchored console focal point.`;
+    notes.push('Console table and floor mirror sit clear of the main door swing.');
+    if (entryConsole) tryAddOnBestWall(entryConsole, rankedWalls, [0.5, 0.35, 0.65], 0.06);
+    if (floorMirror) tryAddOnBestWall(floorMirror, rankedWalls, [0.22, 0.78], 0.06);
+    if (bench) tryAddOnBestWall(bench, rankedWalls, [0.75, 0.25], 0.06);
+    if (runnerRug) tryAdd(runnerRug, room.width / 2, room.length / 2, 0);
+    if (plant) tryAddOnBestWall(plant, rankedWalls, [0.88, 0.12], 0.1);
   } else {
     // ── BEDROOM (DEFAULT) ──
     summary = `A serene ${preferences.style} bedroom anchored with the headboard against a solid wall and bilateral bedside access.`;

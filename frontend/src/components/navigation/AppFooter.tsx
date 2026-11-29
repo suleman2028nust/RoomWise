@@ -43,9 +43,6 @@ export default function AppFooter() {
               <Link href="/studio" className="text-[#F4F1EA]/75 hover:text-[#F4F1EA] transition-colors text-decoration-none">
                 2D/3D Studio
               </Link>
-              <Link href="/library" className="text-[#F4F1EA]/75 hover:text-[#F4F1EA] transition-colors text-decoration-none">
-                Design Concepts
-              </Link>
               <Link href="/history" className="text-[#F4F1EA]/75 hover:text-[#F4F1EA] transition-colors text-decoration-none">
                 Design History
               </Link>

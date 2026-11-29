@@ -17,17 +17,6 @@ import {
   Plus,
 } from 'lucide-react';
 
-const ROOM_STYLES = [
-  'Warm Minimalist',
-  'Modern Contemporary',
-  'Natural Scandinavian',
-  'Japandi',
-  'Industrial Loft',
-  'Mid-Century Modern',
-];
-
-const ROOM_TYPES = ['Bedroom', 'Living room', 'Dining room', 'Study / Home Office'];
-
 const QUICK_SUGGESTION_PROMPTS = [
   'Review my overall layout',
   'Check furniture orientation & flow',
@@ -315,56 +304,14 @@ export default function AIDesignerPanel() {
       {/* MODE 1: Generate Layout Form */}
       {(!isPreviewing || !proposedDesign) && aiMode === 'generate' && (
         <div className="space-y-5">
-          {/* Room Type Selector */}
-          <div>
-            <label className="block text-[11px] font-semibold tracking-wider uppercase text-[#596034] mb-2">
-              Room Type
-            </label>
-            <div className="grid grid-cols-2 gap-2">
-              {ROOM_TYPES.map((type) => {
-                const isSelected = preferences.roomType === type;
-                return (
-                  <button
-                    key={type}
-                    type="button"
-                    onClick={() => setPreferences({ roomType: type })}
-                    className={`py-2 px-3 rounded-xl text-xs font-medium text-left border transition-all cursor-pointer ${
-                      isSelected
-                        ? 'bg-[#161513] text-[#F4F1EA] border-[#161513] shadow-sm'
-                        : 'bg-[#F4F1EA] text-[#161513] border-[#161513]/15 hover:border-[#161513]/40'
-                    }`}
-                  >
-                    {type}
-                  </button>
-                );
-              })}
+          {/* Active Room Type & Theme summary (configured in Room Specs) */}
+          <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-[#F4F1EA] border border-[#161513]/10 text-xs">
+            <div>
+              <span className="font-semibold text-[#161513]">{preferences.roomType}</span>
+              <span className="mx-1.5 text-[#4A453D]/50">•</span>
+              <span className="text-[#596034] font-medium">{preferences.style}</span>
             </div>
-          </div>
-
-          {/* Interior Style */}
-          <div>
-            <label className="block text-[11px] font-semibold tracking-wider uppercase text-[#596034] mb-2">
-              Interior Style
-            </label>
-            <div className="grid grid-cols-2 gap-2">
-              {ROOM_STYLES.map((style) => {
-                const isSelected = preferences.style === style;
-                return (
-                  <button
-                    key={style}
-                    type="button"
-                    onClick={() => setPreferences({ style })}
-                    className={`py-2 px-2.5 rounded-xl text-xs font-medium text-left border transition-all cursor-pointer truncate ${
-                      isSelected
-                        ? 'bg-[#161513] text-[#F4F1EA] border-[#161513] shadow-sm'
-                        : 'bg-[#F4F1EA] text-[#161513] border-[#161513]/15 hover:border-[#161513]/40'
-                    }`}
-                  >
-                    {style}
-                  </button>
-                );
-              })}
-            </div>
+            <span className="text-[10px] text-[#4A453D]/70">Edit in Room Specs</span>
           </div>
 
           {/* Context-Aware Mode (only shown when room already has furniture) */}

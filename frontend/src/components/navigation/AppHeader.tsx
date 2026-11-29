@@ -25,7 +25,6 @@ interface AppHeaderProps {
 
 const NAV_LINKS = [
   { name: 'Projects', href: '/projects', icon: FolderKanban },
-  { name: 'Design Library', href: '/library', icon: Sparkles },
   { name: 'Activity', href: '/history', icon: Clock },
   { name: 'Help', href: '/help', icon: HelpCircle },
   { name: 'Settings', href: '/settings', icon: Settings },

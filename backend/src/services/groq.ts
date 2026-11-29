@@ -230,8 +230,14 @@ function parseRoomColors(
   }
   const result: import('../types.js').RoomColors = {};
   if (Object.keys(walls).length > 0) result.walls = walls;
+  if (typeof raw.wallTexture === 'string' && WALL_TEXTURES.has(raw.wallTexture)) {
+    result.wallTexture = raw.wallTexture as import('../types.js').WallTextureType;
+  }
   const floor = safeHex(raw.floor);
   if (floor) result.floor = floor;
+  if (typeof raw.floorMaterial === 'string' && FLOOR_MATERIALS.has(raw.floorMaterial)) {
+    result.floorMaterial = raw.floorMaterial as import('../types.js').FloorMaterialType;
+  }
   const ceiling = safeHex(raw.ceiling);
   if (ceiling) result.ceiling = ceiling;
   return Object.keys(result).length > 0 ? result : undefined;
@@ -250,6 +256,9 @@ interface RawFurnitureItem {
   isResizable?: boolean;
 }
 
+const WALL_TEXTURES = new Set(['solid', 'slats', 'wainscoting', 'geometric', 'botanical', 'brick']);
+const FLOOR_MATERIALS = new Set(['solid', 'hardwood', 'herringbone', 'tile', 'terrazzo', 'marble']);
+
 interface RawDesign {
   styleName?: string;
   summary?: string;
@@ -258,7 +267,9 @@ interface RawDesign {
   designNotes?: string[];
   roomColors?: {
     walls?: { north?: string; south?: string; east?: string; west?: string };
+    wallTexture?: string;
     floor?: string;
+    floorMaterial?: string;
     ceiling?: string;
   };
 }
