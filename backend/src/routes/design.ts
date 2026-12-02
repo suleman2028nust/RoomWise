@@ -59,12 +59,16 @@ designRouter.post('/generate', async (req: Request, res: Response, next: NextFun
     // ── 4. Trim to maxFurnitureItems ─────────────────────────────────────────
     const max = parsed.preferences.maxFurnitureItems;
     const validationIssues: string[] = [];
+    const effectiveMax =
+      max !== undefined && parsed.designMode === 'enhance' && parsed.currentFurniture.length > max
+        ? parsed.currentFurniture.length
+        : max;
 
-    if (max !== undefined && design.furniture.length > max) {
+    if (effectiveMax !== undefined && design.furniture.length > effectiveMax) {
       validationIssues.push(
-        `AI proposed ${design.furniture.length} items but maxFurnitureItems is ${max}. Excess items were removed.`,
+        `AI proposed ${design.furniture.length} items but maxFurnitureItems is ${effectiveMax}. Excess items were removed.`,
       );
-      design.furniture = design.furniture.slice(0, max);
+      design.furniture = design.furniture.slice(0, effectiveMax);
     }
 
     // ── 5. Geometry validation (SAT, door clearance, boundary, window obstruction)
@@ -93,27 +97,7 @@ designRouter.post('/generate', async (req: Request, res: Response, next: NextFun
       validationIssues.push(issue.description);
     }
 
-    // ── 6. Budget check ──────────────────────────────────────────────────────
-    const { budget, currency } = parsed.preferences;
-    if (budget !== undefined) {
-      const priced = design.furniture.filter((f: FurnitureInstance) => f.price !== undefined);
-      const unpriced = design.furniture.filter((f: FurnitureInstance) => f.price === undefined);
-
-      if (unpriced.length > 0) {
-        validationIssues.push(
-          `${unpriced.length} item(s) have no price data; total cost cannot be fully verified.`,
-        );
-      }
-
-      const totalCost = priced.reduce((sum: number, f: FurnitureInstance) => sum + (f.price ?? 0), 0);
-      if (totalCost > budget) {
-        validationIssues.push(
-          `Estimated cost of priced items (${totalCost} ${currency ?? 'USD'}) exceeds the stated budget of ${budget} ${currency ?? 'USD'}.`,
-        );
-      }
-    }
-
-    // ── 7. Build response ────────────────────────────────────────────────────
+    // ── 6. Build response ────────────────────────────────────────────────────
     const validation: ValidationResult = {
       passed: validationIssues.length === 0,
       issues: validationIssues,

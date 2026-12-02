@@ -182,15 +182,6 @@ export default function ProjectsPage() {
     }
   };
 
-  const totalArea = projects.reduce(
-    (sum, p) => sum + p.room.width * p.room.length,
-    0
-  );
-  const totalFurnitureCount = projects.reduce(
-    (sum, p) => sum + p.furniture.length,
-    0
-  );
-
   return (
     <div className="min-h-screen bg-[#F4F1EA] text-[#161513] flex flex-col selection:bg-[#B5744C] selection:text-[#F4F1EA]">
       <AppHeader />
@@ -214,15 +205,6 @@ export default function ProjectsPage() {
           </div>
 
           <div className="flex items-center gap-3">
-            {/* Quick stats pill */}
-            <div className="hidden lg:flex items-center gap-3 bg-white/70 px-4 py-2.5 rounded-full border border-[#161513]/10 text-xs font-mono">
-              <span>{projects.length} Rooms</span>
-              <span className="text-[#161513]/30">|</span>
-              <span>{formatArea(totalArea, settings.units)} Total Area</span>
-              <span className="text-[#161513]/30">|</span>
-              <span>{totalFurnitureCount} Items</span>
-            </div>
-
             {/* Create Project Button */}
             <button
               type="button"

@@ -396,8 +396,7 @@ USER REQUEST:
   Room type: ${preferences.roomType}
   Style: ${preferences.style}
   Brief: ${preferences.brief}
-  ${preferences.budget !== undefined ? `Budget: ${preferences.budget} ${preferences.currency ?? 'USD'}` : ''}
-  ${preferences.maxFurnitureItems !== undefined ? `Max total furniture items: ${preferences.maxFurnitureItems}` : ''}${imageContext}
+  ${preferences.maxFurnitureItems !== undefined ? `Target & max furniture items: ${preferences.maxFurnitureItems} (place ${preferences.maxFurnitureItems} collision-free pieces if room space allows, and never exceed ${preferences.maxFurnitureItems})` : ''}${imageContext}
 
 CURRENT ROOM SURFACE COLORS (apply 60-30-10 on top of or in complement to these):
   Walls:

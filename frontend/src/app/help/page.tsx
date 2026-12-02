@@ -69,7 +69,7 @@ const GUIDES = [
       'Rule 03 — Door Clearance: Enforces a 0.9m clear walking box in front of door openings.',
       'Rule 04 — Window Clearance: Flags tall storage units (height > 1.0m) placed directly in front of window openings.',
       'Rule 05 — Circulation & Egress: Ensures walking corridors maintain functional clearances.',
-      'Rule 06 — Budget & Limit: Checks item counts against maxFurnitureItems and flags budget overruns.',
+      'Rule 06 — Item Count Limit: Enforces your selected max furniture limit (1–25 pieces) without removing existing pieces in enhance mode.',
     ],
   },
 ];

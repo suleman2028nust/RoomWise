@@ -162,9 +162,7 @@ export async function generateAIDesign(
       roomType: preferences.roomType || 'Bedroom',
       style: preferences.style || 'Warm Minimalist',
       brief: preferences.brief || 'A balanced, functional room arrangement with clean pathways.',
-      budget: preferences.budget,
-      currency: preferences.currency || 'USD',
-      maxFurnitureItems: preferences.maxFurnitureItems || 8,
+      maxFurnitureItems: Math.max(1, Math.min(25, preferences.maxFurnitureItems ?? 8)),
     },
     catalogue: cataloguePayload,
     currentFurniture: currentFurniture.map((f) => ({
