@@ -43,7 +43,7 @@ const PreferencesSchema = z.object({
   brief: z.string().min(1),
   budget: z.number().positive().optional(),
   currency: z.string().length(3).optional(),
-  maxFurnitureItems: z.number().int().positive().optional(),
+  maxFurnitureItems: z.number().int().min(1).max(25).optional(),
 });
 
 const CatalogueItemSchema = z.object({

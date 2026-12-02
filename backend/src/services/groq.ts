@@ -134,7 +134,7 @@ INTERIOR DESIGN SPATIAL RULES:
    - Desks & Desk Chairs: desk back near wall or facing room; chair sits on the front side of the desk facing INTO the desk (opposite rotationY of desk).
    - Dining Chairs: sit around the dining table facing INWARD toward the table center.
    - Wardrobes, Dressers, Bookshelves, Sideboards: backs flush against a wall, fronts facing INTO the room.
-7. Respect maxFurnitureItems and budget if provided.
+7. Respect maxFurnitureItems as both target and hard limit if provided.
 
 OUTPUT FORMAT: Respond ONLY with valid JSON matching:
 {
@@ -200,7 +200,6 @@ DESIGN PREFERENCES:
   Room type: ${preferences.roomType}
   Style: ${preferences.style}
   Brief: ${preferences.brief}
-  ${preferences.budget !== undefined ? `Budget: ${preferences.budget} ${preferences.currency ?? 'USD'}` : ''}
   ${preferences.maxFurnitureItems !== undefined ? `Max furniture items: ${preferences.maxFurnitureItems}` : ''}
 ${imageContext}
 

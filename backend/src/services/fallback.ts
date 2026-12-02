@@ -603,6 +603,28 @@ export function generateFallbackDesign(req: GenerateDesignRequest): {
     }
   }
 
+  // Fill up to maxItems with collision-free accent/functional pieces when user asks for more
+  if (furniture.length < maxItems) {
+    const fillerPool = [
+      armchair,
+      sideTable,
+      floorLamp,
+      plant,
+      floorMirror,
+      bookshelf,
+      bench,
+      ...catalogue.filter((c) => ['lighting', 'decor', 'seating', 'storage', 'table'].includes(c.category)),
+    ].filter((item, idx, arr): item is CatalogueItem => Boolean(item) && arr.indexOf(item) === idx);
+
+    const wallPositions = [0.12, 0.22, 0.34, 0.48, 0.62, 0.76, 0.88];
+    for (let pass = 0; pass < 3 && furniture.length < maxItems; pass++) {
+      for (const candidate of fillerPool) {
+        if (furniture.length >= maxItems) break;
+        tryAddOnBestWall(candidate, rankedWalls, wallPositions, 0.1 + pass * 0.25);
+      }
+    }
+  }
+
   // Safety net
   if (furniture.length === 0 && catalogue.length > 0) {
     const first = catalogue[0]!;

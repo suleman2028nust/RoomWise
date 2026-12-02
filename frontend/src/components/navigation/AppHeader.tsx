@@ -36,8 +36,6 @@ export default function AppHeader({ className = '', transparentOnTop = false }: 
   const [scrolled, setScrolled] = useState(false);
 
   const {
-    backendOnline,
-    backendProvider,
     checkBackend,
     settings,
   } = useRoomStore();
@@ -83,28 +81,6 @@ export default function AppHeader({ className = '', transparentOnTop = false }: 
               </span>
               <span className="w-1.5 h-1.5 rounded-full bg-[#B5744C] animate-pulse" />
             </Link>
-
-            {/* Backend health status badge */}
-            <div
-              className={`hidden md:inline-flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-full border ${
-                backendOnline
-                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                  : 'bg-amber-50 border-amber-200 text-amber-800'
-              }`}
-            >
-              <span
-                className={`w-1.5 h-1.5 rounded-full ${
-                  backendOnline ? 'bg-emerald-500' : 'bg-amber-500'
-                }`}
-              />
-              <span>
-                {backendOnline
-                  ? backendProvider === 'groq'
-                    ? 'Groq AI Ready'
-                    : 'AI Engine Ready'
-                  : 'Local Engine'}
-              </span>
-            </div>
           </div>
 
           {/* Desktop Navigation Links */}

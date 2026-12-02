@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useRoomStore } from '@/store/roomStore';
 import { fileToImagePayload } from '@/lib/roomwiseApi';
 import { useSpeechRecognition, useSpeechSynthesis } from '@/hooks/useSpeechRecognition';
-import { formatLength, getCurrencySymbol } from '@/lib/units';
+import { formatLength } from '@/lib/units';
 import {
   Sparkles,
   CheckCircle2,
@@ -530,42 +530,50 @@ export default function AIDesignerPanel() {
             )}
           </div>
 
-          {/* Budget & Max Items */}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-[11px] font-semibold tracking-wider uppercase text-[#596034] mb-1.5">
-                Target Budget
+          {/* Max Furniture Pieces (1–25) */}
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="text-[11px] font-semibold tracking-wider uppercase text-[#596034]">
+                Max Furniture Pieces
               </label>
-              <div className="relative">
-                <input
-                  type="number"
-                  value={preferences.budget ?? ''}
-                  onChange={(e) =>
-                    setPreferences({ budget: e.target.value ? Number(e.target.value) : undefined })
-                  }
-                  placeholder="350000"
-                  className="w-full text-xs font-mono p-2.5 pl-7 rounded-xl border border-[#161513]/20 bg-white/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#B5744C]"
-                />
-                <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-sans text-black/50">
-                  {getCurrencySymbol(preferences.currency || settings.defaultCurrency).trim()}
-                </span>
-              </div>
+              <span className="text-[10px] text-[#4A453D] font-mono">Limit: 1–25</span>
             </div>
 
-            <div>
-              <label className="block text-[11px] font-semibold tracking-wider uppercase text-[#596034] mb-1.5">
-                Max Furniture
-              </label>
-              <select
-                value={preferences.maxFurnitureItems ?? 8}
-                onChange={(e) => setPreferences({ maxFurnitureItems: Number(e.target.value) })}
-                className="w-full text-xs font-sans p-2.5 rounded-xl border border-[#161513]/20 bg-white/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#B5744C] cursor-pointer"
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const current = preferences.maxFurnitureItems ?? 8;
+                  setPreferences({ maxFurnitureItems: Math.max(1, current - 1) });
+                }}
+                className="w-9 h-9 rounded-xl border border-[#161513]/20 bg-white/70 hover:bg-white text-sm font-medium flex items-center justify-center cursor-pointer transition-colors"
+                aria-label="Decrease max furniture"
               >
-                <option value={4}>4 pieces (Essential)</option>
-                <option value={6}>6 pieces (Balanced)</option>
-                <option value={8}>8 pieces (Full set)</option>
-                <option value={10}>10 pieces (Generous)</option>
-              </select>
+                -
+              </button>
+              <input
+                type="number"
+                min={1}
+                max={25}
+                value={preferences.maxFurnitureItems ?? 8}
+                onChange={(e) => {
+                  const raw = Number(e.target.value);
+                  if (!Number.isFinite(raw)) return;
+                  setPreferences({ maxFurnitureItems: Math.max(1, Math.min(25, Math.round(raw))) });
+                }}
+                className="flex-1 text-center text-xs font-mono p-2.5 rounded-xl border border-[#161513]/20 bg-white/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#B5744C]"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  const current = preferences.maxFurnitureItems ?? 8;
+                  setPreferences({ maxFurnitureItems: Math.min(25, current + 1) });
+                }}
+                className="w-9 h-9 rounded-xl border border-[#161513]/20 bg-white/70 hover:bg-white text-sm font-medium flex items-center justify-center cursor-pointer transition-colors"
+                aria-label="Increase max furniture"
+              >
+                +
+              </button>
             </div>
           </div>
 
