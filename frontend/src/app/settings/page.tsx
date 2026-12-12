@@ -43,7 +43,7 @@ export default function SettingsPage() {
 
   const { currentUser, updateProfile, changePassword } = useAuthStore();
 
-  const [activeTab, setActiveTab] = useState<'profile' | 'preferences' | 'data'>('profile');
+  const [activeTab, setActiveTab] = useState<'profile' | 'preferences' | 'data'>(() => typeof window === 'undefined' ? 'profile' : (window as Window & { __roomwisePendingSettingsTab?: 'profile' | 'preferences' | 'data' }).__roomwisePendingSettingsTab ?? 'profile');
   const [saveBanner, setSaveBanner] = useState(false);
   const [importStatus, setImportStatus] = useState<string | null>(null);
   const [isClearModalOpen, setIsClearModalOpen] = useState(false);
@@ -71,7 +71,6 @@ export default function SettingsPage() {
   useEffect(() => {
     const win = window as unknown as { __roomwisePendingSettingsTab?: 'profile' | 'preferences' | 'data' };
     if (win.__roomwisePendingSettingsTab) {
-      setActiveTab(win.__roomwisePendingSettingsTab);
       delete win.__roomwisePendingSettingsTab;
     }
     const handler = (e: Event) => {
@@ -91,7 +90,9 @@ export default function SettingsPage() {
     initFromStorage();
   }, [initFromStorage, router]);
 
-  useEffect(() => {
+  const [formSource, setFormSource] = useState({ settings, currentUser });
+  if (formSource.settings !== settings || formSource.currentUser !== currentUser) {
+    setFormSource({ settings, currentUser });
     setDesignerName(currentUser?.displayName || currentUser?.username || settings.designerName);
     setDesignerRole(settings.designerRole);
     setUnits(settings.units);
@@ -99,7 +100,7 @@ export default function SettingsPage() {
     setGridSnapping(settings.gridSnapping);
     setShowDimensionLabels(settings.showDimensionLabels);
     setDefaultCurrency(settings.defaultCurrency);
-  }, [settings, currentUser]);
+  }
 
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();

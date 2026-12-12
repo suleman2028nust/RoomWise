@@ -1,5 +1,6 @@
 'use client';
 
+import BudgetFields from '@/components/studio/BudgetFields';
 import React, { useState, useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -9,6 +10,7 @@ import AIDesignerPanel from './AIDesignerPanel';
 import { FURNITURE_CATALOG } from '@/data/furnitureCatalog';
 import { ROOM_CATEGORIES, getRoomPreset } from '@/data/roomPresets';
 import { formatLength, formatArea } from '@/lib/units';
+import { lookupItem } from '../../../../backend/src/catalogLookup';
 import { useSpeechRecognition } from '@/hooks/useSpeechRecognition';
 import { STUDIO_THEME_PRESETS } from '@/lib/voiceCommands';
 import { executeVoiceCommandAction } from '@/lib/voiceExecutor';
@@ -21,10 +23,6 @@ import {
   Plus,
   Trash2,
   Check,
-  RotateCcw,
-  Maximize2,
-  ShieldCheck,
-  DoorOpen,
   HelpCircle,
   Save,
   CheckCircle2,
@@ -61,17 +59,9 @@ export default function RoomWiseStudio() {
     addFurnitureFromCatalog,
     backendOnline,
     backendProvider,
-    checkBackend,
     isPreviewing,
     resetProject,
     settings,
-    setActiveView,
-    furniture,
-    selectedFurnitureId,
-    updateFurniture,
-    removeFurniture,
-    previousFurniture,
-    undoApplyDesign,
   } = useRoomStore();
 
   const [activeTab, setActiveTab] = useState<'ai' | 'catalog' | 'room'>('ai');
@@ -90,6 +80,7 @@ export default function RoomWiseStudio() {
   const [catalogSearch, setCatalogSearch] = useState('');
   const [newInteriorName, setNewInteriorName] = useState('New Living Room');
   const [newInteriorType, setNewInteriorType] = useState('Living room');
+  const [budgetDraft, setBudgetDraft] = useState<{ budget?: number; currency?: string }>(() => ({ currency: useRoomStore.getState().settings.defaultCurrency }));
   const [newInteriorWidth, setNewInteriorWidth] = useState(5.5);
   const [newInteriorLength, setNewInteriorLength] = useState(6.0);
   const [newInteriorHeight, setNewInteriorHeight] = useState(2.8);
@@ -119,7 +110,7 @@ export default function RoomWiseStudio() {
   useEffect(() => {
     if (!isStudioOpen) {
       studioVoice.stopListening();
-      setShowVoiceHelp(false);
+
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isStudioOpen]);
@@ -148,7 +139,10 @@ export default function RoomWiseStudio() {
     return () => window.removeEventListener('roomwise:studio-catalog', handler);
   }, []);
 
-  if (!isStudioOpen) return null;
+  if (!isStudioOpen) {
+    if (showVoiceHelp) setShowVoiceHelp(false);
+    return null;
+  }
 
   const categories = ['all', 'bed', 'seating', 'storage', 'table', 'kitchen', 'bath', 'lighting', 'decor'];
   const searchTerm = catalogSearch.trim().toLowerCase();
@@ -157,6 +151,7 @@ export default function RoomWiseStudio() {
     if (!matchesCategory) return false;
     if (!searchTerm) return true;
     return (
+      c.id === lookupItem(searchTerm, preferences.roomType, FURNITURE_CATALOG)?.id ||
       c.name.toLowerCase().includes(searchTerm) ||
       c.category.toLowerCase().includes(searchTerm) ||
       c.id.toLowerCase().includes(searchTerm)
@@ -191,7 +186,7 @@ export default function RoomWiseStudio() {
     closeStudio();
     // If opened from /studio route, navigate to projects instead of showing blank fallback
     if (typeof window !== 'undefined' && window.location.pathname === '/studio') {
-      window.location.href = '/projects';
+      router.push('/projects');
     }
   };
 
@@ -209,6 +204,7 @@ export default function RoomWiseStudio() {
     createProject({
       name: newInteriorName.trim(),
       roomType: newInteriorType,
+      ...budgetDraft,
       width: Number(newInteriorWidth),
       length: Number(newInteriorLength),
       height: Number(newInteriorHeight),
@@ -534,12 +530,12 @@ export default function RoomWiseStudio() {
         )}
 
         {/* Left: Interactive 2D & 3D Room Viewport with Drag & Drop */}
-        <main className="flex-1 p-3 sm:p-5 overflow-hidden flex flex-col">
+        <main className="min-h-[42vh] lg:min-h-0 flex-1 p-2 sm:p-5 overflow-hidden flex flex-col">
           <RoomViewport className="w-full h-full" />
         </main>
 
         {/* Right: Sidebar Panel */}
-        <aside className="w-full lg:w-[440px] xl:w-[480px] border-t lg:border-t-0 lg:border-l border-[#161513]/10 bg-[#EFECE3] flex flex-col shrink-0 overflow-hidden shadow-2xl">
+        <aside className="max-h-[49vh] lg:max-h-none w-full lg:w-[440px] xl:w-[480px] border-t lg:border-t-0 lg:border-l border-[#161513]/10 bg-[#EFECE3] flex flex-col shrink-0 overflow-hidden shadow-2xl">
           {/* Navigation Tabs */}
           <div className="flex border-b border-[#161513]/10 bg-[#F4F1EA] px-4 pt-2 gap-1 shrink-0">
             <button
@@ -1058,7 +1054,6 @@ export default function RoomWiseStudio() {
                   <div className="space-y-2.5">
                     {openings.map((op) => {
                       const wallLen = op.wall === 'north' || op.wall === 'south' ? room.width : room.length;
-                      const maxOffset = Math.max(0.1, Number((wallLen - op.width - 0.1).toFixed(2)));
                       return (
                         <div
                           key={op.id}
@@ -1366,6 +1361,7 @@ export default function RoomWiseStudio() {
                   </div>
                 </div>
 
+                <BudgetFields value={budgetDraft} onChange={setBudgetDraft} />
                 <div className="grid grid-cols-3 gap-2.5">
                   <div>
                     <label className="block font-semibold mb-1 uppercase tracking-wider text-[11px] text-[#596034]">

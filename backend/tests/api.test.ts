@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import { config } from '../src/config.js';
 import { createApp } from '../src/app.js';
 import { BACKEND_FURNITURE_CATALOG } from '../src/constants/catalog.js';
 
@@ -32,7 +33,7 @@ test('API Integration: Health and Error Endpoints', async (t) => {
     assert.strictEqual(res.status, 200);
     const body = (await res.json()) as { status: string; provider: string; model: string };
     assert.strictEqual(body.status, 'ok');
-    assert.strictEqual(body.provider, 'groq');
+    assert.strictEqual(body.provider, config.aiProvider);
     assert.ok(body.model);
   });
 
@@ -113,4 +114,18 @@ test('API Integration: Design Generation Flow', async (t) => {
     assert.strictEqual(data.validation.requiresUserReview, true, 'Requires user review');
     assert.ok(data.meta.model, 'Meta must include model or fallback indicator');
   });
+});
+
+test('generation and suggestions reject openings beyond their wall', async () => {
+  const payload = {
+    room: { width: 5, length: 7, height: 3, openings: [{ type: 'door', wall: 'south', width: 1, offsetFromCorner: 50 }] },
+    preferences: { roomType: 'Bedroom', style: 'Modern', brief: 'Plan a room' },
+    catalogue: BACKEND_FURNITURE_CATALOG,
+  };
+  for (const action of ['generate', 'suggest']) {
+    const response = await fetch('http://127.0.0.1:' + port + '/api/design/' + action, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+    });
+    assert.equal(response.status, 400);
+  }
 });

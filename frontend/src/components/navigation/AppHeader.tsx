@@ -9,7 +9,6 @@ import { useAuthStore } from '@/store/authStore';
 import GlobalVoiceControl from './GlobalVoiceControl';
 import {
   FolderKanban,
-  Sparkles,
   Settings,
   HelpCircle,
   Menu,
@@ -118,7 +117,7 @@ export default function AppHeader({ className = '', transparentOnTop = false }: 
 
           {/* Right Action buttons */}
           <div className="flex items-center gap-2.5">
-            <GlobalVoiceControl />
+            <GlobalVoiceControl key={pathname} />
 
             {/* User profile pill */}
             {currentUser ? (

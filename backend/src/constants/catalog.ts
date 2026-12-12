@@ -121,4 +121,10 @@ export const BACKEND_FURNITURE_CATALOG: CatalogueItem[] = [
     defaultColor: '#5E7A45',
     isResizable: false,
   },
+  { id: 'spindle-lounge-chair', name: 'Walnut Spindle Lounge Chair', category: 'seating', price: 48000,
+    dimensions: { width: .73, depth: .72, height: .84 }, defaultColor: '#966843', isResizable: false },
+  { id: 'paper-lantern-floor-lamp', name: 'Paper Lantern Floor Lamp', category: 'lighting', price: 23500,
+    dimensions: { width: .53, depth: .53, height: 1.40 }, defaultColor: '#f6e7cc', isResizable: false },
+  { id: 'magnolia-floor-vase', name: 'Magnolia Floor Vase', category: 'decor', price: 8200,
+    dimensions: { width: .54, depth: .50, height: .91 }, defaultColor: '#7e8770', isResizable: false },
 ];

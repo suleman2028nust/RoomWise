@@ -17,6 +17,12 @@ import {
 import { FURNITURE_CATALOG } from '@/data/furnitureCatalog';
 import { generateAIDesign, suggestAIDesign, checkBackendHealth } from '@/lib/roomwiseApi';
 
+function fitOpeningToWall(opening: RoomOpening, room: RoomDimensions): RoomOpening {
+  const length = opening.wall === 'north' || opening.wall === 'south' ? room.width : room.length;
+  const width = Math.min(opening.width, length);
+  return { ...opening, width, offsetFromCorner: Math.max(0, Math.min(opening.offsetFromCorner, length - width)) };
+}
+
 export interface RoomState {
   // Studio UI state
   isStudioOpen: boolean;
@@ -51,6 +57,7 @@ export interface RoomState {
   isGenerating: boolean;
   generationError: string | null;
   proposedDesign: AIProposedDesign | null;
+  layoutOptions: AIProposedDesign[];
   validationReport: ValidationReport | null;
   generationMeta: { model: string; generatedAt: string; imagesUsed: number } | null;
   isPreviewing: boolean;
@@ -100,6 +107,8 @@ export interface RoomState {
     width: number;
     length: number;
     height: number;
+    budget?: number;
+    currency?: string;
     style?: string;
   }) => string;
   loadProject: (id: string) => boolean;
@@ -413,6 +422,7 @@ export const useRoomStore = create<RoomState>((set, get) => ({
   isGenerating: false,
   generationError: null,
   proposedDesign: null,
+  layoutOptions: [],
   validationReport: null,
   generationMeta: null,
   isPreviewing: false,
@@ -568,22 +578,22 @@ export const useRoomStore = create<RoomState>((set, get) => ({
   setRoomDimensions: (dims) => {
     set((state) => {
       const newRoom = { ...state.room, ...dims };
-      const updated = { ...state, room: newRoom };
+      const openings = state.openings.map(opening => fitOpeningToWall(opening, newRoom));
       safeStorageSet(STORAGE_KEY, {
         room: newRoom,
-        openings: state.openings,
+        openings,
         furniture: state.furniture,
         preferences: state.preferences,
         activePalette: state.activePalette,
       });
-      return { room: newRoom };
+      return { room: newRoom, openings };
     });
     get().saveCurrentProject();
   },
 
   addOpening: (op) => {
     set((state) => {
-      const newOpenings = [...state.openings, { ...op, id: `op-${Date.now()}` }];
+      const newOpenings = [...state.openings, fitOpeningToWall({ ...op, id: `op-${Date.now()}` }, state.room)];
       safeStorageSet(STORAGE_KEY, {
         room: state.room,
         openings: newOpenings,
@@ -598,7 +608,7 @@ export const useRoomStore = create<RoomState>((set, get) => ({
 
   updateOpening: (id, updates) => {
     set((state) => {
-      const newOpenings = state.openings.map((o) => (o.id === id ? { ...o, ...updates } : o));
+      const newOpenings = state.openings.map((o) => (o.id === id ? fitOpeningToWall({ ...o, ...updates }, state.room) : o));
       safeStorageSet(STORAGE_KEY, {
         room: state.room,
         openings: newOpenings,
@@ -661,7 +671,13 @@ export const useRoomStore = create<RoomState>((set, get) => ({
         }
       }
 
+      const selected = state.furniture.find(f => f.id === state.selectedFurnitureId);
+      const support = item.id === 'ceramic-vase' ? (selected?.category === 'table' ? selected : state.furniture.find(f => f.category === 'table')) : undefined;
+      if (support) pos = { ...support.position };
+      if (item.id === 'wall-print') pos = { x: state.room.width / 2, z: dims.depth / 2 };
       const newInstance: FurnitureInstance = {
+        supportId: support?.id,
+        elevation: support?.dimensions.height ?? (item.id === 'wall-print' ? 1.4 : 0),
         id: `f-${item.id}-${Date.now()}`,
         catalogItemId: item.id,
         name: item.name,
@@ -700,7 +716,28 @@ export const useRoomStore = create<RoomState>((set, get) => ({
 
   updateFurniture: (id, updates) => {
     set((state) => {
-      const newFurniture = state.furniture.map((f) => (f.id === id ? { ...f, ...updates } : f));
+      const parent = state.furniture.find(f => f.id === id);
+      const target = updates.position;
+      if (parent && target) {
+        if (parent.supportId && !('supportId' in updates)) updates = { ...updates, supportId: undefined, elevation: 0 };
+        if (parent.catalogItemId === 'wall-print') {
+          const {x,z} = target;
+          const {width,length} = state.room;
+          const distances = [z, width-x, length-z, x];
+          const side = distances.indexOf(Math.min(...distances));
+          const along = (v:number,max:number) => Math.max(parent.dimensions.width/2, Math.min(max-parent.dimensions.width/2,v));
+          const gap = parent.dimensions.depth/2;
+          updates = { ...updates, elevation: 1.4, rotationY: [0,Math.PI/2,Math.PI,-Math.PI/2][side],
+            position: side % 2 ? { x: side === 1 ? width-gap : gap, z: along(z,length) } : { x: along(x,width), z: side === 2 ? length-gap : gap } };
+        }
+      }
+      const newFurniture = state.furniture.map(f => {
+        if (f.id === id) return { ...f, ...updates };
+        if (f.supportId === id && parent) return {
+          ...f, position: { ...(updates.position ?? parent.position) }, elevation: (updates.dimensions ?? parent.dimensions).height,
+        };
+        return f;
+      });
       safeStorageSet(STORAGE_KEY, {
         room: state.room,
         openings: state.openings,
@@ -715,8 +752,7 @@ export const useRoomStore = create<RoomState>((set, get) => ({
 
   removeFurniture: (id) => {
     set((state) => {
-      const removed = state.furniture.find((f) => f.id === id);
-      const newFurniture = state.furniture.filter((f) => f.id !== id);
+      const newFurniture = state.furniture.filter((f) => f.id !== id).map(f => f.supportId === id ? { ...f, supportId: undefined, elevation: 0 } : f);
       safeStorageSet(STORAGE_KEY, {
         room: state.room,
         openings: state.openings,
@@ -785,6 +821,7 @@ export const useRoomStore = create<RoomState>((set, get) => ({
       set({
         isGenerating: false,
         proposedDesign: response.design,
+        layoutOptions: [response.design, ...(response.alternatives ?? [])],
         validationReport: response.validation,
         generationMeta: response.meta,
         isPreviewing: true,
@@ -953,7 +990,7 @@ export const useRoomStore = create<RoomState>((set, get) => ({
   },
 
   // ── Project Management Actions ─────────────────────────────────────────────
-  createProject: ({ name, roomType, width, length, height, style }) => {
+  createProject: ({ name, roomType, width, length, height, style, budget, currency }) => {
     const id = `project-${Date.now()}`;
     const newRoom: RoomDimensions = { width, length, height };
     const newProject: RoomProject = {
@@ -972,8 +1009,8 @@ export const useRoomStore = create<RoomState>((set, get) => ({
         roomType,
         style: style || 'Warm Minimalist',
         brief: `Spacious, functional ${roomType.toLowerCase()} layout with natural lighting and considered flow.`,
-        budget: 250000,
-        currency: get().settings.defaultCurrency || 'USD',
+        budget,
+        currency: currency || get().settings.defaultCurrency || 'USD',
         maxFurnitureItems: 8,
       },
       activePalette: DEFAULT_PALETTE,
@@ -1018,7 +1055,7 @@ export const useRoomStore = create<RoomState>((set, get) => ({
 
   loadProject: (id: string) => {
     get().initFromStorage();
-    const { projects, activeProjectId } = get();
+    const { activeProjectId } = get();
     if (activeProjectId && activeProjectId !== id) {
       get().saveCurrentProject();
     }

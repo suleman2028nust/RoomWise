@@ -1,5 +1,8 @@
 'use client';
 
+import BudgetFields from './BudgetFields';
+import Image from "next/image";
+
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useRoomStore } from '@/store/roomStore';
@@ -43,6 +46,7 @@ export default function AIDesignerPanel() {
     isGenerating,
     generationError,
     proposedDesign,
+    layoutOptions,
     validationReport,
     generationMeta,
     isPreviewing,
@@ -64,7 +68,8 @@ export default function AIDesignerPanel() {
   } = useRoomStore();
 
   const [aiMode, setAiMode] = useState<'generate' | 'suggest'>('generate');
-  const [designMode, setDesignMode] = useState<'enhance' | 'replace'>('enhance');
+  const [chosenMode, setDesignMode] = useState<'enhance' | 'replace' | null>(null);
+  const designMode = chosenMode ?? (furniture.length || /\b(?:add|include|place|put|insert)\s/i.test(preferences.brief) ? 'enhance' : 'replace');
   const [question, setQuestion] = useState('');
   const [imageError, setImageError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -92,14 +97,16 @@ export default function AIDesignerPanel() {
     suggestionReport,
     tts,
   });
-  voiceLatestRef.current = {
-    designMode,
-    question,
-    furnitureLen: furniture.length,
-    proposedDesign,
-    suggestionReport,
-    tts,
-  };
+  useEffect(() => {
+    voiceLatestRef.current = {
+      designMode,
+      question,
+      furnitureLen: furniture.length,
+      proposedDesign,
+      suggestionReport,
+      tts,
+    };
+  });
 
   useEffect(() => {
     type AIActionType =
@@ -123,7 +130,7 @@ export default function AIDesignerPanel() {
       switch (action) {
         case 'generate':
           setAiMode('generate');
-          store.requestAIDesign(cur.furnitureLen > 0 ? cur.designMode : 'replace');
+          store.requestAIDesign(cur.designMode);
           break;
         case 'suggest':
           setAiMode('suggest');
@@ -295,6 +302,13 @@ export default function AIDesignerPanel() {
               </p>
             </div>
 
+            <p className="text-sm">Existing {furniture.reduce((sum,f) => sum + (f.price ?? 0),0).toLocaleString()} · Additions {proposedDesign.furniture.filter(f => !furniture.some(old => old.id === f.id)).reduce((sum,f) => sum + (f.price ?? 0),0).toLocaleString()} · Proposed total {proposedDesign.furniture.reduce((sum,f) => sum + (f.price ?? 0),0).toLocaleString()} {preferences.currency}</p>
+            {layoutOptions.length === 1 && designMode === 'replace' && generationMeta?.model.includes('Deterministic') && <p className="text-xs text-white/70">One arrangement met the tested constraints.</p>}
+            {layoutOptions.length > 1 && <label className="block text-sm">Layout alternative
+              <select className="ml-2 rounded bg-white p-1 text-black" value={layoutOptions.indexOf(proposedDesign)} onChange={e => useRoomStore.setState({ proposedDesign: layoutOptions[Number(e.target.value)] })}>
+                {layoutOptions.map((_,i) => <option key={i} value={i}>Arrangement {i + 1}</option>)}
+              </select>
+            </label>}
             {/* Proposed Color Palette */}
             {proposedDesign.palette.length > 0 && (
               <div>
@@ -383,7 +397,7 @@ export default function AIDesignerPanel() {
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
-                  onClick={() => requestAIDesign(furniture.length > 0 ? designMode : 'replace')}
+                  onClick={() => requestAIDesign(designMode)}
                   disabled={isGenerating}
                   className="bg-white/10 hover:bg-white/15 text-white py-2 px-3 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                 >
@@ -437,7 +451,7 @@ export default function AIDesignerPanel() {
           </div>
 
           {/* Context-Aware Mode (only shown when room already has furniture) */}
-          {furniture.length > 0 && (
+          {(
             <div>
               <label className="block text-[11px] font-semibold tracking-wider uppercase text-[#596034] mb-1.5">
                 Existing Furniture ({furniture.length} items)
@@ -452,7 +466,7 @@ export default function AIDesignerPanel() {
                       : 'bg-[#F4F1EA] text-[#161513] border-[#161513]/15 hover:border-[#161513]/40'
                   }`}
                 >
-                  <div className="font-semibold">Keep &amp; Enhance</div>
+                  <div className="font-semibold">Edit this room</div>
                   <div className={`text-[10px] ${designMode === 'enhance' ? 'text-white/70' : 'text-[#4A453D]'}`}>
                     Only add/edit requested items
                   </div>
@@ -466,7 +480,7 @@ export default function AIDesignerPanel() {
                       : 'bg-[#F4F1EA] text-[#161513] border-[#161513]/15 hover:border-[#161513]/40'
                   }`}
                 >
-                  <div className="font-semibold">Fresh Redesign</div>
+                  <div className="font-semibold">Design the whole room</div>
                   <div className={`text-[10px] ${designMode === 'replace' ? 'text-white/70' : 'text-[#4A453D]'}`}>
                     Replace all from scratch
                   </div>
@@ -475,6 +489,7 @@ export default function AIDesignerPanel() {
             </div>
           )}
 
+          <BudgetFields value={preferences} onChange={setPreferences} />
           {/* Design Brief / Instructions */}
           <div>
             <div className="flex items-center justify-between mb-2">
@@ -583,7 +598,7 @@ export default function AIDesignerPanel() {
               <label className="text-[11px] font-semibold tracking-wider uppercase text-[#596034]">
                 Reference Photos ({referenceImages.length}/4)
               </label>
-              <span className="text-[10px] text-[#4A453D]">Optional context</span>
+              <span className="text-[10px] text-[#4A453D]">Optional · uses configured vision provider</span>
             </div>
 
             {referenceImages.length > 0 && (
@@ -593,7 +608,7 @@ export default function AIDesignerPanel() {
                     key={idx}
                     className="relative w-14 h-14 rounded-lg overflow-hidden border border-[#161513]/20 group"
                   >
-                    <img
+                    <Image fill unoptimized
                       src={`data:${img.mimeType};base64,${img.data}`}
                       alt={`Reference ${idx + 1}`}
                       className="w-full h-full object-cover"
@@ -642,7 +657,7 @@ export default function AIDesignerPanel() {
           {/* Primary CTA: Generate AI Design */}
           <button
             type="button"
-            onClick={() => requestAIDesign(furniture.length > 0 ? designMode : 'replace')}
+            onClick={() => requestAIDesign(designMode)}
             disabled={isGenerating}
             className={`w-full py-4 px-6 rounded-full font-sans font-medium text-sm transition-all duration-300 flex items-center justify-center gap-2 shadow-lg cursor-pointer ${
               isGenerating

@@ -23,7 +23,7 @@ export default function AuthModal() {
     initAuth();
   }, [initAuth]);
 
-  const [mode, setMode] = useState<'login' | 'signup'>(authModalMode);
+  const mode = authModalMode;
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -33,20 +33,18 @@ export default function AuthModal() {
   const [loading, setLoading] = useState(false);
   const usernameRef = useRef<HTMLInputElement>(null);
 
-  // Sync local mode with store
+  const [wasOpen, setWasOpen] = useState(isAuthModalOpen);
+  if (wasOpen !== isAuthModalOpen) {
+    setWasOpen(isAuthModalOpen);
+    setError(null);
+    setUsername('');
+    setPassword('');
+    setConfirmPassword('');
+  }
   useEffect(() => {
-    setMode(authModalMode);
-  }, [authModalMode]);
-
-  // Focus input when opened
-  useEffect(() => {
-    if (isAuthModalOpen) {
-      setError(null);
-      setUsername('');
-      setPassword('');
-      setConfirmPassword('');
-      setTimeout(() => usernameRef.current?.focus(), 120);
-    }
+    if (!isAuthModalOpen) return;
+    const timer = setTimeout(() => usernameRef.current?.focus(), 120);
+    return () => clearTimeout(timer);
   }, [isAuthModalOpen]);
 
   // If already logged in and modal opens, close it
@@ -87,7 +85,6 @@ export default function AuthModal() {
   };
 
   const switchMode = (m: 'login' | 'signup') => {
-    setMode(m);
     setError(null);
     setUsername('');
     setPassword('');

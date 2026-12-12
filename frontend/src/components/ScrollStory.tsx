@@ -194,7 +194,6 @@ export default function ScrollStory() {
   const targetProgress = useRef<number>(0);
   const [f, setF] = useState<number>(0);
   const [dims, setDims] = useState<[number, number]>([1200, 800]);
-  const [showMilestone, setShowMilestone] = useState(false);
   const openStudio = useRoomStore((state) => state.openStudio);
 
   const { scrollYProgress } = useScroll({

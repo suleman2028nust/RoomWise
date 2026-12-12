@@ -12,14 +12,10 @@ import RoomWiseStudio from '@/components/studio/RoomWiseStudio';
 import {
   Clock,
   Sparkles,
-  Plus,
   Compass,
   Palette,
   FolderKanban,
-  ArrowRight,
   Layers,
-  Calendar,
-  CheckCircle2,
 } from 'lucide-react';
 
 export default function HistoryPage() {

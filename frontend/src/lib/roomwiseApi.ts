@@ -12,6 +12,7 @@ import { FURNITURE_CATALOG } from '@/data/furnitureCatalog';
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
 
 export interface GenerateDesignPayload {
+  localPlanner?: boolean;
   room: {
     width: number;
     length: number;
@@ -162,24 +163,26 @@ export async function generateAIDesign(
       roomType: preferences.roomType || 'Bedroom',
       style: preferences.style || 'Warm Minimalist',
       brief: preferences.brief || 'A balanced, functional room arrangement with clean pathways.',
+      budget: preferences.budget,
+      currency: preferences.currency,
       maxFurnitureItems: Math.max(1, Math.min(25, preferences.maxFurnitureItems ?? 8)),
     },
     catalogue: cataloguePayload,
     currentFurniture: currentFurniture.map((f) => ({
       id: f.id,
       catalogItemId: f.catalogItemId,
+      supportId: f.supportId,
+      elevation: f.elevation,
       name: f.name,
       category: f.category,
-      position: {
-        x: Number(f.position.x.toFixed(2)),
-        z: Number(f.position.z.toFixed(2)),
-      },
-      rotationY: Number(f.rotationY.toFixed(4)),
+      position: f.position,
+      rotationY: f.rotationY,
       dimensions: f.dimensions,
       color: f.color,
       price: f.price,
     })),
     designMode,
+    localPlanner: images.length === 0,
     images: images.slice(0, 4),
   };
 
@@ -276,6 +279,8 @@ export async function suggestAIDesign(
     currentFurniture: currentFurniture.map((f) => ({
       id: f.id,
       catalogItemId: f.catalogItemId,
+      supportId: f.supportId,
+      elevation: f.elevation,
       name: f.name,
       category: f.category,
       position: {
@@ -288,6 +293,7 @@ export async function suggestAIDesign(
       price: f.price,
     })),
     catalogue: cataloguePayload,
+    localPlanner: true,
     question: question?.trim() ? question.trim() : undefined,
   };
 

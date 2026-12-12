@@ -106,6 +106,8 @@ export interface OpeningDef {
 }
 
 export interface FurniturePlacement {
+  supportId?: string;
+  elevation?: number;
   id: string;
   catalogItemId: string;
   name?: string;
@@ -188,6 +190,7 @@ export function validateGeometry(
         continue;
       }
 
+      if ((a.supportId === b.id && (a.elevation ?? 0) >= (b.dimensions.height ?? Infinity)) || (b.supportId === a.id && (b.elevation ?? 0) >= (a.dimensions.height ?? Infinity))) continue;
       if (satOverlap(toORect(a), toORect(b))) {
         issues.push({
           type: 'overlap',

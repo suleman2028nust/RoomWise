@@ -23,6 +23,8 @@ function makeBaseRequest(roomType: string, openings: OpeningDef[] = []): Generat
     },
     catalogue: BACKEND_FURNITURE_CATALOG,
     images: [],
+    currentFurniture: [],
+    designMode: 'auto',
   };
 }
 
@@ -149,4 +151,58 @@ test('Fallback Engine: Constraints & Palettes', async (t) => {
     const result = generateFallbackDesign(req);
     assert.strictEqual(result.design.palette.some((p) => p.name.includes('Nordic') || p.name.includes('Sage')), true);
   });
+});
+
+test('enhancing preserves the bed and adds only the requested lamp', () => {
+  const req = makeBaseRequest('Bedroom');
+  const template = req.catalogue.find(item => item.category === 'bed')!;
+  const bed = {
+    id: 'existing-bed', catalogItemId: template.id, name: template.name, category: template.category,
+    dimensions: template.dimensions, position: { x: 2.5, z: 1.3 }, rotationY: 0, color: '#123456', price: template.price,
+  };
+  req.currentFurniture = [bed];
+  req.preferences.brief = 'Keep my bed in place and add a lamp.';
+  for (const mode of ['auto', 'enhance'] as const) {
+    const result = generateFallbackDesign({ ...req, designMode: mode });
+    assert.equal(result.design.furniture.length, 2);
+    assert.deepEqual(result.design.furniture[0], { ...bed, modelPath: template.modelPath, isResizable: template.isResizable });
+    assert.equal(result.design.furniture[1].category, 'lighting');
+  }
+});
+
+test('fallback skips unaffordable items and reports zero images used', () => {
+  const req = makeBaseRequest('Home Office');
+  req.preferences.budget = 1;
+  req.images = [{ purpose: 'style-reference', mimeType: 'image/png', data: 'YWJj' }];
+  const result = generateFallbackDesign(req);
+  assert.equal(result.design.furniture.length, 0);
+  assert.equal(result.imagesUsed, 0);
+});
+
+test('local edits place the requested quantity in empty rooms and report a budget shortfall', () => {
+  const req = makeBaseRequest('Bedroom');
+  req.designMode = 'enhance';
+  req.preferences.brief = 'Add a cupborad and two chairs';
+  const result = generateFallbackDesign(req).design;
+  assert.deepEqual(result.furniture.map(f => f.catalogItemId), ['wardrobe-3door-01','armchair-01','armchair-01']);
+  req.preferences.budget = 1;
+  const limited = generateFallbackDesign(req).design;
+  assert.equal(limited.furniture.length, 0);
+  assert.match(limited.designNotes.join(' '), /remaining budget/);
+});
+
+test('cupboard resolves to a pantry cabinet in a kitchen', () => {
+  const req = makeBaseRequest('Kitchen');
+  req.designMode = 'enhance';
+  req.preferences.brief = 'add cupboard';
+  req.catalogue = [...req.catalogue, { ...req.catalogue[0], id: 'kitchen-pantry-01', name: 'Tall Pantry Cabinet' }];
+  assert.equal(generateFallbackDesign(req).design.furniture[0].catalogItemId, 'kitchen-pantry-01');
+});
+
+test('local edits recognize short names for the new living room furniture', () => {
+  const req = makeBaseRequest('Living Room');
+  req.designMode = 'enhance';
+  req.preferences.brief = 'Add a spindle chair, a paper lantern and a magnolia vase.';
+  assert.deepEqual(generateFallbackDesign(req).design.furniture.map(f => f.catalogItemId),
+    ['spindle-lounge-chair', 'paper-lantern-floor-lamp', 'magnolia-floor-vase']);
 });

@@ -1,8 +1,10 @@
 'use client';
 
+import Image from "next/image";
+
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { useRoomStore } from '@/store/roomStore';
 import { useAuthStore } from '@/store/authStore';
 import { DESIGN_CONCEPTS } from '@/data/designConcepts';
@@ -11,13 +13,8 @@ import AppHeader from '@/components/navigation/AppHeader';
 import AppFooter from '@/components/navigation/AppFooter';
 import RoomWiseStudio from '@/components/studio/RoomWiseStudio';
 import {
-  Sparkles,
-  Compass,
-  Plus,
-  Check,
   ArrowRight,
   Palette,
-  Layers,
   CheckCircle2,
 } from 'lucide-react';
 
@@ -49,7 +46,7 @@ export default function DesignLibraryPage() {
   };
 
   const handleCreateWithConcept = (concept: DesignConcept) => {
-    const newId = createProject({
+    createProject({
       name: `${concept.name} Room`,
       roomType: 'Bedroom',
       width: 5.5,
@@ -115,7 +112,7 @@ export default function DesignLibraryPage() {
             >
               {/* Concept Hero Image Banner */}
               <div className="relative aspect-[16/10] overflow-hidden bg-[#161513]/5">
-                <img
+                <Image fill unoptimized
                   src={concept.imageUrl}
                   alt={concept.name}
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"

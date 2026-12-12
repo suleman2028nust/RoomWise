@@ -73,12 +73,6 @@ export default function GlobalVoiceControl() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isStudioOpen]);
 
-  useEffect(() => {
-    voice.stopListening();
-    setShowHelp(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pathname]);
-
   return (
     <>
       <div className="relative flex items-center">
@@ -144,46 +138,46 @@ export default function GlobalVoiceControl() {
             <div className="space-y-2 max-h-[65vh] overflow-y-auto pr-1">
               <p className="text-[10px] uppercase tracking-widest text-white/40 font-semibold">Navigation &amp; Voice</p>
               <ul className="space-y-1 text-[11px] text-white/85 m-0 p-0 list-none">
-                <li><span className="text-[#DEC8A8] font-mono">"Go to projects / settings / help"</span></li>
-                <li><span className="text-[#DEC8A8] font-mono">"Open studio" / "Close studio"</span></li>
-                <li><span className="text-[#DEC8A8] font-mono">"Scroll up / down / top"</span></li>
-                <li><span className="text-[#DEC8A8] font-mono">"Stop listening" / "Log out"</span></li>
+                <li><span className="text-[#DEC8A8] font-mono">&quot;Go to projects / settings / help&quot;</span></li>
+                <li><span className="text-[#DEC8A8] font-mono">&quot;Open studio&quot; / &quot;Close studio&quot;</span></li>
+                <li><span className="text-[#DEC8A8] font-mono">&quot;Scroll up / down / top&quot;</span></li>
+                <li><span className="text-[#DEC8A8] font-mono">&quot;Stop listening&quot; / &quot;Log out&quot;</span></li>
               </ul>
               <p className="text-[10px] uppercase tracking-widest text-white/40 font-semibold pt-1">Projects</p>
               <ul className="space-y-1 text-[11px] text-white/85 m-0 p-0 list-none">
-                <li><span className="text-[#DEC8A8] font-mono">"Create a new bedroom / kitchen"</span></li>
-                <li><span className="text-[#DEC8A8] font-mono">"Open [project name]" / "View [name]"</span></li>
-                <li><span className="text-[#DEC8A8] font-mono">"Duplicate / Favorite / Export [name]"</span></li>
-                <li><span className="text-[#DEC8A8] font-mono">"Rename [name] to [new name]"</span></li>
-                <li><span className="text-[#DEC8A8] font-mono">"Delete [project name]"</span></li>
-                <li><span className="text-[#DEC8A8] font-mono">"Show bedrooms" / "List view"</span></li>
+                <li><span className="text-[#DEC8A8] font-mono">&quot;Create a new bedroom / kitchen&quot;</span></li>
+                <li><span className="text-[#DEC8A8] font-mono">&quot;Open [project name]&quot; / &quot;View [name]&quot;</span></li>
+                <li><span className="text-[#DEC8A8] font-mono">&quot;Duplicate / Favorite / Export [name]&quot;</span></li>
+                <li><span className="text-[#DEC8A8] font-mono">&quot;Rename [name] to [new name]&quot;</span></li>
+                <li><span className="text-[#DEC8A8] font-mono">&quot;Delete [project name]&quot;</span></li>
+                <li><span className="text-[#DEC8A8] font-mono">&quot;Show bedrooms&quot; / &quot;List view&quot;</span></li>
               </ul>
               <p className="text-[10px] uppercase tracking-widest text-white/40 font-semibold pt-1">Studio &amp; Furniture</p>
               <ul className="space-y-1 text-[11px] text-white/85 m-0 p-0 list-none">
-                <li><span className="text-[#DEC8A8] font-mono">"Add chair / sofa / curtains / lamp"</span></li>
-                <li><span className="text-[#DEC8A8] font-mono">"Select sofa" / "Next item"</span></li>
-                <li><span className="text-[#DEC8A8] font-mono">"Move left / to left wall / corner"</span></li>
-                <li><span className="text-[#DEC8A8] font-mono">"Rotate 90" / "Scale up" / "Center"</span></li>
-                <li><span className="text-[#DEC8A8] font-mono">"Duplicate" / "Delete" / "Reset room"</span></li>
-                <li><span className="text-[#DEC8A8] font-mono">"Switch to 2D / 3D" / "Add door"</span></li>
+                <li><span className="text-[#DEC8A8] font-mono">&quot;Add chair / sofa / curtains / lamp&quot;</span></li>
+                <li><span className="text-[#DEC8A8] font-mono">&quot;Select sofa&quot; / &quot;Next item&quot;</span></li>
+                <li><span className="text-[#DEC8A8] font-mono">&quot;Move left / to left wall / corner&quot;</span></li>
+                <li><span className="text-[#DEC8A8] font-mono">&quot;Rotate 90&quot; / &quot;Scale up&quot; / &quot;Center&quot;</span></li>
+                <li><span className="text-[#DEC8A8] font-mono">&quot;Duplicate&quot; / &quot;Delete&quot; / &quot;Reset room&quot;</span></li>
+                <li><span className="text-[#DEC8A8] font-mono">&quot;Switch to 2D / 3D&quot; / &quot;Add door&quot;</span></li>
               </ul>
               <p className="text-[10px] uppercase tracking-widest text-white/40 font-semibold pt-1">Colors &amp; Themes</p>
               <ul className="space-y-1 text-[11px] text-white/85 m-0 p-0 list-none">
-                <li><span className="text-[#DEC8A8] font-mono">"Change wall color to sage"</span></li>
-                <li><span className="text-[#DEC8A8] font-mono">"Change chair color to navy"</span></li>
-                <li><span className="text-[#DEC8A8] font-mono">"Change theme" / "Apply Japandi"</span></li>
-                <li><span className="text-[#DEC8A8] font-mono">"Marble floor" / "Brick wall"</span></li>
+                <li><span className="text-[#DEC8A8] font-mono">&quot;Change wall color to sage&quot;</span></li>
+                <li><span className="text-[#DEC8A8] font-mono">&quot;Change chair color to navy&quot;</span></li>
+                <li><span className="text-[#DEC8A8] font-mono">&quot;Change theme&quot; / &quot;Apply Japandi&quot;</span></li>
+                <li><span className="text-[#DEC8A8] font-mono">&quot;Marble floor&quot; / &quot;Brick wall&quot;</span></li>
               </ul>
               <p className="text-[10px] uppercase tracking-widest text-white/40 font-semibold pt-1">AI Designer</p>
               <ul className="space-y-1 text-[11px] text-white/85 m-0 p-0 list-none">
-                <li><span className="text-[#DEC8A8] font-mono">"Generate design" / "Get suggestions"</span></li>
-                <li><span className="text-[#DEC8A8] font-mono">"Apply design" / "Discard" / "Undo"</span></li>
-                <li><span className="text-[#DEC8A8] font-mono">"Read feedback" / "Budget 3000"</span></li>
+                <li><span className="text-[#DEC8A8] font-mono">&quot;Generate design&quot; / &quot;Get suggestions&quot;</span></li>
+                <li><span className="text-[#DEC8A8] font-mono">&quot;Apply design&quot; / &quot;Discard&quot; / &quot;Undo&quot;</span></li>
+                <li><span className="text-[#DEC8A8] font-mono">&quot;Read feedback&quot; / &quot;Budget 3000&quot;</span></li>
               </ul>
               <p className="text-[10px] uppercase tracking-widest text-white/40 font-semibold pt-1">Settings</p>
               <ul className="space-y-1 text-[11px] text-white/85 m-0 p-0 list-none">
-                <li><span className="text-[#DEC8A8] font-mono">"Use imperial / metric" / "Currency PKR"</span></li>
-                <li><span className="text-[#DEC8A8] font-mono">"Open profile / preferences / data"</span></li>
+                <li><span className="text-[#DEC8A8] font-mono">&quot;Use imperial / metric&quot; / &quot;Currency PKR&quot;</span></li>
+                <li><span className="text-[#DEC8A8] font-mono">&quot;Open profile / preferences / data&quot;</span></li>
               </ul>
             </div>
           </div>

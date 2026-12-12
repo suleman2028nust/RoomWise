@@ -78,8 +78,8 @@ function requestConfirm(req: VoiceConfirmRequest, ctx: VoiceExecutorContext) {
 }
 
 export function executeVoiceCommandAction(spoken: string, ctx: VoiceExecutorContext) {
-  const cmd = parseStudioVoiceCommand(spoken);
   const state = useRoomStore.getState();
+  const cmd = parseStudioVoiceCommand(spoken, state.preferences.roomType);
 
   const ensureStudioOpen = () => {
     if (!state.isStudioOpen) state.openStudio();
@@ -589,8 +589,10 @@ export function executeVoiceCommandAction(spoken: string, ctx: VoiceExecutorCont
 
     case 'ADD_FURNITURE':
       ensureStudioOpen();
-      state.addFurnitureFromCatalog(cmd.item.id);
-      ctx.showNotice(true, `Added ${cmd.item.name}`);
+      switchStudioTab('ai');
+      state.setPreferences({ brief: spoken });
+      void state.requestAIDesign('enhance');
+      ctx.showNotice(true, 'Preparing your furniture preview');
       break;
 
     case 'ADD_OPENING': {

@@ -47,7 +47,7 @@ export default function CostCalculator() {
             What will it cost?
           </h2>
           <p className="font-sans text-[16px] leading-[1.6] text-[#4A453D] max-w-[420px]">
-            A quick reality check based on room type, area and finish quality. Built directly into the studio so you don't overspend before you begin.
+            A quick reality check based on room type, area and finish quality. Built directly into the studio so you don&apos;t overspend before you begin.
           </p>
         </motion.div>
 

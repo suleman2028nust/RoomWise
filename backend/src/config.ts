@@ -5,6 +5,7 @@ const EnvSchema = z.object({
   AI_PROVIDER: z.enum(['auto', 'groq', 'fallback']).optional().default('auto'),
   GROQ_API_KEY: z.string().optional().default(''),
   GROK_API_KEY: z.string().optional(),
+  GROQ_VISION_MODEL: z.string().default('qwen/qwen3.8-27b'),
   GROQ_MODEL: z.string().optional().default('openai/gpt-oss-120b'),
   GROK_MODEL: z.string().optional(),
   GROQ_BASE_URL: z.string().optional().default('https://api.groq.com/openai/v1'),
@@ -31,6 +32,7 @@ const resolvedProvider: 'groq' | 'fallback' =
 export const config = {
   aiProvider: resolvedProvider,
   groqApiKey: groqKey,
+  groqVisionModel: parsedEnv.GROQ_VISION_MODEL,
   groqModel: parsedEnv.GROQ_MODEL || parsedEnv.GROK_MODEL || 'openai/gpt-oss-120b',
   groqBaseUrl: parsedEnv.GROQ_BASE_URL || parsedEnv.GROK_BASE_URL || 'https://api.groq.com/openai/v1',
   port: parseInt(parsedEnv.PORT, 10) || 3001,

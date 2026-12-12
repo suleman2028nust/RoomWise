@@ -1,3 +1,4 @@
+import { lookupItem, requestedItems } from '../../../backend/src/catalogLookup';
 import { FURNITURE_CATALOG } from '@/data/furnitureCatalog';
 import { ROOM_CATEGORIES } from '@/data/roomPresets';
 import { AppSettings, FloorMaterialType, OpeningType, WallOrientation, WallTextureType } from '@/types/roomwise';
@@ -172,113 +173,6 @@ export function findProjectByQuery<T extends { id: string; name: string; prefere
   return bestScore > 0 ? best : null;
 }
 
-const CATALOG_SYNONYMS: Record<string, string> = {
-  chair: 'armchair-01',
-  armchair: 'armchair-01',
-  couch: 'sofa-3seat-01',
-  settee: 'sofa-3seat-01',
-  sofa: 'sofa-3seat-01',
-  sectional: 'sofa-lshape-01',
-  curtain: 'curtain-linen-01',
-  curtains: 'curtain-linen-01',
-  drape: 'curtain-velvet-01',
-  drapes: 'curtain-velvet-01',
-  tv: 'tv-console-01',
-  television: 'tv-console-01',
-  fridge: 'kitchen-fridge-01',
-  refrigerator: 'kitchen-fridge-01',
-  stove: 'kitchen-stove-01',
-  oven: 'kitchen-stove-01',
-  cooktop: 'kitchen-stove-01',
-  sink: 'kitchen-counter-01',
-  counter: 'kitchen-counter-01',
-  island: 'kitchen-island-01',
-  pantry: 'kitchen-pantry-01',
-  stool: 'bar-stool-01',
-  stools: 'bar-stool-01',
-  tub: 'bath-tub-01',
-  bathtub: 'bath-tub-01',
-  shower: 'bath-shower-01',
-  toilet: 'bath-toilet-01',
-  vanity: 'bath-vanity-01',
-  bed: 'bed-queen-01',
-  lamp: 'floor-lamp-01',
-  plant: 'plant-monstera-01',
-  plants: 'plant-monstera-01',
-  rug: 'rug-rect-01',
-  carpet: 'rug-rect-01',
-  mirror: 'mirror-floor-01',
-  desk: 'desk-study-01',
-  bookshelf: 'bookshelf-tall-01',
-  bookcase: 'bookshelf-tall-01',
-  shelf: 'bookshelf-tall-01',
-  nightstand: 'nightstand-01',
-  wardrobe: 'wardrobe-3door-01',
-  closet: 'wardrobe-3door-01',
-  dresser: 'dresser-01',
-  bench: 'bench-end-01',
-  ottoman: 'ottoman-01',
-  sideboard: 'sideboard-01',
-  buffet: 'sideboard-01',
-  chaise: 'chaise-lounge-01',
-  credenza: 'credenza-mcm-01',
-  console: 'console-entry-01',
-  vase: 'sculptural-plinth-01',
-  plinth: 'sculptural-plinth-01',
-  table: 'coffee-table-01',
-};
-
-function findCatalogMatch(query: string): CatalogItem | null {
-  const clean = normalizeSpeech(query)
-    .toLowerCase()
-    .replace(/\b(a|an|the|some|please|to|my|room|new|one)\b/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-  if (!clean) return null;
-
-  // 1. Direct name or id substring match
-  const exact = FURNITURE_CATALOG.find(
-    (c) => c.name.toLowerCase().includes(clean) || c.id.toLowerCase().includes(clean),
-  );
-  if (exact) return exact;
-
-  // 2. Direct synonym match on full phrase or last word
-  if (CATALOG_SYNONYMS[clean]) {
-    const bySyn = FURNITURE_CATALOG.find((c) => c.id === CATALOG_SYNONYMS[clean]);
-    if (bySyn) return bySyn;
-  }
-
-  // 3. Tokenize + stem simple plurals (curtains -> curtain, chairs -> chair)
-  const rawTokens = clean.split(' ').filter((t) => t.length >= 2);
-  const tokens = rawTokens.map((t) => (t.length > 3 && t.endsWith('s') ? t.slice(0, -1) : t));
-
-  let best: CatalogItem | null = null;
-  let bestScore = 0;
-
-  for (const item of FURNITURE_CATALOG) {
-    const haystack = `${item.name} ${item.category} ${item.id}`.toLowerCase();
-    let score = 0;
-    for (const token of tokens) {
-      if (haystack.includes(token)) score += 2;
-    }
-    if (score > bestScore) {
-      bestScore = score;
-      best = item;
-    }
-  }
-  if (best && bestScore > 0) return best;
-
-  // 4. Fallback to synonym for any token
-  for (const token of [...rawTokens, ...tokens]) {
-    if (CATALOG_SYNONYMS[token]) {
-      const bySyn = FURNITURE_CATALOG.find((c) => c.id === CATALOG_SYNONYMS[token]);
-      if (bySyn) return bySyn;
-    }
-  }
-
-  return null;
-}
-
 function matchColor(text: string): { hex: string; name: string } | null {
   const lower = normalizeSpeech(text).toLowerCase();
   // Sort longest color names first so "dark grey" / "forest green" match before "grey" / "green"
@@ -331,7 +225,7 @@ function matchThemePreset(text: string): ThemePresetDef | null {
   return null;
 }
 
-export function parseStudioVoiceCommand(rawText: string): StudioVoiceCommand {
+export function parseStudioVoiceCommand(rawText: string, roomType = 'Bedroom'): StudioVoiceCommand {
   const cleaned = normalizeSpeech(rawText);
   const text = cleaned.toLowerCase();
 
@@ -768,7 +662,7 @@ export function parseStudioVoiceCommand(rawText: string): StudioVoiceCommand {
   // 24. Add furniture (handles "add a chair", "add the curtains", "place a sofa", etc.)
   const addMatch = text.match(/\b(?:add|place|put|insert)\s+(.+)/);
   if (addMatch?.[1]) {
-    const matched = findCatalogMatch(addMatch[1]);
+    const matched = lookupItem(requestedItems('add ' + addMatch[1])[0]?.name ?? addMatch[1], roomType, FURNITURE_CATALOG);
     if (matched) return { type: 'ADD_FURNITURE', item: matched };
   }
 

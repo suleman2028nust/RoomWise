@@ -1,14 +1,12 @@
 'use client';
 
 import React, { useState } from 'react';
-import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useRoomStore } from '@/store/roomStore';
 import AppHeader from '@/components/navigation/AppHeader';
 import AppFooter from '@/components/navigation/AppFooter';
 import RoomWiseStudio from '@/components/studio/RoomWiseStudio';
 import {
-  HelpCircle,
   Compass,
   Ruler,
   Layers,
@@ -16,8 +14,6 @@ import {
   ShieldCheck,
   ChevronDown,
   Search,
-  ArrowRight,
-  BookOpen,
 } from 'lucide-react';
 
 const GUIDES = [

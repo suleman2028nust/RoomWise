@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useEffect, useCallback, useId } from 'react';
+import { useState, useRef, useEffect, useCallback, useId, useSyncExternalStore } from 'react';
 
 // ─── Web Speech API types (not in lib.dom.d.ts in older TS targets) ───────────
 
@@ -84,10 +84,13 @@ export interface UseSpeechRecognitionOptions {
   onFinalResult?: (text: string) => void;
 }
 
+const subscribeSupport = () => () => {};
+const serverSupport = () => false;
+
 export function useSpeechRecognition(options: UseSpeechRecognitionOptions = {}) {
   const { lang = 'en-US', continuous = false, persistent = false, onFinalResult } = options;
 
-  const [isSupported, setIsSupported] = useState(false);
+  const isSupported = useSyncExternalStore(subscribeSupport, () => getSpeechRecognitionCtor() !== null, serverSupport);
   const [isListening, setIsListening] = useState(false);
   const [interimTranscript, setInterimTranscript] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -95,7 +98,6 @@ export function useSpeechRecognition(options: UseSpeechRecognitionOptions = {}) 
   // ── All mutable state lives in refs so callbacks never go stale ──────────
   const instanceId       = useId();
   const instanceIdRef    = useRef(instanceId);
-  instanceIdRef.current  = instanceId;
   const recognitionRef   = useRef<SpeechRecognitionInstance | null>(null);
   const shouldListenRef  = useRef(false);   // true = keep the mic alive
   const isStartingRef    = useRef(false);   // guard against double-start
@@ -104,7 +106,7 @@ export function useSpeechRecognition(options: UseSpeechRecognitionOptions = {}) 
   const pendingInterim   = useRef('');      // last interim text seen
   const lastCommit       = useRef<{ text: string; at: number } | null>(null);  // dedup guard
   const onFinalRef       = useRef(onFinalResult);
-  onFinalRef.current = onFinalResult;
+  useEffect(() => { onFinalRef.current = onFinalResult; }, [onFinalResult]);
 
   // ── Helper: cancel all pending timers ────────────────────────────────────
   const clearAllTimers = useCallback(() => {
@@ -273,11 +275,10 @@ export function useSpeechRecognition(options: UseSpeechRecognitionOptions = {}) 
   }, [lang, continuous, persistent, clearAllTimers, fireCommand]);
 
   // Keep ref in sync so the closure inside can call the latest version
-  startInstanceRef.current = startInstance;
+  useEffect(() => { startInstanceRef.current = startInstance; }, [startInstance]);
 
   // ── Cleanup on unmount + exclusive mic handoff ────────────────────────────
   useEffect(() => {
-    setIsSupported(getSpeechRecognitionCtor() !== null);
 
     const onVoiceClaim = (e: Event) => {
       const claimantId = (e as CustomEvent<string>).detail;
@@ -364,10 +365,9 @@ export function useSpeechRecognition(options: UseSpeechRecognitionOptions = {}) 
 // ── Speech Synthesis (TTS) hook ───────────────────────────────────────────────
 export function useSpeechSynthesis() {
   const [isSpeaking, setIsSpeaking] = useState(false);
-  const [isSupported, setIsSupported] = useState(false);
+  const isSupported = useSyncExternalStore(subscribeSupport, () => typeof window !== 'undefined' && 'speechSynthesis' in window, serverSupport);
 
   useEffect(() => {
-    setIsSupported(typeof window !== 'undefined' && 'speechSynthesis' in window);
     return () => {
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         window.speechSynthesis.cancel();

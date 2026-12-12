@@ -73,6 +73,8 @@ export interface FurnitureInstance {
   color?: string;
   price?: number;
   isResizable: boolean;
+  supportId?: string;
+  elevation?: number;
   selected?: boolean;
 }
 
@@ -122,6 +124,7 @@ export interface ValidationReport {
 }
 
 export interface GenerateDesignResponse {
+  alternatives?: AIProposedDesign[];
   design: AIProposedDesign;
   validation: ValidationReport;
   meta: {

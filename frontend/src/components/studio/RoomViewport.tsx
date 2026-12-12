@@ -1,12 +1,15 @@
 'use client';
 
 import React, { useRef, useState, useEffect } from 'react';
+import dynamic from 'next/dynamic';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useRoomStore } from '@/store/roomStore';
 import { FURNITURE_CATALOG } from '@/data/furnitureCatalog';
 import { formatLength, formatArea } from '@/lib/units';
-import { FurnitureInstance, OpeningType, PaletteSwatch, WallOrientation } from '@/types/roomwise';
-import { Layers, Eye, RotateCw, RotateCcw, Trash2, CheckCircle2, AlertTriangle, Sparkles, Compass, Palette, DoorOpen, Square, X } from 'lucide-react';
+import { FurnitureInstance, OpeningType, WallOrientation } from '@/types/roomwise';
+import { Layers, Eye, RotateCw, RotateCcw, Trash2, Sparkles, Compass, Palette, DoorOpen, Square, X } from 'lucide-react';
+
+const RoomScene = dynamic(() => import('./RoomScene'), { ssr: false });
 
 const DEFAULT_YAW = Math.PI / 4;
 const DEFAULT_PITCH = 0.615;
@@ -87,13 +90,18 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
     setActiveView,
     isPreviewing,
     proposedDesign,
-    validationReport,
-    activePalette,
-    togglePreviewMode,
     settings,
   } = useRoomStore();
 
   const [compareWithOriginal, setCompareWithOriginal] = useState(false);
+  const projectId = useRoomStore(s => s.activeProjectId);
+  const [undoMove, setUndoMove] = useState<{ projectId: string; item: FurnitureInstance } | null>(null);
+  const rememberItem = (id: string) => {
+    const item = furniture.find(f => f.id === id);
+    if (item) setUndoMove({ projectId, item });
+  };
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const panStart = useRef<{ x: number; y: number } | null>(null);
   const [zoom, setZoom] = useState(1.0);
   const [yaw, setYaw] = useState(DEFAULT_YAW);
   const [pitch, setPitch] = useState(DEFAULT_PITCH);
@@ -109,10 +117,12 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
   const [showColorPicker, setShowColorPicker] = useState(false);
 
   // Close color picker when selection changes; Escape cancels opening placement
-  useEffect(() => {
+  const [previousSelection, setPreviousSelection] = useState(selectedFurnitureId);
+  if (previousSelection !== selectedFurnitureId) {
+    setPreviousSelection(selectedFurnitureId);
     setShowColorPicker(false);
     if (selectedFurnitureId) setSelectedOpeningId(null);
-  }, [selectedFurnitureId]);
+  }
 
   useEffect(() => {
     if (!placingOpening) return;
@@ -149,9 +159,6 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
   const se = activeView === '2d' ? 1 : 0;
 
   // Palette lookup
-  const currentPalette = isPreviewing && proposedDesign?.palette?.length
-    ? proposedDesign.palette
-    : activePalette;
 
   const getMatColor = (mat: string, lum = 1, alpha = 1, customColor?: string, boxColor?: string) => {
     if (boxColor) {
@@ -222,8 +229,8 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
     const projX = isoX + (orthoX - isoX) * se;
     const projY = isoY + (orthoY - isoY) * se;
 
-    const screenCenterX = width / 2;
-    const screenCenterY = height / 2 + (se === 0 ? height * 0.05 : 0);
+    const screenCenterX = width / 2 + pan.x * se;
+    const screenCenterY = height / 2 + pan.y * se + (se === 0 ? height * 0.05 : 0);
 
     return [screenCenterX + projX * S, screenCenterY + projY * S];
   };
@@ -935,8 +942,8 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
     const rect = containerRef.current.getBoundingClientRect();
     const screenX = clientX - rect.left;
     const screenY = clientY - rect.top;
-    const screenCenterX = width / 2;
-    const screenCenterY = height / 2 + (se === 0 ? height * 0.05 : 0);
+    const screenCenterX = width / 2 + pan.x * se;
+    const screenCenterY = height / 2 + pan.y * se + (se === 0 ? height * 0.05 : 0);
 
     let cx = 0;
     let cz = 0;
@@ -980,7 +987,7 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
   return (
     <div
       ref={containerRef}
-      className={`relative w-full h-full min-h-[480px] bg-[#F4F1EA] select-none overflow-hidden rounded-2xl border border-[#161513]/10 shadow-inner ${className}`}
+      className={`relative w-full h-full min-h-0 bg-[#F4F1EA] select-none overflow-hidden rounded-2xl border border-[#161513]/10 shadow-inner ${className}`}
     >
       {/* SVG Canvas */}
       <svg
@@ -989,7 +996,7 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
         width={width}
         height={height}
         viewBox={`0 0 ${width} ${height}`}
-        className={`absolute inset-0 w-full h-full ${
+        className={`absolute inset-0 w-full h-full touch-none ${
           placingOpening
             ? 'cursor-crosshair'
             : isOrbiting
@@ -999,7 +1006,13 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
             : 'cursor-default'
         }`}
         onPointerDown={(e) => {
-          if (activeView !== '3d') return;
+          if (activeView === '2d') {
+            if (!placingOpening) {
+              panStart.current = { x: e.clientX - pan.x, y: e.clientY - pan.y };
+              e.currentTarget.setPointerCapture(e.pointerId);
+            }
+            return;
+          }
           didOrbitRef.current = false;
           setIsOrbiting(true);
           orbitRef.current = {
@@ -1014,6 +1027,10 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
           } catch {}
         }}
         onPointerMove={(e) => {
+          if (panStart.current) {
+            setPan({ x: e.clientX - panStart.current.x, y: e.clientY - panStart.current.y });
+            return;
+          }
           if (!orbitRef.current || !isOrbiting) return;
           const dx = e.clientX - orbitRef.current.clientX;
           const dy = e.clientY - orbitRef.current.clientY;
@@ -1028,6 +1045,7 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
           }
         }}
         onPointerUp={(e) => {
+          panStart.current = null;
           if (isOrbiting) {
             setIsOrbiting(false);
             orbitRef.current = null;
@@ -1037,6 +1055,7 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
           }
         }}
         onPointerCancel={() => {
+          panStart.current = null;
           setIsOrbiting(false);
           orbitRef.current = null;
         }}
@@ -1160,6 +1179,7 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
                 e.stopPropagation();
                 selectFurniture(item.id);
                 if (!isPreviewing) {
+                  rememberItem(item.id);
                   setDraggingId(item.id);
                   dragRef.current = {
                     clientX: e.clientX,
@@ -1215,6 +1235,8 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
                   } catch {}
                 }
               }}
+              onLostPointerCapture={() => { setDraggingId(null); dragRef.current = null; }}
+              aria-label={item.name}
               className="cursor-grab active:cursor-grabbing group"
             >
               {/* Invisible/Highlight click polygon */}
@@ -1270,7 +1292,20 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
           </g>
         )}
       </svg>
-
+      {activeView === '3d' && !placingOpening && <RoomScene room={previewRoomColors ? { ...room, floorColor: previewRoomColors.floor ?? room.floorColor, wallColors: previewRoomColors.walls ?? room.wallColors } : room}
+        items={displayedFurniture} openings={openings} preview={isPreviewing} zoom={zoom} snap={settings.gridSnapping}
+        selected={selectedFurnitureId} select={selectFurniture} move={updateFurniture}
+        beginMove={() => { const id = useRoomStore.getState().selectedFurnitureId; if (id) rememberItem(id); }} />}
+      <div className="absolute bottom-16 left-3 z-10 flex max-w-[90%] gap-2 text-xs">
+        <select aria-label="Select furniture" className="max-w-44 rounded-lg border border-black/15 bg-white p-2" value={selectedFurnitureId ?? ''} onChange={e => selectFurniture(e.target.value || null)}>
+          <option value="">Select furniture…</option>{displayedFurniture.map((item,i) => <option key={item.id} value={item.id}>{i+1}. {item.name}</option>)}
+        </select>
+        {selectedItem?.catalogItemId === 'ceramic-vase' && !isPreviewing && <select aria-label="Vase surface" className="rounded-lg bg-white p-2" value={selectedItem.supportId ?? ''} onChange={e => {
+          const table = furniture.find(f => f.id === e.target.value);
+          updateFurniture(selectedItem.id,{ supportId: table?.id, elevation: table?.dimensions.height ?? 0, position: table?.position ?? selectedItem.position });
+        }}><option value="">Floor</option>{furniture.filter(f=>f.category==='table').map(f=><option key={f.id} value={f.id}>{f.name}</option>)}</select>}
+        {undoMove?.projectId === projectId && !isPreviewing && <button className="rounded-lg bg-white p-2" onClick={() => { updateFurniture(undoMove.item.id,undoMove.item); setUndoMove(null); }}>Undo move</button>}
+      </div>
       {/* Top Left: View Switcher (3D Isometric vs 2D Plan) & Zoom */}
       <div className="absolute top-4 left-4 z-20 flex items-center gap-2">
         <div className="bg-[#161513]/85 backdrop-blur-md p-1 rounded-full border border-white/10 shadow-lg flex items-center gap-1 text-white">
@@ -1402,7 +1437,7 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
             className="flex items-center gap-2 bg-[#B5744C] text-[#F4F1EA] px-3.5 py-1.5 rounded-full shadow-md text-xs font-sans font-semibold tracking-wide"
           >
             <Sparkles className={`w-3.5 h-3.5 ${settings.reducedMotion ? '' : 'animate-spin'}`} />
-            <span>AI PROPOSAL PREVIEW</span>
+            <span>Preview · Apply to edit</span>
           </motion.div>
         )}
 
@@ -1424,7 +1459,7 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
 
       {/* Selected Furniture Quick-Control Bar (Bottom Center) */}
       <AnimatePresence>
-        {selectedItem && (
+        {selectedItem && !isPreviewing && (
           <motion.div
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}

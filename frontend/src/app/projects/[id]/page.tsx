@@ -1,6 +1,6 @@
 'use client';
 
-import React, { use, useEffect, useState, Suspense } from 'react';
+import React, { use, useEffect, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRoomStore } from '@/store/roomStore';
@@ -12,16 +12,10 @@ import RoomWiseStudio from '@/components/studio/RoomWiseStudio';
 import {
   ArrowLeft,
   Compass,
-  Calendar,
-  Layers,
-  Sparkles,
   Download,
   Copy,
   Trash2,
-  CheckCircle2,
-  Tag,
   Maximize2,
-  DollarSign,
   DoorOpen,
 } from 'lucide-react';
 
@@ -49,7 +43,7 @@ function ProjectDetailContent({ params }: ProjectDetailPageProps) {
       return;
     }
     initFromStorage();
-  }, [initFromStorage]);
+  }, [initFromStorage, router]);
 
   const project = projects.find((p) => p.id === id);
 

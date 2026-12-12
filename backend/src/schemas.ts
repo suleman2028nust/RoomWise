@@ -35,6 +35,13 @@ const RoomSchema = z.object({
   floorColor: z.string().optional(),
   /** Current flooring material */
   floorMaterial: z.string().optional(),
+}).superRefine((room, ctx) => {
+  room.openings.forEach((opening, index) => {
+    const length = ['north', 'south'].includes(opening.wall) ? room.width : room.length;
+    if (opening.offsetFromCorner + opening.width > length + 1e-9) {
+      ctx.addIssue({ code: 'custom', path: ['openings', index], message: 'Opening extends beyond its wall.' });
+    }
+  });
 });
 
 const PreferencesSchema = z.object({
@@ -70,6 +77,8 @@ const ImageSchema = z.object({
 });
 
 const PlacedFurnitureSchema = z.object({
+  supportId: z.string().optional(),
+  elevation: z.number().nonnegative().optional(),
   id: z.string().min(1),
   catalogItemId: z.string().min(1),
   name: z.string().min(1),
@@ -91,6 +100,7 @@ const PlacedFurnitureSchema = z.object({
 // ─── Top-level request schemas ────────────────────────────────────────────────
 
 export const GenerateDesignRequestSchema = z.object({
+  localPlanner: z.boolean().optional(),
   room: RoomSchema,
   preferences: PreferencesSchema,
   catalogue: z.array(CatalogueItemSchema).min(1),
@@ -110,6 +120,7 @@ export type GenerateDesignRequest = z.infer<typeof GenerateDesignRequestSchema>;
 export type CatalogueItem = z.infer<typeof CatalogueItemSchema>;
 
 export const SuggestDesignRequestSchema = z.object({
+  localPlanner: z.boolean().optional(),
   room: RoomSchema,
   preferences: PreferencesSchema.partial().extend({
     roomType: z.string().min(1).default('Bedroom'),

@@ -22,6 +22,8 @@ import type {
   PaletteSwatch,
   RecommendedAddition,
 } from '../types.js';
+import { lookupItem, requestedItems } from '../catalogLookup.js';
+import { resolveEffectiveMode } from './designStandards.js';
 import { satOverlap, type OpeningDef } from '../geometry.js';
 
 type Wall = 'north' | 'south' | 'east' | 'west';
@@ -237,7 +239,7 @@ function placeAgainstWallPos(
   return { x: roomWidth - d / 2 - gap, z, rotationY };
 }
 
-export function generateFallbackDesign(req: GenerateDesignRequest): {
+export function generateFallbackDesign(req: GenerateDesignRequest, wallOrder = 0): {
   design: Design;
   imagesUsed: number;
   model: string;
@@ -251,8 +253,18 @@ export function generateFallbackDesign(req: GenerateDesignRequest): {
   const windowRects = getWindowClearanceRects(openings, room.width, room.length);
   const rankedWalls = rankWalls(openings, room.width, room.length);
 
-  const furniture: FurnitureInstance[] = [];
+  const windowWalls = new Set(openings.filter(o => o.type === 'window').map(o => o.wall));
+  if (/window/i.test(preferences.brief)) rankedWalls.sort((a,b) => Number(windowWalls.has(b)) - Number(windowWalls.has(a)));
+  if (/solid wall/i.test(preferences.brief)) rankedWalls.sort((a,b) => Number(windowWalls.has(a)) - Number(windowWalls.has(b)));
+  rankedWalls.push(...rankedWalls.splice(0, wallOrder % rankedWalls.length));
+  const enhancing = resolveEffectiveMode(req) === 'enhance';
+  const furniture: FurnitureInstance[] = enhancing ? req.currentFurniture.map(item => {
+    const template = catalogue.find(entry => entry.id === item.catalogItemId);
+    return { ...item, modelPath: template?.modelPath, isResizable: template?.isResizable ?? false, price: item.price ?? template?.price };
+  }) : [];
+  let remainingBudget = (preferences.budget ?? Infinity) - furniture.reduce((sum, item) => sum + (item.price ?? 0), 0);
 
+  const requestedIds = new Set<string>();
   function tryAdd(
     item: CatalogueItem | undefined,
     x: number,
@@ -261,7 +273,9 @@ export function generateFallbackDesign(req: GenerateDesignRequest): {
     labelSuffix = '',
     customColor?: string,
   ): FurnitureInstance | null {
-    if (!item || furniture.length >= maxItems) return null;
+    if (!item || requestedIds.has(item.id) || furniture.length >= maxItems) return null;
+
+    if ((item.price ?? 0) > remainingBudget) return null;
 
     const instance: FurnitureInstance = {
       id: uuidv4(),
@@ -278,6 +292,8 @@ export function generateFallbackDesign(req: GenerateDesignRequest): {
     };
 
     if (canSafelyPlace(instance, furniture, doorRects, windowRects, room.width, room.length)) {
+      remainingBudget -= item.price ?? 0;
+      if (item.id === 'wall-print') instance.elevation = 1.4;
       furniture.push(instance);
       return instance;
     }
@@ -347,7 +363,35 @@ export function generateFallbackDesign(req: GenerateDesignRequest): {
   let summary = '';
   const notes: string[] = [];
 
-  if (roomType.includes('living') || roomType.includes('lounge') || roomType.includes('family')) {
+  const requests = requestedItems(preferences.brief);
+  for (const request of requests) {
+    const item = lookupItem(request.name, roomType, catalogue);
+    if (!item) {
+      notes.push('No catalog match for “' + request.name + '”.');
+      continue;
+    }
+    let placed = 0;
+    if (item.id === 'ceramic-vase') {
+      const table = furniture.find(f => f.category === 'table' && !furniture.some(other => other.supportId === f.id));
+      if (table && furniture.length < maxItems && (item.price ?? 0) <= remainingBudget) {
+        furniture.push({ id: uuidv4(), catalogItemId: item.id, category: item.category, name: item.name, dimensions: item.dimensions,
+          position: { ...table.position }, rotationY: 0, supportId: table.id, elevation: table.dimensions.height, price: item.price, isResizable: false });
+        remainingBudget -= item.price ?? 0;
+        placed++;
+      }
+    }
+    while (placed < request.count && tryAddOnBestWall(item, rankedWalls, [0.5, 0.25, 0.75, 0.12, 0.88])) placed++;
+    notes.push('Added ' + placed + ' of ' + request.count + ' × ' + item.name + '.');
+    if (placed < request.count) notes.push(furniture.length >= maxItems ? 'The furniture limit was reached.' :
+      (item.price ?? 0) > remainingBudget ? 'The remaining budget is too low for this item.' : 'There is no clear placement for this item.');
+  }
+  for (const request of requests) {
+    const item = lookupItem(request.name, roomType, catalogue);
+    if (item) requestedIds.add(item.id);
+  }
+  if (enhancing) {
+    summary = notes.join(' ') || 'Enter an addition such as “add two chairs” to edit this layout.';
+  } else if (roomType.includes('living') || roomType.includes('lounge') || roomType.includes('family')) {
     summary = `An inviting ${preferences.style} living room anchored around a clear conversation zone and unobstructed door circulation.`;
     notes.push('Sofa and TV console face each other with balanced viewing distance and central coffee table.');
     notes.push('All door swing zones maintain at least 0.9m of clear walking space.');
@@ -604,7 +648,7 @@ export function generateFallbackDesign(req: GenerateDesignRequest): {
   }
 
   // Fill up to maxItems with collision-free accent/functional pieces when user asks for more
-  if (furniture.length < maxItems) {
+  if (!enhancing && furniture.length < maxItems) {
     const fillerPool = [
       armchair,
       sideTable,
@@ -625,22 +669,10 @@ export function generateFallbackDesign(req: GenerateDesignRequest): {
     }
   }
 
-  // Safety net
-  if (furniture.length === 0 && catalogue.length > 0) {
-    const first = catalogue[0]!;
-    furniture.push({
-      id: uuidv4(),
-      catalogItemId: first.id,
-      name: first.name,
-      category: first.category,
-      position: { x: Number((room.width / 2).toFixed(2)), z: Number((room.length / 2).toFixed(2)) },
-      rotationY: 0,
-      dimensions: { ...first.dimensions },
-      modelPath: first.modelPath,
-      color: first.defaultColor,
-      price: first.price,
-      isResizable: first.isResizable ?? false,
-    });
+  if (!enhancing && !furniture.length) {
+    for (const item of catalogue) {
+      if (tryAdd(item, room.width / 2, room.length / 2, 0)) break;
+    }
   }
 
   return {
@@ -651,7 +683,7 @@ export function generateFallbackDesign(req: GenerateDesignRequest): {
       furniture,
       designNotes: notes,
     },
-    imagesUsed: req.images.length,
+    imagesUsed: 0,
     model: 'RoomWise Deterministic Layout Engine',
   };
 }

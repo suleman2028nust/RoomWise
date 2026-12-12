@@ -1,5 +1,8 @@
 'use client';
 
+import Image from "next/image";
+
+import BudgetFields from '@/components/studio/BudgetFields';
 import React, { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -20,19 +23,13 @@ import {
   LayoutGrid,
   List,
   Heart,
-  MoreVertical,
   Calendar,
-  Layers,
   Compass,
   ArrowRight,
-  Maximize2,
   Trash2,
   Copy,
   Edit2,
-  Sparkles,
-  ExternalLink,
   X,
-  Check,
   Download,
   Mic,
   MicOff,
@@ -44,7 +41,6 @@ export default function ProjectsPage() {
   const router = useRouter();
   const {
     projects,
-    activeProjectId,
     loadProject,
     openStudio,
     createProject,
@@ -66,6 +62,7 @@ export default function ProjectsPage() {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [newName, setNewName] = useState('Primary Living Suite');
   const [newRoomType, setNewRoomType] = useState(defaultLivingPreset.type);
+  const [budgetDraft, setBudgetDraft] = useState<{ budget?: number; currency?: string }>(() => ({ currency: useRoomStore.getState().settings.defaultCurrency }));
   const [newWidth, setNewWidth] = useState(defaultLivingPreset.width);
   const [newLength, setNewLength] = useState(defaultLivingPreset.length);
   const [newHeight, setNewHeight] = useState(defaultLivingPreset.height);
@@ -162,9 +159,10 @@ export default function ProjectsPage() {
     e.preventDefault();
     if (!newName.trim()) return;
 
-    const newId = createProject({
+    createProject({
       name: newName.trim(),
       roomType: newRoomType,
+      ...budgetDraft,
       width: Number(newWidth),
       length: Number(newLength),
       height: Number(newHeight),
@@ -338,8 +336,6 @@ export default function ProjectsPage() {
           /* Grid View Layout */
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 pt-2">
             {filteredProjects.map((project, idx) => {
-              const areaSqM = (project.room.width * project.room.length).toFixed(1);
-              const areaSqFt = Math.round(project.room.width * project.room.length * 10.764);
               const dateStr = new Date(project.updatedAt).toLocaleDateString('en-US', {
                 month: 'short',
                 day: 'numeric',
@@ -356,7 +352,7 @@ export default function ProjectsPage() {
                 >
                   {/* Thumbnail Banner with Room Image */}
                   <div className="relative aspect-[16/10] overflow-hidden bg-[#161513]/5">
-                    <img
+                    <Image fill unoptimized
                       src={project.thumbnail || 'https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?crop=entropy&cs=srgb&fm=jpg&ixlib=rb-4.1.0&q=85&w=800'}
                       alt={project.name}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
@@ -501,8 +497,8 @@ export default function ProjectsPage() {
                 className="p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 hover:bg-black/[0.02] transition-colors"
               >
                 <div className="flex items-center gap-4">
-                  <div className="w-16 h-16 rounded-xl overflow-hidden shrink-0 bg-[#161513]/10">
-                    <img
+                  <div className="relative w-16 h-16 rounded-xl overflow-hidden shrink-0 bg-[#161513]/10">
+                    <Image fill unoptimized
                       src={project.thumbnail || 'https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?crop=entropy&cs=srgb&fm=jpg&ixlib=rb-4.1.0&q=85&w=300'}
                       alt={project.name}
                       className="w-full h-full object-cover"
@@ -665,6 +661,7 @@ export default function ProjectsPage() {
                   </div>
                 </div>
 
+                <BudgetFields value={budgetDraft} onChange={setBudgetDraft} />
                 <div className="grid grid-cols-3 gap-3">
                   <div>
                     <label className="block font-semibold mb-1 uppercase tracking-wider text-[11px] text-[#596034]">
@@ -748,7 +745,7 @@ export default function ProjectsPage() {
                 Delete Project?
               </h3>
               <p className="text-xs text-[#4A453D] leading-relaxed m-0">
-                Are you sure you want to delete <strong className="text-[#161513]">"{projectToDelete.name}"</strong>? This will remove its furniture layout and room dimensions from local storage.
+                Are you sure you want to delete <strong className="text-[#161513]">&quot;{projectToDelete.name}&quot;</strong>? This will remove its furniture layout and room dimensions from local storage.
               </p>
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button

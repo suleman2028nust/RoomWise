@@ -508,9 +508,9 @@ export interface GroqCallResult {
 }
 
 export async function generateDesign(req: GenerateDesignRequest): Promise<GroqCallResult> {
-  const model = config.groqModel;
+  const model = req.images.length ? config.groqVisionModel : config.groqModel;
 
-  if (!config.groqApiKey || config.groqApiKey.trim() === '' || config.groqApiKey === 'your_groq_api_key_here') {
+  if (config.aiProvider !== 'groq') {
     console.log('[GroqService] No GROQ_API_KEY configured; utilizing RoomWise deterministic layout engine');
     return generateFallbackDesign(req);
   }
@@ -521,14 +521,38 @@ export async function generateDesign(req: GenerateDesignRequest): Promise<GroqCa
     timeout: config.aiTimeoutMs,
   });
 
-  const messages = [
-    { role: 'system' as const, content: buildDesignSystemInstruction() },
-    { role: 'user' as const, content: buildDesignUserPrompt(req) },
-  ];
-
   const reasoningOpt = model.includes('gpt-oss') ? { reasoning_effort: 'low' as const } : {};
-
   try {
+    let prompt = buildDesignUserPrompt(req);
+    if (req.preferences.budget !== undefined) {
+      prompt += '\nMaximum total furniture cost: ' + req.preferences.budget + ' ' + (req.preferences.currency ?? '');
+    }
+    const imagePart = (image: GenerateDesignRequest['images'][number]) => ({
+      type: 'image_url' as const,
+      image_url: { url: 'data:' + image.mimeType + ';base64,' + image.data },
+    });
+    // The vision model supports three images per request.
+    const fourth = req.images[3];
+    if (fourth) {
+      const description = await client.chat.completions.create({
+        model, messages: [{ role: 'user', content: [
+          { type: 'text', text: 'Describe furniture, materials, layout and palette in this ' + fourth.purpose },
+          imagePart(fourth),
+        ] }],
+      });
+      const details = description.choices[0]?.message.content;
+      if (!details) throw new Error('Reference image description was empty.');
+      prompt += '\nFourth reference image description: ' + details;
+    }
+    const messages: OpenAI.Chat.ChatCompletionMessageParam[] = [
+      { role: 'system', content: buildDesignSystemInstruction() },
+      { role: 'user', content: req.images.length ? [
+        { type: 'text', text: prompt },
+        ...req.images.slice(0, 3).flatMap(image => [
+          { type: 'text' as const, text: image.purpose }, imagePart(image),
+        ]),
+      ] : prompt },
+    ];
     let response;
     try {
       response = await client.chat.completions.create({
@@ -564,6 +588,13 @@ export async function generateDesign(req: GenerateDesignRequest): Promise<GroqCa
       req.room.length,
       req.room.openings as OpeningDef[],
     );
+
+    const total = design.furniture.reduce((sum, item) => sum + (item.price ?? 0), 0);
+    if (req.preferences.budget !== undefined && total > req.preferences.budget) {
+      const fallback = generateFallbackDesign(req);
+      fallback.design.designNotes.push('Used the budget-constrained layout because the provider proposal exceeded the budget.');
+      return fallback;
+    }
 
     if (req.images.length > 0) {
       design.designNotes.push(
@@ -636,7 +667,7 @@ export async function suggestDesignImprovements(
 ): Promise<{ report: DesignSuggestionReport; model: string }> {
   const model = config.groqModel;
 
-  if (!config.groqApiKey || config.groqApiKey.trim() === '' || config.groqApiKey === 'your_groq_api_key_here') {
+  if (config.aiProvider !== 'groq') {
     return {
       report: generateFallbackSuggestions(req, geometryIssues),
       model: 'RoomWise Spatial Critic',

@@ -1,6 +1,10 @@
 import { CatalogItem } from '@/types/roomwise';
 
 export const FURNITURE_CATALOG: CatalogItem[] = [
+  { id: 'ceramic-vase', name: 'Glazed Ceramic Vase', category: 'decor', price: 2600, defaultColor: '#86988B',
+    dimensions: { width: 0.22, depth: 0.22, height: 0.35 }, boxes: [{ bx: 0, by: 0.16, bz: 0, bw: 0.22, bd: 0.22, bh: 0.32, material: 'accent' }] },
+  { id: 'wall-print', name: 'Framed Landscape Print', category: 'decor', price: 3800, defaultColor: '#6B8464',
+    dimensions: { width: 0.8, depth: 0.04, height: 0.55 }, boxes: [{ bx: 0, by: 0.275, bz: 0, bw: 0.8, bd: 0.04, bh: 0.55, material: 'wood' }] },
   {
     id: 'bed-queen-01',
     name: 'Queen Bed',
@@ -850,4 +854,21 @@ export const FURNITURE_CATALOG: CatalogItem[] = [
       { bx: 0, by: 0.01, bz: 0, bw: 0.9, bh: 0.02, bd: 2.6, material: 'fabric' },
     ],
   },
+  { id: 'spindle-lounge-chair', name: 'Walnut Spindle Lounge Chair', category: 'seating', price: 48000, defaultColor: '#966843',
+    dimensions: { width: .73, depth: .72, height: .84 }, boxes: [
+      { bx: 0, by: .38, bz: 0, bw: .68, bh: .14, bd: .60, material: 'fabric', color: '#dbccb0' },
+      { bx: 0, by: .63, bz: -.29, bw: .68, bh: .42, bd: .06, material: 'wood' },
+      { bx: -.33, by: .56, bz: 0, bw: .05, bh: .06, bd: .58, material: 'wood' },
+      { bx: .33, by: .56, bz: 0, bw: .05, bh: .06, bd: .58, material: 'wood' },
+    ] },
+  { id: 'paper-lantern-floor-lamp', name: 'Paper Lantern Floor Lamp', category: 'lighting', price: 23500, defaultColor: '#f6e7cc',
+    dimensions: { width: .53, depth: .53, height: 1.40 }, boxes: [
+      { bx: 0, by: .25, bz: 0, bw: .10, bh: .50, bd: .10, material: 'metal' },
+      { bx: 0, by: .89, bz: 0, bw: .53, bh: 1.02, bd: .53, material: 'lamp' },
+    ] },
+  { id: 'magnolia-floor-vase', name: 'Magnolia Floor Vase', category: 'decor', price: 8200, defaultColor: '#7e8770',
+    dimensions: { width: .54, depth: .50, height: .91 }, boxes: [
+      { bx: 0, by: .20, bz: 0, bw: .32, bh: .40, bd: .32, material: 'accent' },
+      { bx: 0, by: .66, bz: 0, bw: .50, bh: .48, bd: .43, material: 'trim' },
+    ] },
 ];

@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+
 import { useRef, useState } from "react";
 import { motion } from "framer-motion";
 
@@ -102,7 +104,7 @@ export default function BeforeAfterSlider() {
           </svg>
 
           {/* Finished Realistic Render (Right / Underneath) */}
-          <img
+          <Image fill unoptimized
             src={IMAGE_URL}
             alt="Finished render of a bedroom"
             draggable={false}
@@ -116,7 +118,7 @@ export default function BeforeAfterSlider() {
             }}
             className="absolute inset-0 bg-[#14110f] pointer-events-none"
           >
-            <img
+            <Image fill unoptimized
               src={IMAGE_URL}
               alt="Wireframe plan of the same bedroom"
               draggable={false}

@@ -11,7 +11,8 @@ import { ZodError } from 'zod';
 import { config } from '../config.js';
 import { GenerateDesignRequestSchema, SuggestDesignRequestSchema } from '../schemas.js';
 import { generateDesign, suggestDesignImprovements } from '../services/groq.js';
-import { generateFallbackDesign } from '../services/fallback.js';
+import { generateFallbackDesign, generateFallbackSuggestions } from '../services/fallback.js';
+import { resolveEffectiveMode } from '../services/designStandards.js';
 import { validateGeometry } from '../geometry.js';
 import type {
   ValidationResult,
@@ -43,7 +44,7 @@ designRouter.post('/generate', async (req: Request, res: Response, next: NextFun
 
     // ── 3. Call AI service (Groq -> deterministic fallback) ──────────────────
     let aiResult;
-    if (config.aiProvider === 'groq') {
+    if (!parsed.localPlanner && config.aiProvider === 'groq') {
       try {
         aiResult = await generateDesign(parsed);
       } catch (err) {
@@ -60,7 +61,7 @@ designRouter.post('/generate', async (req: Request, res: Response, next: NextFun
     const max = parsed.preferences.maxFurnitureItems;
     const validationIssues: string[] = [];
     const effectiveMax =
-      max !== undefined && parsed.designMode === 'enhance' && parsed.currentFurniture.length > max
+      max !== undefined && resolveEffectiveMode(parsed) === 'enhance' && parsed.currentFurniture.length > max
         ? parsed.currentFurniture.length
         : max;
 
@@ -72,11 +73,22 @@ designRouter.post('/generate', async (req: Request, res: Response, next: NextFun
     }
 
     // ── 5. Geometry validation (SAT, door clearance, boundary, window obstruction)
+    const budget = parsed.preferences.budget;
+    const total = design.furniture.reduce((sum, item) => sum + (item.price ?? 0), 0);
+    if (budget !== undefined && total > budget) {
+      validationIssues.push('Furniture total ' + total + ' exceeds the budget of ' + budget + '.');
+    }
+    if (!design.furniture.length) {
+      validationIssues.push('No furniture could be placed within the room and budget constraints.');
+    }
+
     const geoReport = validateGeometry(
       design.furniture.map((f: FurnitureInstance) => ({
         id: f.id,
         catalogItemId: f.catalogItemId,
         name: f.name,
+        supportId: f.supportId,
+        elevation: f.elevation,
         category: f.category,
         position: f.position,
         rotationY: f.rotationY,
@@ -114,6 +126,19 @@ designRouter.post('/generate', async (req: Request, res: Response, next: NextFun
       },
     };
 
+    if (parsed.localPlanner && validation.passed && resolveEffectiveMode(parsed) === 'replace') {
+      const signature = (items: FurnitureInstance[]) => JSON.stringify(items.map(f => [f.catalogItemId, f.position, f.rotationY]));
+      const seen = new Set([signature(design.furniture)]);
+      const alternatives = [];
+      for (let order = 1; order < 4; order++) {
+        const candidate = generateFallbackDesign(parsed, order).design;
+        const key = signature(candidate.furniture);
+        if (!candidate.furniture.length || seen.has(key) || validateGeometry(candidate.furniture, parsed.room).issues.length) continue;
+        seen.add(key);
+        alternatives.push(candidate);
+      }
+      return void res.status(200).json({ ...result, alternatives });
+    }
     res.status(200).json(result);
   } catch (err) {
     next(err);
@@ -144,6 +169,8 @@ designRouter.post('/suggest', async (req: Request, res: Response, next: NextFunc
         id: f.id,
         catalogItemId: f.catalogItemId,
         name: f.name,
+        supportId: f.supportId,
+        elevation: f.elevation,
         category: f.category,
         position: f.position,
         rotationY: f.rotationY,
@@ -157,7 +184,9 @@ designRouter.post('/suggest', async (req: Request, res: Response, next: NextFunc
     );
 
     const geometryIssues = geoReport.issues.map((i) => i.description);
-    const { report, model } = await suggestDesignImprovements(parsed, geometryIssues);
+    const { report, model } = parsed.localPlanner
+      ? { report: generateFallbackSuggestions(parsed, geometryIssues), model: 'RoomWise Spatial Critic' }
+      : await suggestDesignImprovements(parsed, geometryIssues);
 
     const result: SuggestDesignResponse = {
       report,

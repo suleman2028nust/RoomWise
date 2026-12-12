@@ -21,6 +21,8 @@ export interface PaletteSwatch {
 
 /** One furniture item proposed by the AI, shaped like a RoomWise FurnitureInstance. */
 export interface FurnitureInstance {
+  supportId?: string;
+  elevation?: number;
   /** Server-generated UUID – not the catalogue template ID. */
   id: string;
   /** Must match a template ID supplied in the request catalogue. */
