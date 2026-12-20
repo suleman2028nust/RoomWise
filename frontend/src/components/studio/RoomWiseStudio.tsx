@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useRoomStore } from '@/store/roomStore';
 import RoomViewport from './RoomViewport';
+import RoomSketch, { type SketchInput } from './RoomSketch';
 import AIDesignerPanel from './AIDesignerPanel';
 import { FURNITURE_CATALOG } from '@/data/furnitureCatalog';
 import { ROOM_CATEGORIES, getRoomPreset } from '@/data/roomPresets';
@@ -32,6 +33,7 @@ import {
   Search,
   Mic,
   MicOff,
+  PencilRuler,
 } from 'lucide-react';
 
 export default function RoomWiseStudio() {
@@ -94,17 +96,19 @@ export default function RoomWiseStudio() {
     }, 3500);
   };
 
-  const studioVoice = useSpeechRecognition({
-    persistent: true,
-    onFinalResult: (spoken) =>
-      executeVoiceCommandAction(spoken, {
-        pathname,
-        navigate: (p) => router.push(p),
-        showNotice: showVoiceNotice,
-        stopListening: () => studioVoice.stopListening(),
-        setActiveTab,
-      }),
-  });
+  const [sketching, setSketching] = useState(false);
+  const sketchInput = React.useRef<SketchInput>(null);
+  function runCommand(spoken: string) {
+    if (sketchInput.current && !/^(stop listening|turn off (voice|mic)|disable voice|mic off|stop voice)$/i.test(spoken)) {
+      sketchInput.current.submit(spoken);
+      return;
+    }
+    executeVoiceCommandAction(spoken, {
+      pathname, navigate: path => router.push(path), showNotice: showVoiceNotice,
+      stopListening: () => studioVoice.stopListening(), setActiveTab,
+    });
+  }
+  const studioVoice = useSpeechRecognition({ persistent: true, onFinalResult: runCommand });
 
   // Turn off Studio voice automatically when Studio closes
   useEffect(() => {
@@ -140,6 +144,7 @@ export default function RoomWiseStudio() {
   }, []);
 
   if (!isStudioOpen) {
+    if (sketching) setSketching(false);
     if (showVoiceHelp) setShowVoiceHelp(false);
     return null;
   }
@@ -222,7 +227,7 @@ export default function RoomWiseStudio() {
     >
       {/* Studio Header Bar */}
       <header className="h-16 px-4 sm:px-6 border-b border-[#161513]/10 bg-[#F4F1EA]/90 backdrop-blur-md flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-3">
+        <div inert={sketching} className="flex items-center gap-3">
           <span className="font-display font-medium text-2xl tracking-tight leading-none text-[#161513]">
             RoomWise
           </span>
@@ -365,14 +370,14 @@ export default function RoomWiseStudio() {
         </div>
 
         {/* Center: Quick Room Summary */}
-        <div className="hidden md:flex items-center gap-2 text-xs text-[#4A453D] font-mono bg-[#161513]/5 px-3 py-1.5 rounded-full border border-[#161513]/10">
+        {!sketching && <div className="hidden md:flex items-center gap-2 text-xs text-[#4A453D] font-mono bg-[#161513]/5 px-3 py-1.5 rounded-full border border-[#161513]/10">
           <span>
             {formatLength(room.width, settings.units)} × {formatLength(room.length, settings.units)} ×{' '}
             {formatLength(room.height, settings.units)}
           </span>
           <span>·</span>
           <span>{formatArea(room.width * room.length, settings.units)}</span>
-        </div>
+        </div>}
 
         {/* Right Actions: Voice Command, New Interior, Save, Reset & Exit */}
         <div className="flex items-center gap-2.5">
@@ -441,17 +446,27 @@ export default function RoomWiseStudio() {
                   <li><span className="text-[#DEC8A8] font-mono">“Select sofa”</span> / <span className="text-[#DEC8A8] font-mono">“Move to left wall”</span></li>
                   <li><span className="text-[#DEC8A8] font-mono">“Move left / right / up / down”</span></li>
                   <li><span className="text-[#DEC8A8] font-mono">“Rotate / Center / Delete / Duplicate it”</span></li>
-                  <li><span className="text-[#DEC8A8] font-mono">“Make it navy”</span> — change furniture color</li>
+                  <li>Select furniture, then say <span className="text-[#DEC8A8]">“Make this dark brown and rotate it 90 degrees”</span></li>
+                  <li>In Sketch room, draw a rectangle and say <span className="text-[#DEC8A8]">“Bedroom, 12 by 14 feet”</span>. Mark a wall and say <span className="text-[#DEC8A8]">“Add a window here”</span>.</li>
                   <li><span className="text-[#DEC8A8] font-mono">“Change wall color to sage green”</span></li>
                   <li><span className="text-[#DEC8A8] font-mono">“Change theme”</span> / <span className="text-[#DEC8A8] font-mono">“Apply Japandi”</span></li>
                   <li><span className="text-[#DEC8A8] font-mono">“Switch to 2D / 3D”</span> / <span className="text-[#DEC8A8] font-mono">“Save project”</span></li>
                   <li><span className="text-[#DEC8A8] font-mono">“Open / Duplicate / Delete [name]”</span></li>
                   <li><span className="text-[#DEC8A8] font-mono">“Stop listening”</span> — turn mic off</li>
                 </ul>
+                <form className="flex gap-1" onSubmit={event=>{
+                  event.preventDefault();
+                  const command = String(new FormData(event.currentTarget).get('command')).trim();
+                  if (command) { runCommand(command); setShowVoiceHelp(false); }
+                }}>
+                  <input name="command" aria-label="Studio command" placeholder="Type a command" className="min-w-0 flex-1 rounded-lg bg-white px-2 py-2 text-stone-900"/>
+                  <button className="rounded-lg bg-[#DEC8A8] px-3 text-stone-900">Run</button>
+                </form>
               </div>
             )}
           </div>
 
+          {!sketching && <>
           <button
             type="button"
             onClick={() => {
@@ -491,6 +506,7 @@ export default function RoomWiseStudio() {
           >
             Reset
           </button>
+          </>}
 
           <button
             type="button"
@@ -530,12 +546,17 @@ export default function RoomWiseStudio() {
         )}
 
         {/* Left: Interactive 2D & 3D Room Viewport with Drag & Drop */}
-        <main className="min-h-[42vh] lg:min-h-0 flex-1 p-2 sm:p-5 overflow-hidden flex flex-col">
+        {sketching && <RoomSketch ref={sketchInput} close={()=>setSketching(false)}/>}
+        <main inert={sketching} className="isolate relative min-h-[42vh] lg:min-h-0 flex-1 p-2 sm:p-5 overflow-hidden flex flex-col">
           <RoomViewport className="w-full h-full" />
+          {!isPreviewing && <button type="button" onClick={()=>{setVoiceFeedback(null);setSketching(true);}}
+            className="absolute bottom-5 right-5 sm:bottom-9 sm:right-9 z-10 flex gap-2 items-center rounded-full border border-stone-300 bg-white px-3 py-2 shadow-sm text-xs font-semibold cursor-pointer">
+            <PencilRuler size={15}/>Sketch room
+          </button>}
         </main>
 
         {/* Right: Sidebar Panel */}
-        <aside className="max-h-[49vh] lg:max-h-none w-full lg:w-[440px] xl:w-[480px] border-t lg:border-t-0 lg:border-l border-[#161513]/10 bg-[#EFECE3] flex flex-col shrink-0 overflow-hidden shadow-2xl">
+        <aside inert={sketching} className="max-h-[49vh] lg:max-h-none w-full lg:w-[440px] xl:w-[480px] border-t lg:border-t-0 lg:border-l border-[#161513]/10 bg-[#EFECE3] flex flex-col shrink-0 overflow-hidden shadow-2xl">
           {/* Navigation Tabs */}
           <div className="flex border-b border-[#161513]/10 bg-[#F4F1EA] px-4 pt-2 gap-1 shrink-0">
             <button

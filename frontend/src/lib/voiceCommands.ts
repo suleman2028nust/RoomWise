@@ -43,6 +43,7 @@ export const VOICE_COLOR_MAP: Record<string, string> = {
   charcoal: '#2E2E2E',
   black: '#1A1A1A',
   brown: '#7A5438',
+  'dark brown': '#503327',
   walnut: '#5C4033',
   oak: '#C4A484',
   espresso: '#3B2D26',
@@ -107,7 +108,7 @@ export type StudioVoiceCommand =
   | { type: 'DESELECT_FURNITURE' }
   | { type: 'SELECT_NEXT_FURNITURE' }
   | { type: 'MOVE_SELECTED'; mode: 'nudge' | 'wall' | 'corner'; direction?: 'left' | 'right' | 'up' | 'down'; wall?: WallOrientation; corner?: 'nw' | 'ne' | 'sw' | 'se'; distance?: number }
-  | { type: 'ROTATE_SELECTED'; degrees?: number }
+  | { type: 'ROTATE_SELECTED'; degrees?: number; color?: { hex: string; name: string } }
   | { type: 'DELETE_SELECTED' }
   | { type: 'DUPLICATE_SELECTED' }
   | { type: 'CENTER_SELECTED' }
@@ -195,7 +196,7 @@ function matchWallOrientation(text: string): WallOrientation | undefined {
   return undefined;
 }
 
-function matchRoomCategory(text: string): string | null {
+export function matchRoomCategory(text: string): string | null {
   const lower = text.toLowerCase();
   for (const cat of ROOM_CATEGORIES) {
     const catLower = cat.toLowerCase();
@@ -223,6 +224,13 @@ function matchThemePreset(text: string): ThemePresetDef | null {
   if (/\b(dark|luxury)\b/.test(lower)) return STUDIO_THEME_PRESETS[6];
   if (/\b(bohemian|boho|organic)\b/.test(lower)) return STUDIO_THEME_PRESETS[7];
   return null;
+}
+
+function rotationDegrees(text: string) {
+  const angle = text.replace(/\bninety\b/g, '90').replace(/\bforty[- ]five\b/g, '45')
+    .replace(/\bone hundred (?:and )?eighty\b/g, '180').match(/\b(\d+)\b/);
+  const degrees = /\baround\b/.test(text) ? 180 : Number(angle?.[1] ?? 45);
+  return /\b(left|counter(?:[ -]?clockwise)?|anticlockwise)\b/.test(text) ? -degrees : degrees;
 }
 
 export function parseStudioVoiceCommand(rawText: string, roomType = 'Bedroom'): StudioVoiceCommand {
@@ -395,6 +403,11 @@ export function parseStudioVoiceCommand(rawText: string, roomType = 'Bedroom'): 
 
   // 5. Wall color / Floor color / Furniture color (with optional color cycling if no color named)
   const color = matchColor(text);
+  if (color && /\b(make|change|paint|color|colour|set)\b/.test(text)
+      && /\b(this|it|selected)\b/.test(text) && /\b(rotate|turn|spin)\b/.test(text)
+      && !/\b(walls?|floor|theme|style)\b/.test(text)) {
+    return { type: 'ROTATE_SELECTED', degrees: rotationDegrees(text), color };
+  }
   if (/\bwalls?\b/.test(text) && (color || /\b(color|colour|paint)\b/.test(text))) {
     return {
       type: 'SET_WALL_COLOR',
@@ -627,11 +640,7 @@ export function parseStudioVoiceCommand(rawText: string, roomType = 'Bedroom'): 
 
   // 21. Selected item actions
   if (/\b(rotate|turn|spin)\b/.test(text)) {
-    const degMatch = text.match(/\b(\d+)\s*(?:deg|degree|degrees)?\b/);
-    let degrees = degMatch?.[1] ? Number(degMatch[1]) : 45;
-    if (/\b(around|180)\b/.test(text)) degrees = 180;
-    else if (/\bleft|counter\b/.test(text)) degrees = -degrees;
-    return { type: 'ROTATE_SELECTED', degrees };
+    return { type: 'ROTATE_SELECTED', degrees: rotationDegrees(text) };
   }
   if (/\b(delete|remove)\b/.test(text)) {
     return { type: 'DELETE_SELECTED' };

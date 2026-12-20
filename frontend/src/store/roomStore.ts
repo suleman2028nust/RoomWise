@@ -103,6 +103,7 @@ export interface RoomState {
   // Project Management Actions
   createProject: (params: {
     name: string;
+    openings?: RoomOpening[];
     roomType: string;
     width: number;
     length: number;
@@ -990,7 +991,7 @@ export const useRoomStore = create<RoomState>((set, get) => ({
   },
 
   // ── Project Management Actions ─────────────────────────────────────────────
-  createProject: ({ name, roomType, width, length, height, style, budget, currency }) => {
+  createProject: ({ name, roomType, width, length, height, style, budget, currency, openings }) => {
     const id = `project-${Date.now()}`;
     const newRoom: RoomDimensions = { width, length, height };
     const newProject: RoomProject = {
@@ -1000,7 +1001,7 @@ export const useRoomStore = create<RoomState>((set, get) => ({
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       room: newRoom,
-      openings: [
+      openings: openings ?? [
         { id: `op-${Date.now()}-1`, type: 'door', wall: 'south', offsetFromCorner: 0.6, width: 0.9 },
         { id: `op-${Date.now()}-2`, type: 'window', wall: 'north', offsetFromCorner: Number((width * 0.3).toFixed(1)), width: 1.6 },
       ],

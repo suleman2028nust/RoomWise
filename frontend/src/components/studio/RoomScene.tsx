@@ -18,13 +18,21 @@ interface SceneProps {
 
 function grain() {
   const canvas = document.createElement('canvas');
-  canvas.width = 256; canvas.height = 128;
-  const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = '#e6ccab'; ctx.fillRect(0,0,256,128);
-  for (let y=0; y<128; y+=2) {
-    ctx.strokeStyle = 'rgba(89,54,22,' + (0.05 + 0.12 * Math.abs(Math.sin(y*73))) + ')';
-    ctx.beginPath(); ctx.moveTo(0,y); ctx.bezierCurveTo(80,y+6*Math.sin(y),150,y-4,256,y); ctx.stroke();
+  canvas.width = 512; canvas.height = 256;
+  const context = canvas.getContext('2d')!;
+  const pixels = context.createImageData(canvas.width,canvas.height);
+  for (let row=0;row<canvas.height;row++) {
+    for (let column=0;column<canvas.width;column++) {
+      const offset=(row*canvas.width+column)*4;
+      const grainRow=row+3*Math.sin(column*.013+row*.04)+1.6*Math.sin(column*.021+row*.11);
+      const ring=Math.sin(grainRow*.71+Math.sin(grainRow*.23));
+      const fiber=Math.sin(grainRow*4.12+column*.02);
+      const pore=Math.sin(column*73.41+row*234.3)*Math.cos(row*5.3-column*.57);
+      const tone=236-16*Math.pow(Math.abs(ring),10)+6*fiber+7*pore+6*Math.sin(grainRow*.14);
+      pixels.data.set([tone,tone-9,tone-20,255],offset);
+    }
   }
+  context.putImageData(pixels,0,0);
   const texture = new T.CanvasTexture(canvas);
   texture.colorSpace = T.SRGBColorSpace;
   return texture;
@@ -59,10 +67,6 @@ function furnitureMesh(item: FurnitureInstance, wood: T.Texture, cloth: T.Textur
   const palette = { wood:'#bb9570', fabric:'#e3d9c7', accent:'#859485', trim:'#fff4df', leaf:'#617750', wall:'#ede6da',
     floor:'#ccb797', glass:'#bdcfd0', lamp:'#f6deb1', metal:'#796d59' };
   const color = item.color ?? template?.defaultColor ?? '#c6ae92';
-  function seam(points: T.Vector3[], tint: string, radius = .006) {
-    const path = new T.CatmullRomCurve3(points);
-    add(new T.TubeGeometry(path, 32, radius, 5, false), tint, 0, 0, 0);
-  }
   const detailed = template && detailedFurniture(template,color,wood,cloth);
   if (detailed) {
     group.add(detailed);
@@ -78,23 +82,38 @@ function furnitureMesh(item: FurnitureInstance, wood: T.Texture, cloth: T.Textur
     for (let i=0;i<channels;i++) {
       box(w/channels-.009,h*.83,.075,'#b4a38e',(i+.5)*w/channels-w/2,h*.69,-d*.438,'fabric');
     }
-    const quilt = new T.PlaneGeometry(w+.12,d*.72,48,42);
-    quilt.rotateX(-Math.PI/2);
-    const vertices = quilt.attributes.position;
-    for (let i=0;i<vertices.count;i++) {
-      const x=vertices.getX(i),z=vertices.getZ(i);
-      const drop=Math.max(0,(Math.abs(x)-w*.41)/(.09*w+.06));
-      const foot=Math.max(0,z/(d*.36)-.83)*4;
-      vertices.setY(i,.656-.18*drop*drop-.08*foot*foot+.013*Math.sin(x*20+z*3)+.006*Math.cos(z*19+x*4));
-    }
-    quilt.computeVertexNormals();
-    const duvet=add(quilt,'#e8ddcb',0,0,d*.17,'fabric');duvet.material.side=T.DoubleSide;
+    const fabric = (start:number, end:number, tint:string, raised:number) => {
+      const blanket = new T.PlaneGeometry(w+.12,end-start,68,48);
+      blanket.rotateX(-Math.PI/2);
+      const vertices=blanket.attributes.position;
+      for (let index=0;index<vertices.count;index++) {
+        const across=vertices.getX(index), along=vertices.getZ(index)+(start+end)/2;
+        const edge=Math.max(0,(Math.abs(across)-w*.43)/(.07*w+.06));
+        const foot=Math.max(0,(along-d*.44)/(.06*d+.035));
+        const crease=Math.sin(across*23+along*5+Math.sin(across*11));
+        const fold=.012*crease+.004*Math.sin(across*47-along*7)+.005*Math.cos(along*19+across*4);
+        const roll=.021*Math.exp(-Math.pow((along-start-.035)/.033,2));
+        const level=.671+raised+fold*(.52+edge+foot*.4)+roll-.197*edge**2-.157*foot**2;
+        vertices.setXYZ(index,across,level,along);
+      }
+      blanket.computeVertexNormals();
+      const sheet=add(blanket,tint,0,0,0,'fabric');
+      sheet.material.side=T.DoubleSide;
+    };
+    fabric(-d*.196,d*.5+.035,'#f7f1e5',0);
+    const throwColor=color.toLowerCase()==='#cbbba7'?'#748579':color;
+    fabric(d*.217,d*.414,throwColor,.019);
     for (const side of w < 1.3 ? [0] : [-1,1]) {
-      const pillow=add(new T.SphereGeometry(1,36,20),'#fff7e8',side*w*.23,.69,-d*.29,'fabric');
-      pillow.scale.set(w*(side===0?.35:.235),.126,.255); pillow.rotation.x=.19; pillow.rotation.y=side*.055;
+      const pillow=box(w*(side===0?.77:.455),.186,.405,'#fff9eb',side*w*.235,.696,-d*.296,'fabric');
+      const vertices=pillow.geometry.attributes.position;
+      for(let index=0;index<vertices.count;index++) {
+        const across=vertices.getX(index), along=vertices.getZ(index);
+        const swell=Math.cos(across*Math.PI/(w*(side===0?.77:.455)))*Math.cos(along*Math.PI/.405);
+        vertices.setY(index,vertices.getY(index)*(.62+.65*swell)+.004*Math.sin(51*across));
+      }
+      pillow.geometry.computeVertexNormals();
+      pillow.rotation.set(.21,side*.045,side*.028);
     }
-    box(w+.08,.052,d*.23,color === '#CBBBA7' ? '#748579' : color,0,.665,d*.30,'fabric');
-    for(const direction of [-1,1]) seam([-.47,0,.47].map(x=>new T.Vector3(x*w,.697,d*(.30+direction*.093))), '#b8bba8');
   } else if (template?.flat) {
     box(w,.018,d,'#8b796c',0,.01,0,'fabric');
     box(w-.025,.012,d-.025,color,0,.025,0,'fabric');
@@ -103,14 +122,6 @@ function furnitureMesh(item: FurnitureInstance, wood: T.Texture, cloth: T.Textur
         box(.012,.006,d-2*inset,'#aea18d',sign*(w/2-inset),.034,0);
         box(w-2*inset,.006,.012,'#aea18d',0,.034,sign*(d/2-inset));
       }
-    }
-  } else if (item.catalogItemId.includes('nightstand')) {
-    const bodyColor = color;
-    for(const x of [-.18,.18]) for(const z of [-.14,.14]) add(new T.CylinderGeometry(.024,.018,.18,12),'#876a4b',x,.09,z,'wood');
-    box(w,h-.15,d,bodyColor,0,(h+.15)/2,0,'wood');
-    for(const level of [.29,.49]) {
-      box(w-.035,.17,.024,bodyColor,0,level,d/2+.008,'wood');
-      box(.12,.012,.033,'#8c7861',0,level,d/2+.033,'metal');
     }
   } else if (item.catalogItemId === 'ceramic-vase') {
     const profile = [[0,0],[.065,0],[.105,.075],[.11,.16],[.09,.22],[.046,.27],[.045,.33],[.053,.35],[.038,.35],[.033,.30]];
@@ -129,14 +140,6 @@ function furnitureMesh(item: FurnitureInstance, wood: T.Texture, cloth: T.Textur
       } else if (b.material === 'lamp' || (item.category === 'lighting' && b.bw < .1)) {
         add(new T.CylinderGeometry(b.bw*.35,b.bw*.5,b.bh,32),tint,b.bx,b.by,b.bz,b.material);
       } else box(b.bw,b.bh,b.bd,tint,b.bx,b.by,b.bz,b.material);
-    }
-    if (item.catalogItemId.includes('wardrobe') || item.catalogItemId.includes('pantry')) {
-      const doors = item.catalogItemId.includes('wardrobe') ? 3 : 2;
-      for (let i=0;i<doors;i++) {
-        const x = (i+.5)*w/doors-w/2;
-        box(w/doors-.018,h-.095,.038,color,x,h/2,d/2+.015,'wood');
-        box(.018,.22,.055,'#8c775a',x+w/doors*.32,h*.51,d/2+.055,'metal');
-      }
     }
   }
   group.scale.set(item.dimensions.width/w,item.dimensions.height/h,item.dimensions.depth/d);
@@ -168,12 +171,14 @@ export default function RoomScene(props: SceneProps) {
     camera.position.copy(center).add(cameraState.current ?? new T.Vector3(7,7,9));
     const controls = new OrbitControls(camera,renderer.domElement);
     controls.target.copy(center); controls.enablePan=false; controls.enableZoom=false; controls.maxPolarAngle=Math.PI*.44; controls.update();
-    scene.add(new T.HemisphereLight('#fff9f1','#b4a79b',1.8));
-    const sun=new T.DirectionalLight('#fff5e5',2.5);sun.position.set(room.width+4,12,room.length+3);
+    scene.add(new T.HemisphereLight('#f3f7ff','#b5a89a',1.62));
+    const fill=new T.DirectionalLight('#e6efff',.8);
+    fill.position.set(-5,4,5);scene.add(fill);
+    const sun=new T.DirectionalLight('#fff6e9',2.18);sun.position.set(room.width+5,9,room.length+2);
     sun.target.position.copy(center);scene.add(sun,sun.target);sun.castShadow=true;
     const span=Math.max(room.width,room.length)+1;
     Object.assign(sun.shadow.camera,{left:-span,right:span,top:span,bottom:-span});sun.shadow.mapSize.set(2048,2048);
-    sun.shadow.normalBias=.01;sun.shadow.radius=3.5;sun.shadow.intensity=.82;
+    sun.shadow.normalBias=.007;sun.shadow.radius=5;sun.shadow.intensity=.86;
     const wood=grain(), cloth=weave();
     function slab(w:number,h:number,d:number,x:number,y:number,z:number,color:string,map:T.Texture|null=null) {
       const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshStandardMaterial({color,map,roughness:.85}));

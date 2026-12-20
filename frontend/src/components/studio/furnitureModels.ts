@@ -33,7 +33,12 @@ function workshop(color: string, wood: T.Texture, cloth: T.Texture) {
     return mesh;
   }
   function panel(at: Point, size: Point, radius: number, finish: Finish, tint: string) {
-    return part(new RoundedBoxGeometry(...size, 3, radius), finish, tint, at);
+    const geometry = new RoundedBoxGeometry(...size, finish === 'wood' ? 2 : 3, radius);
+    if (finish === 'wood' && size[1] > size[0]) {
+      const uv = geometry.attributes.uv;
+      for (let index=0; index<uv.count; index++) uv.setXY(index,uv.getY(index),1-uv.getX(index));
+    }
+    return part(geometry, finish, tint, at);
   }
   function turned(at: Point, profile: Profile, finish: Finish, tint: string) {
     return part(new T.LatheGeometry(profile.map(([r, y]) => new T.Vector2(r, y)), 48), finish, tint, at);
@@ -262,8 +267,125 @@ function fig(m: Workshop, split: boolean) {
   }
 }
 
+function cabinet(model: Workshop, doors: number, tall: boolean) {
+  const { panel, rail, color } = model;
+  const width = doors * .57;
+  const height = tall ? 2.1 : .8;
+  const base = tall ? .085 : .18;
+  const brass = '#c29a62';
+  const recess = '#493729';
+  const inset = '#' + new T.Color(color).multiplyScalar(.76).getHexString();
+  if (tall) {
+    panel([0,base/2,0],[width-.07,base,.48],.006,'wood',inset);
+  } else {
+    for (const side of [-1,1]) for (const end of [-1,1]) {
+      rail([side*(width/2-.08),0,end*.22],[side*(width/2-.13),base,end*.19],.018,.033,'wood',inset);
+    }
+  }
+  panel([0,(height+base)/2,-.025],[width,height-base,.52],.009,'wood',color);
+  panel([0,height-.015,0],[width+.016,.03,.58],.006,'wood',color);
+  panel([0,(height+base)/2,.234],[width-.025,height-base-.05,.012],.002,'wood',recess);
+  const doorHeight=height-base-.065, center=base+.027+doorHeight/2;
+  for (let index=0;index<doors;index++) {
+    const middle=(index-(doors-1)/2)*.57;
+    panel([middle,center,.248],[.557,doorHeight,.023],.004,'wood',inset);
+    for (const side of [-1,1]) {
+      panel([middle+.254*side,center,.269],[.049,doorHeight,.026],.004,'wood',color);
+      panel([middle,center+side*(doorHeight/2-.026),.269],[.46,.052,.026],.004,'wood',color);
+    }
+    if (!tall || index === doors-1) {
+      for (let flute=-9;flute<=9;flute++) {
+        const across=middle+flute*.023;
+        rail([across,center-doorHeight/2+.055,.26],[across,center+doorHeight/2-.055,.26],.009,.009,'wood',color);
+      }
+    } else {
+      panel([middle,center,.259],[.421,doorHeight-.145,.014],.006,'wood',color);
+      panel([middle,base+.48,.27],[.463,.048,.024],.003,'wood',color);
+    }
+    const handle=middle+(index%2===0?.253:-.253), reach=tall?.16:.061;
+    for (const side of [-1,1]) {
+      rail([handle,center+side*reach,.28],[handle,center+side*reach,.316],.012,.009,'brass',brass);
+    }
+    rail([handle,center-reach-.017,.316],[handle,center+reach+.017,.316],.011,.011,'brass',brass);
+  }
+}
+
+function drawers(model: Workshop, mirror: boolean) {
+  const { panel, rail, color } = model;
+  const width=mirror?1.12:.55, height=mirror?.81:.6, rows=mirror?3:2;
+  const dark='#'+new T.Color(color).multiplyScalar(.43).getHexString();
+  for(const side of [-1,1]) for (const end of [-1,1]) {
+    rail([side*(width/2-.043),0,end*.19],[side*(width/2-.065),.155,end*.16],.017,.029,'wood',dark);
+  }
+  panel([0,(height+.12)/2,-.016],[width,height-.12,.41],.014,'wood',color);
+  panel([0,height-.016,0],[width+.02,.032,.46],.009,'wood',color);
+  panel([0,(height+.11)/2,.19],[width-.036,height-.18,.013],.003,'wood',dark);
+  const spacing=(height-.18)/rows;
+  for (let row=0;row<rows;row++) {
+    const level=.145+spacing*(row+.5);
+    panel([0,level,.203],[width-.046,spacing-.009,.026],.006,'wood',color);
+    for (const across of mirror ? [-.26,.26] : [0]) {
+      for (const side of [-1,1]) rail([across+side*.058,level,.21],[across+side*.058,level,.241],.007,.007,'brass','#b58e59');
+      rail([across-.08,level,.241],[across+.08,level,.241],.008,.008,'brass','#b58e59');
+    }
+  }
+  if (mirror) {
+    const frame=model.part(new T.TorusGeometry(.295,.016,10,64),'brass','#b58e59',[0,1.10,-.177]);
+    const glass=model.part(new T.CircleGeometry(.292,64),'ceramic','#c0ced0',[0,1.10,-.176]);
+    glass.material.side=T.DoubleSide;
+    glass.material.roughness=.09;
+    frame.scale.x=glass.scale.x=1.16;
+  }
+}
+
+function bentwoodChair(model: Workshop) {
+  const { rail, curve, color, panel }=model;
+  panel([0,.409,0],[.465,.05,.446],.023,'wood',color);
+  panel([0,.449,.012],[.45,.068,.413],.033,'cloth','#ded3bc');
+  for(const side of [-1,1]) {
+    rail([side*.212,0,.205],[side*.18,.406,.155],.014,.024,'wood',color);
+    curve([[side*.22,0,-.225],[side*.19,.39,-.153],[side*.214,.665,-.194],[side*.23,.78,-.175]],.021,'wood',color);
+    rail([side*.19,.28,-.16],[side*.19,.28,.169],.011,.011,'wood',color);
+    curve([[0,.428,-.182],[0,.582,-.22],[side*.052,.711,-.236],[side*.172,.8,-.207]],.016,'wood',color);
+  }
+  curve([[-.235,.78,-.156],[-.15,.82,-.215],[0,.835,-.234],[.15,.82,-.215],[.235,.78,-.156]],.026,'wood',color);
+}
+
+function trestleTable(model: Workshop, width: number) {
+  const { panel, rail, color }=model;
+  panel([0,.735,0],[width,.05,1],.019,'wood',color);
+  panel([0,.694,0],[width-.125,.04,.88],.013,'wood',color);
+  for(const side of [-1,1]) {
+    const across=side*(width/2-.25);
+    for(const end of [-1,1]) rail([across+side*.09,0,end*.411],[across,.70,end*.226],.034,.056,'wood',color);
+    panel([across,.33,0],[.066,.081,.642],.012,'wood',color);
+  }
+  panel([0,.33,0],[width-.42,.069,.054],.011,'wood',color);
+}
+
+function bench(model: Workshop) {
+  const { panel, rail, color }=model;
+  panel([0,.295,0],[1.27,.068,.408],.016,'wood','#8c6649');
+  for (const side of [-1,1]) for(const end of [-1,1]) {
+    rail([side*.62,0,end*.196],[side*.56,.29,end*.155],.018,.034,'wood','#815a40');
+  }
+  for (let index=-5;index<=5;index++) {
+    panel([index*.121,.38,0],[.12,.145,.45],.055,'cloth',color);
+  }
+}
+
 type Builder = (m: Workshop) => void;
 const builders: Record<string, Builder> = {
+  'wardrobe-3door-01': model => cabinet(model,3,true),
+  'kitchen-pantry-01': model => cabinet(model,2,true),
+  'credenza-mcm-01': model => cabinet(model,4,false),
+  'sideboard-01': model => cabinet(model,3,false),
+  'dresser-01': model => drawers(model,true),
+  'nightstand-01': model => drawers(model,false),
+  'bench-end-01': bench,
+  'dining-chair-01': bentwoodChair,
+  'dining-table-01': model => trestleTable(model,2.2),
+  'dining-table-small-01': model => trestleTable(model,1.5),
   'sofa-3seat-01': m => sofa(m,false), 'sofa-lshape-01': m => sofa(m,true),
   'armchair-01': m => loungeChair(m,false), 'spindle-lounge-chair': m => loungeChair(m,true),
   'paper-lantern-floor-lamp': lantern, 'round-coffee-table-01': pedestalTable,

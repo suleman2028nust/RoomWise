@@ -30,6 +30,8 @@ const sample: RoomProject = {
 
 test('detailed meshes fit their saved catalogue dimensions', () => {
   const models = ['spindle-lounge-chair','paper-lantern-floor-lamp','magnolia-floor-vase','sofa-3seat-01',
+    'wardrobe-3door-01','kitchen-pantry-01','sideboard-01','credenza-mcm-01','dresser-01','nightstand-01',
+    'dining-table-01','dining-table-small-01','dining-chair-01','bench-end-01',
     'sofa-lshape-01','armchair-01','round-coffee-table-01','plant-monstera-01','plant-fiddle-01','floor-lamp-01','table-lamp-01'];
   for (const id of models) {
     const template = FURNITURE_CATALOG.find(entry => entry.id === id)!;

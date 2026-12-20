@@ -4,6 +4,7 @@ import React, { useRef, useState, useEffect } from 'react';
 import dynamic from 'next/dynamic';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useRoomStore } from '@/store/roomStore';
+import { clampPositionToRoom } from '@/lib/roomGeometry';
 import { FURNITURE_CATALOG } from '@/data/furnitureCatalog';
 import { formatLength, formatArea } from '@/lib/units';
 import { FurnitureInstance, OpeningType, WallOrientation } from '@/types/roomwise';
@@ -34,37 +35,6 @@ function shadeHex(hex: string, factor = 1, alpha = 1): string {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
-/** Clamp an item's center (x, z) inside the room using its rotated bounding box. */
-function clampPositionToRoom(
-  x: number,
-  z: number,
-  width: number,
-  depth: number,
-  rotationY: number,
-  roomWidth: number,
-  roomLength: number,
-): { x: number; z: number } {
-  const hw = width / 2;
-  const hd = depth / 2;
-  const cosR = Math.cos(rotationY);
-  const sinR = Math.sin(rotationY);
-  const effHalfW = Math.abs(hw * cosR) + Math.abs(hd * sinR);
-  const effHalfD = Math.abs(hw * sinR) + Math.abs(hd * cosR);
-
-  const clampedX =
-    effHalfW * 2 >= roomWidth
-      ? roomWidth / 2
-      : Math.max(effHalfW, Math.min(roomWidth - effHalfW, x));
-  const clampedZ =
-    effHalfD * 2 >= roomLength
-      ? roomLength / 2
-      : Math.max(effHalfD, Math.min(roomLength - effHalfD, z));
-
-  return {
-    x: Number(clampedX.toFixed(2)),
-    z: Number(clampedZ.toFixed(2)),
-  };
-}
 
 interface RoomViewportProps {
   className?: string;

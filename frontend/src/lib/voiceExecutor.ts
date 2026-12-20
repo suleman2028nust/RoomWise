@@ -1,4 +1,5 @@
 import { useRoomStore } from '@/store/roomStore';
+import { clampPositionToRoom } from '@/lib/roomGeometry';
 import { useAuthStore } from '@/store/authStore';
 import { getRoomPreset } from '@/data/roomPresets';
 import {
@@ -433,6 +434,10 @@ export function executeVoiceCommandAction(spoken: string, ctx: VoiceExecutorCont
     }
 
     case 'ROTATE_SELECTED': {
+      if (state.isPreviewing) {
+        ctx.showNotice(false, 'Apply or discard the preview before editing furniture.');
+        break;
+      }
       const sel = state.furniture.find((f) => f.id === state.selectedFurnitureId);
       if (!sel) {
         ctx.showNotice(false, 'Select a furniture item first, then say "Rotate"');
@@ -441,8 +446,14 @@ export function executeVoiceCommandAction(spoken: string, ctx: VoiceExecutorCont
       const deg = cmd.degrees ?? 45;
       const rad = (deg * Math.PI) / 180;
       const nextRot = (sel.rotationY + rad + Math.PI * 2) % (Math.PI * 2);
-      state.updateFurniture(sel.id, { rotationY: nextRot });
-      ctx.showNotice(true, `Rotated ${sel.name} ${deg}°`);
+      const position = clampPositionToRoom(sel.position.x, sel.position.z, sel.dimensions.width,
+        sel.dimensions.depth, nextRot, state.room.width, state.room.length);
+      state.updateFurniture(sel.id, {
+        rotationY: nextRot,
+        ...(!sel.supportId && sel.catalogItemId !== 'wall-print' ? { position } : {}),
+        ...(cmd.color ? { color: cmd.color.hex } : {}),
+      });
+      ctx.showNotice(true, `Rotated ${sel.name} ${deg}°${cmd.color ? ' and painted it ' + cmd.color.name : ''}`);
       break;
     }
 
