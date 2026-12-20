@@ -6,7 +6,7 @@ const app = createApp();
 const server = app.listen(config.port, () => {
   console.log(`\n🛋  RoomWise AI backend running on http://localhost:${config.port}`);
   console.log(`   Health: http://localhost:${config.port}/api/health`);
-  console.log(`   Model:  ${config.groqModel}`);
+  console.log(`   Model:  ${config.aiProvider === 'groq' ? config.groqModel : 'RoomWise local planner'}`);
   console.log(`   Origin: ${config.frontendOrigin}\n`);
 });
 

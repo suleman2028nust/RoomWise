@@ -13,6 +13,7 @@ const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
 
 export interface GenerateDesignPayload {
   localPlanner?: boolean;
+  variation?: number;
   room: {
     width: number;
     length: number;
@@ -121,6 +122,19 @@ export async function fileToImagePayload(
   });
 }
 
+// Keep the sequence across new projects and reloads without storing photos.
+function nextVariation(roomType: string) {
+  try {
+    const key = 'roomwise_variation_' + roomType.trim().toLowerCase();
+    const previous = Number(localStorage.getItem(key));
+    const index = Number.isInteger(previous) && previous >= 0 ? previous % 20 : 0;
+    localStorage.setItem(key, String((index + 1) % 20));
+    return index;
+  } catch {
+    return undefined; // The server also rotates layouts for stateless clients.
+  }
+}
+
 /** Call POST /api/design/generate */
 export async function generateAIDesign(
   room: RoomDimensions,
@@ -182,6 +196,7 @@ export async function generateAIDesign(
       price: f.price,
     })),
     designMode,
+    variation: designMode === 'replace' ? nextVariation(preferences.roomType) : undefined,
     localPlanner: images.length === 0,
     images: images.slice(0, 4),
   };

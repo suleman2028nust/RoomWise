@@ -196,7 +196,7 @@ function matchWallOrientation(text: string): WallOrientation | undefined {
   return undefined;
 }
 
-export function matchRoomCategory(text: string): string | null {
+function matchRoomCategory(text: string): string | null {
   const lower = text.toLowerCase();
   for (const cat of ROOM_CATEGORIES) {
     const catLower = cat.toLowerCase();

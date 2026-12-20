@@ -6,7 +6,8 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { FURNITURE_CATALOG } from '@/data/furnitureCatalog';
 import { detailedFurniture } from './furnitureModels';
-import type { FurnitureInstance, RoomDimensions, RoomOpening } from '@/types/roomwise';
+import type { FurnitureInstance, RoomDimensions, RoomOpening, WallOrientation } from '@/types/roomwise';
+import { pickOpeningTarget, type WallTarget } from '@/lib/roomGeometry';
 
 interface SceneProps {
   room: RoomDimensions; items: FurnitureInstance[]; openings: RoomOpening[]; zoom: number;
@@ -14,6 +15,7 @@ interface SceneProps {
   select: (id: string | null) => void;
   move: (id: string, change: Partial<FurnitureInstance>) => void;
   beginMove: () => void;
+  placeOpening?: (target: WallTarget) => void;
 }
 
 function grain() {
@@ -197,7 +199,7 @@ export default function RoomScene(props: SceneProps) {
         slab(right-left-.004,.02,depth-.004,(right+left)/2,-.01,(i+.5)*depth,'#'+tint.getHexString(),tile?null:wood);
       }
     }
-    const walls = new Map<string,T.Mesh[]>();
+    const walls = new Map<WallOrientation,T.Mesh[]>();
     for(const wall of ['north','south','east','west'] as const){
       const horizontal = wall==='north'||wall==='south';
       const length=horizontal?room.width:room.length;
@@ -268,7 +270,12 @@ export default function RoomScene(props: SceneProps) {
     const ray=new T.Raycaster();const floor=new T.Plane(new T.Vector3(0,1,0),0);
     const aim=(e:PointerEvent)=>{const r=el.getBoundingClientRect();ray.setFromCamera(new T.Vector2((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2),camera);};
     let drag:{ group:T.Group; item:FurnitureInstance; offset:T.Vector3; pointer:number; moved:boolean }|undefined;
+    let placement: { pointer: number; x: number; y: number } | undefined;
     const down=(e:PointerEvent)=>{
+      if (latest.current.placeOpening) {
+        placement = e.button === 0 && e.isPrimary ? { pointer:e.pointerId, x:e.clientX, y:e.clientY } : undefined;
+        return;
+      }
       if(e.button!==0 || drag)return;aim(e);
       const hit=ray.intersectObjects(groups,true)[0];if(!hit)return;
       let obj=hit.object;while(obj.parent && !obj.userData.id)obj=obj.parent;
@@ -279,6 +286,7 @@ export default function RoomScene(props: SceneProps) {
       drag={group,item,offset:group.position.clone().sub(point),pointer:e.pointerId,moved:false};
     };
     const move=(e:PointerEvent)=>{
+      if (placement && Math.hypot(e.clientX-placement.x,e.clientY-placement.y) > 4) placement = undefined;
       if(!drag||e.pointerId!==drag.pointer)return;aim(e);const point=ray.ray.intersectPlane(floor,new T.Vector3());if(!point)return;
       const {item,group}=drag;point.add(drag.offset);
       const c=Math.abs(Math.cos(item.rotationY)),s=Math.abs(Math.sin(item.rotationY));
@@ -288,7 +296,18 @@ export default function RoomScene(props: SceneProps) {
       group.position.z=T.MathUtils.clamp(snap(point.z),hd,Math.max(hd,room.length-hd));
       drag.moved=true;draw();
     };
-    const up=(e:PointerEvent)=>{if(!drag||e.pointerId!==drag.pointer)return;const {item,group,moved}=drag;drag=undefined;controls.enabled=true;
+    const up=(e:PointerEvent)=>{
+      if (placement?.pointer === e.pointerId) {
+        const click = Math.hypot(e.clientX-placement.x,e.clientY-placement.y) <= 4;
+        placement = undefined;
+        if (click && e.type === 'pointerup' && latest.current.placeOpening) {
+          aim(e);
+          const target = pickOpeningTarget(ray, walls, room);
+          if (target) latest.current.placeOpening(target);
+        }
+        return;
+      }
+      if(!drag||e.pointerId!==drag.pointer)return;const {item,group,moved}=drag;drag=undefined;controls.enabled=true;
       if(e.type==='pointerup' && moved){latest.current.beginMove();latest.current.move(item.id,{position:{x:group.position.x,z:group.position.z}});}
       else {group.position.set(item.position.x,item.elevation??0,item.position.z);draw();}
     };
@@ -298,6 +317,7 @@ export default function RoomScene(props: SceneProps) {
       scene.traverse(obj=>{if(obj instanceof T.Mesh||obj instanceof T.LineSegments){obj.geometry.dispose();obj.material.dispose();}});
       wood.dispose();cloth.dispose();renderer.dispose();renderer.forceContextLoss();canvas.remove();};
   },[room,items,openings,zoom]);
-  return <div ref={host} aria-label="Interactive 3D room" className="absolute inset-0 touch-none" />;
+  return <div ref={host} aria-label="Interactive 3D room" className="absolute inset-0 touch-none"
+    style={{cursor: props.placeOpening ? 'crosshair' : 'grab'}} />;
 }
 

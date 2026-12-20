@@ -41,8 +41,8 @@ export function createApp() {
     }),
   );
 
-  // ── Body parsing (limit: 20 MB to accommodate base64 images) ────────────────
-  app.use(express.json({ limit: '20mb' }));
+  // Four 5 MiB references grow to 26.7 MiB after base64 encoding.
+  app.use(express.json({ limit: '28mb' }));
 
   // Handle JSON parsing errors cleanly
   app.use((err: unknown, _req: express.Request, res: express.Response, next: express.NextFunction) => {

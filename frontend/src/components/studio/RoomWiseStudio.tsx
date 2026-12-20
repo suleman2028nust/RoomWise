@@ -6,7 +6,6 @@ import { usePathname, useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useRoomStore } from '@/store/roomStore';
 import RoomViewport from './RoomViewport';
-import RoomSketch, { type SketchInput } from './RoomSketch';
 import AIDesignerPanel from './AIDesignerPanel';
 import { FURNITURE_CATALOG } from '@/data/furnitureCatalog';
 import { ROOM_CATEGORIES, getRoomPreset } from '@/data/roomPresets';
@@ -33,7 +32,6 @@ import {
   Search,
   Mic,
   MicOff,
-  PencilRuler,
 } from 'lucide-react';
 
 export default function RoomWiseStudio() {
@@ -96,13 +94,7 @@ export default function RoomWiseStudio() {
     }, 3500);
   };
 
-  const [sketching, setSketching] = useState(false);
-  const sketchInput = React.useRef<SketchInput>(null);
   function runCommand(spoken: string) {
-    if (sketchInput.current && !/^(stop listening|turn off (voice|mic)|disable voice|mic off|stop voice)$/i.test(spoken)) {
-      sketchInput.current.submit(spoken);
-      return;
-    }
     executeVoiceCommandAction(spoken, {
       pathname, navigate: path => router.push(path), showNotice: showVoiceNotice,
       stopListening: () => studioVoice.stopListening(), setActiveTab,
@@ -144,7 +136,6 @@ export default function RoomWiseStudio() {
   }, []);
 
   if (!isStudioOpen) {
-    if (sketching) setSketching(false);
     if (showVoiceHelp) setShowVoiceHelp(false);
     return null;
   }
@@ -226,8 +217,8 @@ export default function RoomWiseStudio() {
       className="fixed inset-0 z-50 flex flex-col bg-[#F4F1EA] text-[#161513] select-none overflow-hidden"
     >
       {/* Studio Header Bar */}
-      <header className="h-16 px-4 sm:px-6 border-b border-[#161513]/10 bg-[#F4F1EA]/90 backdrop-blur-md flex items-center justify-between shrink-0">
-        <div inert={sketching} className="flex items-center gap-3">
+      <header className="relative z-40 h-16 px-4 sm:px-6 border-b border-[#161513]/10 bg-[#F4F1EA] flex items-center justify-between shrink-0">
+        <div className="flex items-center gap-3">
           <span className="font-display font-medium text-2xl tracking-tight leading-none text-[#161513]">
             RoomWise
           </span>
@@ -267,6 +258,7 @@ export default function RoomWiseStudio() {
               onClick={() => setIsProjectMenuOpen((prev) => !prev)}
               className="p-1 rounded-full hover:bg-black/5 text-[#4A453D] hover:text-[#161513] cursor-pointer transition-colors flex items-center gap-1 text-[11px] font-medium"
               title="Switch or create interiors"
+              aria-expanded={isProjectMenuOpen}
             >
               <ChevronDown className="w-3.5 h-3.5" />
               <span className="hidden xl:inline text-[11px] text-[#4A453D]">
@@ -280,7 +272,7 @@ export default function RoomWiseStudio() {
                   className="fixed inset-0 z-40"
                   onClick={() => setIsProjectMenuOpen(false)}
                 />
-                <div className="absolute left-0 top-full mt-2 w-72 bg-[#F4F1EA] border border-[#161513]/15 rounded-2xl shadow-2xl z-50 overflow-hidden">
+                <div className="fixed left-3 top-16 sm:absolute sm:left-0 sm:top-full mt-2 w-72 max-w-[calc(100vw-1.5rem)] max-h-[calc(100dvh-5rem)] flex flex-col bg-[#F4F1EA] border border-[#161513]/15 rounded-2xl shadow-2xl z-50 overflow-hidden">
                   <div className="px-3.5 py-2.5 border-b border-[#161513]/10 flex items-center justify-between bg-[#EFECE3]">
                     <span className="text-[11px] font-semibold uppercase tracking-wider text-[#596034] flex items-center gap-1.5">
                       <FolderOpen className="w-3.5 h-3.5" />
@@ -300,7 +292,7 @@ export default function RoomWiseStudio() {
                     </button>
                   </div>
 
-                  <div className="max-h-60 overflow-y-auto divide-y divide-[#161513]/5">
+                  <div className="min-h-0 max-h-60 overflow-y-auto divide-y divide-[#161513]/5">
                     {projects.map((p) => {
                       const isActive = p.id === activeProjectId;
                       return (
@@ -370,14 +362,14 @@ export default function RoomWiseStudio() {
         </div>
 
         {/* Center: Quick Room Summary */}
-        {!sketching && <div className="hidden md:flex items-center gap-2 text-xs text-[#4A453D] font-mono bg-[#161513]/5 px-3 py-1.5 rounded-full border border-[#161513]/10">
+        <div className="hidden md:flex items-center gap-2 text-xs text-[#4A453D] font-mono bg-[#161513]/5 px-3 py-1.5 rounded-full border border-[#161513]/10">
           <span>
             {formatLength(room.width, settings.units)} × {formatLength(room.length, settings.units)} ×{' '}
             {formatLength(room.height, settings.units)}
           </span>
           <span>·</span>
           <span>{formatArea(room.width * room.length, settings.units)}</span>
-        </div>}
+        </div>
 
         {/* Right Actions: Voice Command, New Interior, Save, Reset & Exit */}
         <div className="flex items-center gap-2.5">
@@ -447,7 +439,6 @@ export default function RoomWiseStudio() {
                   <li><span className="text-[#DEC8A8] font-mono">“Move left / right / up / down”</span></li>
                   <li><span className="text-[#DEC8A8] font-mono">“Rotate / Center / Delete / Duplicate it”</span></li>
                   <li>Select furniture, then say <span className="text-[#DEC8A8]">“Make this dark brown and rotate it 90 degrees”</span></li>
-                  <li>In Sketch room, draw a rectangle and say <span className="text-[#DEC8A8]">“Bedroom, 12 by 14 feet”</span>. Mark a wall and say <span className="text-[#DEC8A8]">“Add a window here”</span>.</li>
                   <li><span className="text-[#DEC8A8] font-mono">“Change wall color to sage green”</span></li>
                   <li><span className="text-[#DEC8A8] font-mono">“Change theme”</span> / <span className="text-[#DEC8A8] font-mono">“Apply Japandi”</span></li>
                   <li><span className="text-[#DEC8A8] font-mono">“Switch to 2D / 3D”</span> / <span className="text-[#DEC8A8] font-mono">“Save project”</span></li>
@@ -466,7 +457,6 @@ export default function RoomWiseStudio() {
             )}
           </div>
 
-          {!sketching && <>
           <button
             type="button"
             onClick={() => {
@@ -506,7 +496,6 @@ export default function RoomWiseStudio() {
           >
             Reset
           </button>
-          </>}
 
           <button
             type="button"
@@ -546,17 +535,12 @@ export default function RoomWiseStudio() {
         )}
 
         {/* Left: Interactive 2D & 3D Room Viewport with Drag & Drop */}
-        {sketching && <RoomSketch ref={sketchInput} close={()=>setSketching(false)}/>}
-        <main inert={sketching} className="isolate relative min-h-[42vh] lg:min-h-0 flex-1 p-2 sm:p-5 overflow-hidden flex flex-col">
+        <main className="isolate relative min-h-[42vh] lg:min-h-0 flex-1 p-2 sm:p-5 overflow-hidden flex flex-col">
           <RoomViewport className="w-full h-full" />
-          {!isPreviewing && <button type="button" onClick={()=>{setVoiceFeedback(null);setSketching(true);}}
-            className="absolute bottom-5 right-5 sm:bottom-9 sm:right-9 z-10 flex gap-2 items-center rounded-full border border-stone-300 bg-white px-3 py-2 shadow-sm text-xs font-semibold cursor-pointer">
-            <PencilRuler size={15}/>Sketch room
-          </button>}
         </main>
 
         {/* Right: Sidebar Panel */}
-        <aside inert={sketching} className="max-h-[49vh] lg:max-h-none w-full lg:w-[440px] xl:w-[480px] border-t lg:border-t-0 lg:border-l border-[#161513]/10 bg-[#EFECE3] flex flex-col shrink-0 overflow-hidden shadow-2xl">
+        <aside className="max-h-[49vh] lg:max-h-none w-full lg:w-[440px] xl:w-[480px] border-t lg:border-t-0 lg:border-l border-[#161513]/10 bg-[#EFECE3] flex flex-col shrink-0 overflow-hidden shadow-2xl">
           {/* Navigation Tabs */}
           <div className="flex border-b border-[#161513]/10 bg-[#F4F1EA] px-4 pt-2 gap-1 shrink-0">
             <button
@@ -605,7 +589,7 @@ export default function RoomWiseStudio() {
           {/* Tab Content Container */}
           <div className="flex-1 p-5 overflow-y-auto">
             {/* Tab 1: AI Designer */}
-            {activeTab === 'ai' && <AIDesignerPanel />}
+            {activeTab === 'ai' && <AIDesignerPanel key={activeProjectId} />}
 
             {/* Tab 2: Furniture Catalog */}
             {activeTab === 'catalog' && (

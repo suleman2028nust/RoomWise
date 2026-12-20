@@ -101,6 +101,7 @@ const PlacedFurnitureSchema = z.object({
 
 export const GenerateDesignRequestSchema = z.object({
   localPlanner: z.boolean().optional(),
+  variation: z.number().int().min(0).max(1_000_000).optional(),
   room: RoomSchema,
   preferences: PreferencesSchema,
   catalogue: z.array(CatalogueItemSchema).min(1),

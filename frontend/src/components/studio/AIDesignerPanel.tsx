@@ -69,7 +69,10 @@ export default function AIDesignerPanel() {
 
   const [aiMode, setAiMode] = useState<'generate' | 'suggest'>('generate');
   const [chosenMode, setDesignMode] = useState<'enhance' | 'replace' | null>(null);
-  const designMode = chosenMode ?? (furniture.length || /\b(?:add|include|place|put|insert)\s/i.test(preferences.brief) ? 'enhance' : 'replace');
+  const isEdit = /\b(?:add|include|place|put|insert)\s/i.test(preferences.brief)
+    || (furniture.length > 0 && /\b(?:keep|preserve|move|remove|delete|rotate|recolor)\s/i.test(preferences.brief));
+  const designMode = chosenMode ?? (isEdit ? 'enhance' : 'replace');
+  const [readingPhotos, setReadingPhotos] = useState(false);
   const [question, setQuestion] = useState('');
   const [imageError, setImageError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -179,18 +182,22 @@ export default function AIDesignerPanel() {
     const files = e.target.files;
     if (!files || files.length === 0) return;
 
+    const projectId = useRoomStore.getState().activeProjectId;
+    setReadingPhotos(true);
     for (let i = 0; i < files.length; i++) {
-      if (referenceImages.length >= 4) {
+      if (useRoomStore.getState().referenceImages.length >= 4) {
         setImageError('You can upload up to 4 reference images.');
         break;
       }
       try {
         const payload = await fileToImagePayload(files[i]!, purpose);
+        if (useRoomStore.getState().activeProjectId !== projectId) return;
         addReferenceImage(payload);
       } catch (err) {
         setImageError(err instanceof Error ? err.message : 'Error uploading image');
       }
     }
+    setReadingPhotos(false);
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
@@ -303,7 +310,26 @@ export default function AIDesignerPanel() {
             </div>
 
             <p className="text-sm">Existing {furniture.reduce((sum,f) => sum + (f.price ?? 0),0).toLocaleString()} · Additions {proposedDesign.furniture.filter(f => !furniture.some(old => old.id === f.id)).reduce((sum,f) => sum + (f.price ?? 0),0).toLocaleString()} · Proposed total {proposedDesign.furniture.reduce((sum,f) => sum + (f.price ?? 0),0).toLocaleString()} {preferences.currency}</p>
-            {layoutOptions.length === 1 && designMode === 'replace' && generationMeta?.model.includes('Deterministic') && <p className="text-xs text-white/70">One arrangement met the tested constraints.</p>}
+            {referenceImages.length > 0 && generationMeta && (
+              <div className="space-y-2">
+                <p role="status" className="text-xs leading-relaxed text-white/85">
+                  Reference photos used · {generationMeta.imagesUsed} of {referenceImages.length}
+                  {generationMeta.imagesUsed < referenceImages.length && ' Check unreadable photos and try a smaller JPEG or PNG.'}
+                </p>
+                {generationMeta.imagesUsed > 0 && (
+                  <details className="rounded-lg bg-white/10 p-2 text-xs">
+                    <summary className="cursor-pointer">Compare with uploaded photos</summary>
+                    {referenceImages.map((img,index) => (
+                      <div key={index} className="relative h-48 mt-2">
+                        <Image fill unoptimized src={`data:${img.mimeType};base64,${img.data}`}
+                          alt={`Uploaded room photo ${index+1}`} className="object-contain" />
+                      </div>
+                    ))}
+                  </details>
+                )}
+              </div>
+            )}
+            {layoutOptions.length === 1 && designMode === 'replace' && generationMeta?.model.includes('Deterministic') && validationReport?.passed && <p className="text-xs text-white/70">One arrangement met the tested constraints.</p>}
             {layoutOptions.length > 1 && <label className="block text-sm">Layout alternative
               <select className="ml-2 rounded bg-white p-1 text-black" value={layoutOptions.indexOf(proposedDesign)} onChange={e => useRoomStore.setState({ proposedDesign: layoutOptions[Number(e.target.value)] })}>
                 {layoutOptions.map((_,i) => <option key={i} value={i}>Arrangement {i + 1}</option>)}
@@ -598,8 +624,13 @@ export default function AIDesignerPanel() {
               <label className="text-[11px] font-semibold tracking-wider uppercase text-[#596034]">
                 Reference Photos ({referenceImages.length}/4)
               </label>
-              <span className="text-[10px] text-[#4A453D]">Optional · uses configured vision provider</span>
+              <span className="text-[10px] text-[#4A453D]">Up to 5 MB each</span>
             </div>
+            <p className="text-xs text-[#4A453D] mb-2">
+              {designMode === 'enhance'
+                ? 'Photo colors guide new items only. Choose “Design the whole room” for a new layout and finishes.'
+                : 'Use a clear photo of this room type. The first photo guides furniture and placement. Extra photos guide the palette.'}
+            </p>
 
             {referenceImages.length > 0 && (
               <div className="flex items-center gap-2 mb-2 flex-wrap">
@@ -616,6 +647,8 @@ export default function AIDesignerPanel() {
                     <button
                       type="button"
                       onClick={() => removeReferenceImage(idx)}
+                      disabled={isGenerating}
+                      aria-label={`Remove reference ${idx + 1}`}
                       className="absolute inset-0 bg-black/60 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
                     >
                       <X className="w-4 h-4" />
@@ -628,10 +661,11 @@ export default function AIDesignerPanel() {
             {referenceImages.length < 4 && (
               <label className="border border-dashed border-[#161513]/25 hover:border-[#B5744C] rounded-xl p-3 flex items-center justify-center gap-2 text-xs text-[#4A453D] hover:text-[#161513] transition-colors cursor-pointer bg-white/40 hover:bg-white/80">
                 <Upload className="w-4 h-4 text-[#B5744C]" />
-                <span>Upload room photo or style moodboard</span>
+                <span>{referenceImages.length ? 'Add palette reference' : 'Upload room photo'}</span>
                 <input
                   ref={fileInputRef}
                   type="file"
+                  disabled={readingPhotos || isGenerating}
                   accept="image/png,image/jpeg,image/webp"
                   multiple
                   onChange={(e) => handleFileUpload(e, 'room-photo')}
@@ -658,7 +692,7 @@ export default function AIDesignerPanel() {
           <button
             type="button"
             onClick={() => requestAIDesign(designMode)}
-            disabled={isGenerating}
+            disabled={isGenerating || readingPhotos}
             className={`w-full py-4 px-6 rounded-full font-sans font-medium text-sm transition-all duration-300 flex items-center justify-center gap-2 shadow-lg cursor-pointer ${
               isGenerating
                 ? 'bg-[#161513]/80 text-[#F4F1EA] cursor-wait'

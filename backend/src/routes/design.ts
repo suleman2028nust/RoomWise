@@ -8,10 +8,9 @@
 
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import { ZodError } from 'zod';
-import { config } from '../config.js';
 import { GenerateDesignRequestSchema, SuggestDesignRequestSchema } from '../schemas.js';
 import { generateDesign, suggestDesignImprovements } from '../services/groq.js';
-import { generateFallbackDesign, generateFallbackSuggestions } from '../services/fallback.js';
+import { generateFallbackSuggestions } from '../services/fallback.js';
 import { resolveEffectiveMode } from '../services/designStandards.js';
 import { validateGeometry } from '../geometry.js';
 import type {
@@ -43,19 +42,7 @@ designRouter.post('/generate', async (req: Request, res: Response, next: NextFun
     }
 
     // ── 3. Call AI service (Groq -> deterministic fallback) ──────────────────
-    let aiResult;
-    if (!parsed.localPlanner && config.aiProvider === 'groq') {
-      try {
-        aiResult = await generateDesign(parsed);
-      } catch (err) {
-        console.warn('[design/generate] Groq failed, falling back to deterministic engine:', err);
-        aiResult = generateFallbackDesign(parsed);
-      }
-    } else {
-      aiResult = generateFallbackDesign(parsed);
-    }
-
-    const { design, imagesUsed, model } = aiResult;
+    const { design, imagesUsed, model, alternatives } = await generateDesign(parsed);
 
     // ── 4. Trim to maxFurnitureItems ─────────────────────────────────────────
     const max = parsed.preferences.maxFurnitureItems;
@@ -126,17 +113,7 @@ designRouter.post('/generate', async (req: Request, res: Response, next: NextFun
       },
     };
 
-    if (parsed.localPlanner && validation.passed && resolveEffectiveMode(parsed) === 'replace') {
-      const signature = (items: FurnitureInstance[]) => JSON.stringify(items.map(f => [f.catalogItemId, f.position, f.rotationY]));
-      const seen = new Set([signature(design.furniture)]);
-      const alternatives = [];
-      for (let order = 1; order < 4; order++) {
-        const candidate = generateFallbackDesign(parsed, order).design;
-        const key = signature(candidate.furniture);
-        if (!candidate.furniture.length || seen.has(key) || validateGeometry(candidate.furniture, parsed.room).issues.length) continue;
-        seen.add(key);
-        alternatives.push(candidate);
-      }
+    if (alternatives && validation.passed) {
       return void res.status(200).json({ ...result, alternatives });
     }
     res.status(200).json(result);

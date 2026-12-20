@@ -62,6 +62,7 @@ export interface RoomState {
   generationMeta: { model: string; generatedAt: string; imagesUsed: number } | null;
   isPreviewing: boolean;
   previousFurniture: FurnitureInstance[] | null;
+  previousFinishes: { room: RoomDimensions; palette: PaletteSwatch[] } | null;
 
   // AI Suggestions / Room Review State
   isSuggesting: boolean;
@@ -103,7 +104,6 @@ export interface RoomState {
   // Project Management Actions
   createProject: (params: {
     name: string;
-    openings?: RoomOpening[];
     roomType: string;
     width: number;
     length: number;
@@ -372,6 +372,14 @@ function saveActiveToStorage(id: string): void {
   safeStorageSet(uid !== 'guest' ? activeKey(uid) : ACTIVE_PROJECT_STORAGE_KEY, id);
 }
 
+function resetDesignState() {
+  return {
+    referenceImages: [], isGenerating: false, generationError: null,
+    proposedDesign: null, layoutOptions: [], validationReport: null, generationMeta: null,
+    isPreviewing: false, previousFurniture: null, previousFinishes: null,
+  };
+}
+
 export const useRoomStore = create<RoomState>((set, get) => ({
   isStudioOpen: false,
   hasInitialized: false,
@@ -394,7 +402,6 @@ export const useRoomStore = create<RoomState>((set, get) => ({
     currency: 'USD',
     maxFurnitureItems: 8,
   },
-  referenceImages: [],
   activePalette: DEFAULT_PALETTE,
 
   projects: DEFAULT_PROJECTS,
@@ -420,14 +427,7 @@ export const useRoomStore = create<RoomState>((set, get) => ({
     },
   ],
 
-  isGenerating: false,
-  generationError: null,
-  proposedDesign: null,
-  layoutOptions: [],
-  validationReport: null,
-  generationMeta: null,
-  isPreviewing: false,
-  previousFurniture: null,
+  ...resetDesignState(),
 
   isSuggesting: false,
   suggestionError: null,
@@ -800,6 +800,7 @@ export const useRoomStore = create<RoomState>((set, get) => ({
   },
 
   requestAIDesign: async (designMode = 'auto') => {
+    if (get().isGenerating) return;
     const { room, openings, preferences, referenceImages, furniture, activeProjectId, activeProjectName } = get();
 
     set({
@@ -819,6 +820,7 @@ export const useRoomStore = create<RoomState>((set, get) => ({
         designMode,
       );
 
+      if (get().referenceImages !== referenceImages) return;
       set({
         isGenerating: false,
         proposedDesign: response.design,
@@ -837,6 +839,7 @@ export const useRoomStore = create<RoomState>((set, get) => ({
         projectName: activeProjectName,
       });
     } catch (err) {
+      if (get().referenceImages !== referenceImages) return;
       console.error('[RoomWise] AI Generation failed:', err);
       const message = err instanceof Error ? err.message : 'Unknown generation error occurred.';
       set({
@@ -912,6 +915,7 @@ export const useRoomStore = create<RoomState>((set, get) => ({
         ...state,
         room: updatedRoom,
         previousFurniture: [...state.furniture],
+        previousFinishes: { room: state.room, palette: state.activePalette },
         furniture: updatedFurniture,
         activePalette: updatedPalette,
         isPreviewing: false,
@@ -940,13 +944,22 @@ export const useRoomStore = create<RoomState>((set, get) => ({
   },
 
   undoApplyDesign: () => {
-    const { previousFurniture } = get();
+    const { previousFurniture, previousFinishes } = get();
     if (!previousFurniture) return;
 
     set((state) => {
       const newState = {
         ...state,
         furniture: previousFurniture,
+        room: previousFinishes ? {
+          ...state.room,
+          wallColors: previousFinishes.room.wallColors,
+          floorColor: previousFinishes.room.floorColor,
+          floorMaterial: previousFinishes.room.floorMaterial,
+          wallTexture: previousFinishes.room.wallTexture,
+        } : state.room,
+        activePalette: previousFinishes?.palette ?? state.activePalette,
+        previousFinishes: null,
         previousFurniture: null,
         selectedFurnitureId: null,
       };
@@ -982,16 +995,13 @@ export const useRoomStore = create<RoomState>((set, get) => ({
       furniture: INITIAL_FURNITURE,
       selectedFurnitureId: null,
       activePalette: DEFAULT_PALETTE,
-      proposedDesign: null,
-      validationReport: null,
-      isPreviewing: false,
-      generationError: null,
+      ...resetDesignState(),
     });
     get().saveCurrentProject();
   },
 
   // ── Project Management Actions ─────────────────────────────────────────────
-  createProject: ({ name, roomType, width, length, height, style, budget, currency, openings }) => {
+  createProject: ({ name, roomType, width, length, height, style, budget, currency }) => {
     const id = `project-${Date.now()}`;
     const newRoom: RoomDimensions = { width, length, height };
     const newProject: RoomProject = {
@@ -1001,7 +1011,7 @@ export const useRoomStore = create<RoomState>((set, get) => ({
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       room: newRoom,
-      openings: openings ?? [
+      openings: [
         { id: `op-${Date.now()}-1`, type: 'door', wall: 'south', offsetFromCorner: 0.6, width: 0.9 },
         { id: `op-${Date.now()}-2`, type: 'window', wall: 'north', offsetFromCorner: Number((width * 0.3).toFixed(1)), width: 1.6 },
       ],
@@ -1035,11 +1045,7 @@ export const useRoomStore = create<RoomState>((set, get) => ({
         preferences: newProject.preferences,
         activePalette: newProject.activePalette,
         selectedFurnitureId: null,
-        proposedDesign: null,
-        validationReport: null,
-        isPreviewing: false,
-        previousFurniture: null,
-        generationError: null,
+        ...resetDesignState(),
       };
     });
 
@@ -1072,11 +1078,7 @@ export const useRoomStore = create<RoomState>((set, get) => ({
       preferences: proj.preferences,
       activePalette: proj.activePalette,
       selectedFurnitureId: null,
-      proposedDesign: null,
-      validationReport: null,
-      isPreviewing: false,
-      previousFurniture: null,
-      generationError: null,
+      ...resetDesignState(),
     });
 
     saveActiveToStorage(proj.id);
@@ -1167,7 +1169,7 @@ export const useRoomStore = create<RoomState>((set, get) => ({
       activeProjectId: id,
       activeProjectName: name,
       selectedFurnitureId: null,
-      previousFurniture: null,
+      ...resetDesignState(),
     });
     saveProjectsToStorage(updatedProjects);
     saveActiveToStorage(id);
@@ -1242,6 +1244,7 @@ export const useRoomStore = create<RoomState>((set, get) => ({
           furniture: next.furniture,
           preferences: next.preferences,
           activePalette: next.activePalette,
+          ...resetDesignState(),
         };
       }
       return { projects: updated };
@@ -1368,9 +1371,7 @@ export const useRoomStore = create<RoomState>((set, get) => ({
       selectedFurnitureId: null,
       settings: DEFAULT_SETTINGS,
       activityHistory: [],
-      proposedDesign: null,
-      validationReport: null,
-      isPreviewing: false,
+      ...resetDesignState(),
     });
   },
 

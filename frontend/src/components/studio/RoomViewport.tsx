@@ -4,7 +4,7 @@ import React, { useRef, useState, useEffect } from 'react';
 import dynamic from 'next/dynamic';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useRoomStore } from '@/store/roomStore';
-import { clampPositionToRoom } from '@/lib/roomGeometry';
+import { clampPositionToRoom, nearestWall, type WallTarget } from '@/lib/roomGeometry';
 import { FURNITURE_CATALOG } from '@/data/furnitureCatalog';
 import { formatLength, formatArea } from '@/lib/units';
 import { FurnitureInstance, OpeningType, WallOrientation } from '@/types/roomwise';
@@ -232,6 +232,11 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
 
   const previewRoomColors =
     isPreviewing && proposedDesign && !compareWithOriginal ? proposedDesign.roomColors : undefined;
+  const sceneRoom = React.useMemo(() => previewRoomColors ? {
+    ...room,
+    floorColor: previewRoomColors.floor ?? room.floorColor,
+    wallColors: previewRoomColors.walls ?? room.wallColors,
+  } : room, [room, previewRoomColors]);
 
   const activeFloorMaterial = previewRoomColors?.floorMaterial || room.floorMaterial || 'solid';
   const activeWallTexture = previewRoomColors?.wallTexture || room.wallTexture || 'solid';
@@ -586,6 +591,7 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
     openingElements.push(
       <g
         key={`opening-${op.id}`}
+        pointerEvents={placingOpening ? 'none' : undefined}
         className={isPreviewing ? 'cursor-default' : 'cursor-grab active:cursor-grabbing'}
         onClick={(e) => {
           e.stopPropagation();
@@ -930,26 +936,23 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
     const roomX = Math.max(0, Math.min(room.width, cx + room.width / 2));
     const roomZ = Math.max(0, Math.min(room.length, cz + room.length / 2));
 
-    const distances: Array<{ wall: WallOrientation; dist: number; along: number; len: number }> = [
-      { wall: 'south', dist: Math.abs(roomZ), along: roomX, len: room.width },
-      { wall: 'north', dist: Math.abs(room.length - roomZ), along: roomX, len: room.width },
-      { wall: 'west', dist: Math.abs(roomX), along: roomZ, len: room.length },
-      { wall: 'east', dist: Math.abs(room.width - roomX), along: roomZ, len: room.length },
-    ];
-    distances.sort((a, b) => a.dist - b.dist);
-    const nearest = distances[0];
+    placeOpening(nearestWall(room, roomX, roomZ));
+  };
 
+  const placeOpening = ({wall, along}: WallTarget) => {
+    if (!placingOpening) return;
+    const wallLength = wall === 'north' || wall === 'south' ? room.width : room.length;
     const openingWidth = placingOpening === 'door' ? 0.9 : 1.4;
-    const maxOffset = Math.max(0.1, nearest.len - openingWidth - 0.1);
+    const maxOffset = Math.max(0.1, wallLength - openingWidth - 0.1);
     const offset = Number(
-      Math.max(0.1, Math.min(maxOffset, nearest.along - openingWidth / 2)).toFixed(2),
+      Math.max(0.1, Math.min(maxOffset, along - openingWidth / 2)).toFixed(2),
     );
 
     addOpening({
       type: placingOpening,
-      wall: nearest.wall,
+      wall,
       offsetFromCorner: offset,
-      width: Math.min(openingWidth, nearest.len - 0.2),
+      width: Math.min(openingWidth, wallLength - 0.2),
     });
     setPlacingOpening(null);
   };
@@ -1137,10 +1140,12 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
 
           const isSel = item.id === selectedFurnitureId;
           const center = projectPoint(item.position.x, 0, item.position.z);
+          const supportsItem = displayedFurniture.some(child => child.supportId === item.id);
 
           return (
             <g
               key={`hit-${item.id}`}
+              pointerEvents={placingOpening ? 'none' : undefined}
               onClick={(e) => {
                 e.stopPropagation();
                 selectFurniture(item.id);
@@ -1223,12 +1228,15 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
               {se === 1 && (
                 <text
                   x={center[0]}
-                  y={center[1] + 4}
+                  y={center[1] + (item.supportId ? -4 : supportsItem ? 12 : 4)}
                   textAnchor="middle"
                   fontFamily="var(--font-sans, sans-serif)"
                   fontSize={11}
                   fontWeight={600}
                   fill="#161513"
+                  paintOrder="stroke"
+                  stroke="#F4F1EA"
+                  strokeWidth={2.5}
                   className="pointer-events-none select-none opacity-85"
                 >
                   {item.name}
@@ -1262,7 +1270,8 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
           </g>
         )}
       </svg>
-      {activeView === '3d' && !placingOpening && <RoomScene room={previewRoomColors ? { ...room, floorColor: previewRoomColors.floor ?? room.floorColor, wallColors: previewRoomColors.walls ?? room.wallColors } : room}
+      {activeView === '3d' && <RoomScene room={sceneRoom}
+        placeOpening={placingOpening ? placeOpening : undefined}
         items={displayedFurniture} openings={openings} preview={isPreviewing} zoom={zoom} snap={settings.gridSnapping}
         selected={selectedFurnitureId} select={selectFurniture} move={updateFurniture}
         beginMove={() => { const id = useRoomStore.getState().selectedFurnitureId; if (id) rememberItem(id); }} />}

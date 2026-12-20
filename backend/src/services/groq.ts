@@ -24,7 +24,7 @@ import type {
   PaletteSwatch,
   RecommendedAddition,
 } from '../types.js';
-import { generateFallbackDesign, generateFallbackSuggestions } from './fallback.js';
+import { generateLocalDesign, generateFallbackSuggestions } from './fallback.js';
 import { validateGeometry, type OpeningDef } from '../geometry.js';
 import {
   buildDesignSystemInstruction,
@@ -503,6 +503,7 @@ export function parseGroqResponse(
 
 export interface GroqCallResult {
   design: Design;
+  alternatives?: Design[];
   imagesUsed: number;
   model: string;
 }
@@ -510,10 +511,7 @@ export interface GroqCallResult {
 export async function generateDesign(req: GenerateDesignRequest): Promise<GroqCallResult> {
   const model = req.images.length ? config.groqVisionModel : config.groqModel;
 
-  if (config.aiProvider !== 'groq') {
-    console.log('[GroqService] No GROQ_API_KEY configured; utilizing RoomWise deterministic layout engine');
-    return generateFallbackDesign(req);
-  }
+  if (req.localPlanner || config.aiProvider !== 'groq') return generateLocalDesign(req);
 
   const client = new OpenAI({
     apiKey: config.groqApiKey,
@@ -591,7 +589,7 @@ export async function generateDesign(req: GenerateDesignRequest): Promise<GroqCa
 
     const total = design.furniture.reduce((sum, item) => sum + (item.price ?? 0), 0);
     if (req.preferences.budget !== undefined && total > req.preferences.budget) {
-      const fallback = generateFallbackDesign(req);
+      const fallback = await generateLocalDesign(req);
       fallback.design.designNotes.push('Used the budget-constrained layout because the provider proposal exceeded the budget.');
       return fallback;
     }
@@ -609,7 +607,7 @@ export async function generateDesign(req: GenerateDesignRequest): Promise<GroqCa
     };
   } catch (err) {
     console.warn('[GroqService] AI inference failed, executing deterministic fallback:', err instanceof Error ? err.message : err);
-    const fallbackResult = generateFallbackDesign(req);
+    const fallbackResult = await generateLocalDesign(req);
     fallbackResult.design.designNotes.push(
       `Note: Generated with RoomWise deterministic engine (${err instanceof Error ? err.message : 'AI unavailable'}).`,
     );

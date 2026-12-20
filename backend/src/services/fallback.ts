@@ -24,7 +24,9 @@ import type {
 } from '../types.js';
 import { lookupItem, requestedItems } from '../catalogLookup.js';
 import { resolveEffectiveMode } from './designStandards.js';
-import { satOverlap, type OpeningDef } from '../geometry.js';
+import { satOverlap, validateGeometry, type OpeningDef } from '../geometry.js';
+import { readReferences, type Reference } from './reference.js';
+import { placeReference } from './referenceLayout.js';
 
 type Wall = 'north' | 'south' | 'east' | 'west';
 
@@ -139,6 +141,7 @@ function canSafelyPlace(
   }
 
   for (const existing of placedItems) {
+    if (candidate.supportId === existing.id && (candidate.elevation ?? 0) >= existing.dimensions.height) continue;
     if (isRug || isRugItem(existing.catalogItemId, existing.category)) continue;
     if (satOverlap(cRect, toORect(existing))) return false;
   }
@@ -239,7 +242,30 @@ function placeAgainstWallPos(
   return { x: roomWidth - d / 2 - gap, z, rotationY };
 }
 
-export function generateFallbackDesign(req: GenerateDesignRequest, wallOrder = 0): {
+let nextVariation = 0;
+
+export async function generateLocalDesign(req: GenerateDesignRequest) {
+  const replace = resolveEffectiveMode(req) === 'replace';
+  const reference = await readReferences(req.images, replace);
+  const start = req.variation ?? (replace ? nextVariation++ : 0);
+  const primary = generateFallbackDesign(req, start, reference);
+  if (!replace) return primary;
+  const signature = (design: Design) => JSON.stringify(design.furniture.map(f =>
+    [f.catalogItemId, f.position.x, f.position.z, f.rotationY].join(':')).sort());
+  const seen = new Set([signature(primary.design)]);
+  const alternatives: Design[] = [];
+  for (let i = 1; i < 4; i++) {
+    // Offer other walls without showing the next Regenerate result early.
+    const candidate = generateFallbackDesign(req, start + 20 - i, reference).design;
+    const key = signature(candidate);
+    if (!candidate.furniture.length || seen.has(key) || validateGeometry(candidate.furniture, req.room).issues.length) continue;
+    seen.add(key);
+    alternatives.push(candidate);
+  }
+  return { ...primary, alternatives };
+}
+
+export function generateFallbackDesign(req: GenerateDesignRequest, variation = 0, reference?: Reference): {
   design: Design;
   imagesUsed: number;
   model: string;
@@ -253,18 +279,36 @@ export function generateFallbackDesign(req: GenerateDesignRequest, wallOrder = 0
   const windowRects = getWindowClearanceRects(openings, room.width, room.length);
   const rankedWalls = rankWalls(openings, room.width, room.length);
 
+  const enhancing = resolveEffectiveMode(req) === 'enhance';
+  const order = enhancing ? 0 : variation % rankedWalls.length;
+  rankedWalls.push(...rankedWalls.splice(0, order));
   const windowWalls = new Set(openings.filter(o => o.type === 'window').map(o => o.wall));
   if (/window/i.test(preferences.brief)) rankedWalls.sort((a,b) => Number(windowWalls.has(b)) - Number(windowWalls.has(a)));
   if (/solid wall/i.test(preferences.brief)) rankedWalls.sort((a,b) => Number(windowWalls.has(a)) - Number(windowWalls.has(b)));
-  rankedWalls.push(...rankedWalls.splice(0, wallOrder % rankedWalls.length));
-  const enhancing = resolveEffectiveMode(req) === 'enhance';
+  // Stagger furniture combinations and wall rotation so a wall can host
+  // several different schemes. A broad foreground favors larger anchors.
+  const scheme = (variation + (reference && !reference.broad ? 1 : 0)) % 5;
+  const compact = scheme === 1 || scheme === 3;
+  const focus = reference?.focus ?? [.5, .38, .57, .62, .45][scheme];
+  const anchorFractions = [focus, .5, .35, .65];
+  const palette = reference ? [
+    {name: 'Walls', hex: reference.wall}, {name: 'Upholstery', hex: reference.fabric},
+    {name: 'Floor', hex: reference.floor}, {name: 'Accent', hex: reference.accent},
+  ] : resolvePalettes(preferences.style);
+  function finish(item: CatalogueItem) {
+    if (/^(plant|bath-|kitchen-(fridge|stove)|mirror)/.test(item.id)) return item.defaultColor;
+    if (item.category === 'bed' || item.id.startsWith('sofa')) return reference?.fabric ?? palette[scheme % 3].hex;
+    if (item.category === 'seating' || item.category === 'decor') return reference?.accent ?? palette[(scheme + 3) % 4].hex;
+    if (reference) return item.category === 'lighting' ? reference.accent : reference.floor;
+    return item.defaultColor;
+  }
   const furniture: FurnitureInstance[] = enhancing ? req.currentFurniture.map(item => {
     const template = catalogue.find(entry => entry.id === item.catalogItemId);
     return { ...item, modelPath: template?.modelPath, isResizable: template?.isResizable ?? false, price: item.price ?? template?.price };
   }) : [];
   let remainingBudget = (preferences.budget ?? Infinity) - furniture.reduce((sum, item) => sum + (item.price ?? 0), 0);
 
-  const requestedIds = new Set<string>();
+  const reservedIds = new Set<string>();
   function tryAdd(
     item: CatalogueItem | undefined,
     x: number,
@@ -272,8 +316,9 @@ export function generateFallbackDesign(req: GenerateDesignRequest, wallOrder = 0
     rotationY: number,
     labelSuffix = '',
     customColor?: string,
+    support?: FurnitureInstance,
   ): FurnitureInstance | null {
-    if (!item || requestedIds.has(item.id) || furniture.length >= maxItems) return null;
+    if (!item || reservedIds.has(item.id) || furniture.length >= maxItems) return null;
 
     if ((item.price ?? 0) > remainingBudget) return null;
 
@@ -282,11 +327,12 @@ export function generateFallbackDesign(req: GenerateDesignRequest, wallOrder = 0
       catalogItemId: item.id,
       name: labelSuffix ? `${item.name} (${labelSuffix})` : item.name,
       category: item.category,
-      position: { x: Number(x.toFixed(2)), z: Number(z.toFixed(2)) },
+      position: support ? {...support.position} : { x: Number(x.toFixed(2)), z: Number(z.toFixed(2)) },
+      ...(support && {supportId: support.id, elevation: support.dimensions.height}),
       rotationY: Number(rotationY.toFixed(4)),
       dimensions: { ...item.dimensions },
       modelPath: item.modelPath,
-      color: customColor ?? item.defaultColor ?? '#D6CFC4',
+      color: customColor ?? finish(item) ?? '#D6CFC4',
       price: item.price,
       isResizable: item.isResizable ?? false,
     };
@@ -328,23 +374,24 @@ export function generateFallbackDesign(req: GenerateDesignRequest, wallOrder = 0
   const bookshelf = byId('bookshelf-tall-01') ?? catalogue.find((c) => c.id.includes('bookshelf'));
   const desk = byId('desk-study-01') ?? catalogue.find((c) => c.id.includes('desk'));
   const deskChair = byId('chair-desk-01') ?? catalogue.find((c) => c.id.includes('chair-desk'));
-  const armchair = byId('armchair-01') ?? catalogue.find((c) => c.id.includes('armchair'));
+  const armchair = byId(['armchair-01','spindle-lounge-chair','chaise-lounge-01','ottoman-01','spindle-lounge-chair'][scheme])
+    ?? byId('armchair-01') ?? catalogue.find((c) => c.id.includes('armchair'));
   const bench = byId('bench-end-01') ?? catalogue.find((c) => c.id.includes('bench'));
   const sofa3 = byId('sofa-3seat-01') ?? catalogue.find((c) => c.id.includes('sofa'));
   const sofaL = byId('sofa-lshape-01');
-  const coffeeTable = byId('coffee-table-01') ?? catalogue.find((c) => c.id.includes('coffee-table'));
+  const coffeeTable = (compact ? byId('round-coffee-table-01') : undefined) ?? byId('coffee-table-01') ?? catalogue.find((c) => c.id.includes('coffee-table'));
   const tvConsole = byId('tv-console-01') ?? catalogue.find((c) => c.id.includes('tv-console'));
   const sideTable = byId('side-table-01');
   const diningTable6 = byId('dining-table-01') ?? catalogue.find((c) => c.id.includes('dining-table'));
   const diningTable4 = byId('dining-table-small-01') ?? diningTable6;
   const diningChair = byId('dining-chair-01') ?? catalogue.find((c) => c.id.includes('dining-chair'));
-  const sideboard = byId('sideboard-01') ?? dresser;
-  const floorLamp = byId('floor-lamp-01') ?? catalogue.find((c) => c.category === 'lighting');
-  const arcLamp = byId('arc-lamp-01') ?? floorLamp;
-  const livingRug = byId('rug-living-01') ?? byId('rug-rect-01') ?? catalogue.find((c) => c.id.includes('rug'));
+  const sideboard = (compact ? byId('credenza-mcm-01') : undefined) ?? byId('sideboard-01') ?? dresser;
+  const floorLamp = byId(['floor-lamp-01','paper-lantern-floor-lamp','lamp-tripod-01','arc-lamp-01','lamp-tripod-01'][scheme])
+    ?? byId('floor-lamp-01') ?? catalogue.find((c) => c.category === 'lighting');
+  const livingRug = (compact ? byId('rug-rect-01') : undefined) ?? byId('rug-living-01') ?? byId('rug-rect-01') ?? catalogue.find((c) => c.id.includes('rug'));
   const rectRug = byId('rug-rect-01') ?? livingRug;
   const runnerRug = byId('rug-runner-01') ?? rectRug;
-  const plant = byId('plant-fiddle-01') ?? byId('plant-monstera-01') ?? catalogue.find((c) => c.id.includes('plant'));
+  const plant = (compact ? byId('plant-monstera-01') : undefined) ?? byId('plant-fiddle-01') ?? catalogue.find((c) => c.id.includes('plant'));
   const singleBed = byId('bed-single-01') ?? queenBed;
   const kitchenCounter = byId('kitchen-counter-01');
   const kitchenStove = byId('kitchen-stove-01');
@@ -375,7 +422,7 @@ export function generateFallbackDesign(req: GenerateDesignRequest, wallOrder = 0
       const table = furniture.find(f => f.category === 'table' && !furniture.some(other => other.supportId === f.id));
       if (table && furniture.length < maxItems && (item.price ?? 0) <= remainingBudget) {
         furniture.push({ id: uuidv4(), catalogItemId: item.id, category: item.category, name: item.name, dimensions: item.dimensions,
-          position: { ...table.position }, rotationY: 0, supportId: table.id, elevation: table.dimensions.height, price: item.price, isResizable: false });
+          position: { ...table.position }, rotationY: 0, supportId: table.id, elevation: table.dimensions.height, price: item.price, color: finish(item), isResizable: false });
         remainingBudget -= item.price ?? 0;
         placed++;
       }
@@ -387,18 +434,39 @@ export function generateFallbackDesign(req: GenerateDesignRequest, wallOrder = 0
   }
   for (const request of requests) {
     const item = lookupItem(request.name, roomType, catalogue);
-    if (item) requestedIds.add(item.id);
+    if (item) reservedIds.add(item.id);
   }
-  if (enhancing) {
+  const firstMatch = furniture.length;
+  const regions = reference?.regions;
+  const match = !enhancing && regions && placeReference(req, regions,
+    rankedWalls.map(wallBackRotation),
+    (piece,x,z,angle,color,support) => tryAdd(piece,x,z,angle,'',
+      reference && reference.count > 1 && (piece.id.startsWith('rug-') || piece.category === 'lighting')
+        ? reference.accent : color,support),notes);
+  if (match && regions) {
+    summary = match;
+    palette[0].hex = regions.find(r => r.kind === 'wall')?.color ?? palette[0].hex;
+    palette[1].hex = furniture[firstMatch].color ?? palette[1].hex;
+    palette[2].hex = regions.find(r => r.kind === 'floor')?.color ?? palette[2].hex;
+  } else if (enhancing) {
     summary = notes.join(' ') || 'Enter an addition such as “add two chairs” to edit this layout.';
   } else if (roomType.includes('living') || roomType.includes('lounge') || roomType.includes('family')) {
-    summary = `An inviting ${preferences.style} living room anchored around a clear conversation zone and unobstructed door circulation.`;
-    notes.push('Sofa and TV console face each other with balanced viewing distance and central coffee table.');
-    notes.push('All door swing zones maintain at least 0.9m of clear walking space.');
+    const screenFree = /\b(?:no|without) (?:a |the )?(?:tv|television)\b|screen[- ]free/i.test(preferences.brief);
+    const wantsScreen = !screenFree && /\b(?:tv|television|cinema|movie)\b/i.test(preferences.brief);
+    const reading = !wantsScreen && (/\b(?:reading|library)\b/i.test(preferences.brief) || scheme === 2);
+    const conversation = !wantsScreen && !reading && (screenFree || scheme === 1 || scheme === 4);
+    if (reading || conversation) reservedIds.add('tv-console-01');
+    summary = reading ? 'A living room with a reading area, book storage and soft lighting.'
+      : conversation ? 'A conversation area with seating grouped around a coffee table.'
+      : 'A media lounge arranged around the sofa and TV.';
 
-    const chosenSofa = room.width >= 5.0 && room.length >= 5.0 && sofaL ? sofaL : sofa3;
-    const anchorResult = tryAddOnBestWall(chosenSofa ?? armchair, rankedWalls, [0.5, 0.4, 0.6], 0.08);
+    const chosenSofa = !compact && !conversation && room.width >= 5 && room.length >= 5 && sofaL ? sofaL : sofa3;
+    const floating = scheme === 4 && Math.min(room.width,room.length) >= 5;
+    const anchorResult = tryAddOnBestWall(chosenSofa, rankedWalls, anchorFractions, floating ? 1.05 : .08)
+      ?? tryAddOnBestWall(sofa3, rankedWalls, anchorFractions, .08)
+      ?? tryAddOnBestWall(armchair, rankedWalls, anchorFractions, .08);
 
+    let guestSeats = 0;
     if (anchorResult) {
       const { item: sofaPlaced, wall: sofaWall } = anchorResult;
       const oppositeWall: Record<Wall, Wall> = { north: 'south', south: 'north', east: 'west', west: 'east' };
@@ -420,14 +488,34 @@ export function generateFallbackDesign(req: GenerateDesignRequest, wallOrder = 0
         tryAdd(livingRug, sofaPlaced.position.x + fx * 1.1, sofaPlaced.position.z + fz * 1.1, rugRot);
       }
 
-      // TV Console on opposite wall facing sofa
-      if (tvConsole) {
-        tryAddOnBestWall(tvConsole, [tvWall, ...rankedWalls.filter((w) => w !== sofaWall)], [0.5, 0.35, 0.65], 0.06);
+      const otherWalls = [tvWall, ...rankedWalls.filter(w => w !== sofaWall && w !== tvWall)];
+      if (conversation && armchair && coffeeTable) {
+        const angle = sofaPlaced.rotationY;
+        const dist = (sofaPlaced.dimensions.depth + armchair.dimensions.depth)/2 + coffeeTable.dimensions.depth + .9;
+        for (const side of [-1, 1]) {
+          const offset = side * (armchair.dimensions.width/2 + .15);
+          const x = sofaPlaced.position.x - Math.sin(angle)*dist + Math.cos(angle)*offset;
+          const z = sofaPlaced.position.z + Math.cos(angle)*dist + Math.sin(angle)*offset;
+          if (tryAdd(armchair, x, z, angle + Math.PI - side * .14)) guestSeats++;
+        }
+      } else if (reading) {
+        const shelf = tryAddOnBestWall(bookshelf, otherWalls, [.26,.74,.5]);
+        if (shelf) {
+          reservedIds.add(shelf.item.catalogItemId);
+          const corner = [shelf.wall, ...otherWalls.filter(w => w !== shelf.wall)];
+          const chair = byId('chaise-lounge-01') ?? armchair;
+          if (tryAddOnBestWall(chair, corner, [.62,.38], .32)) guestSeats++;
+          const light = tryAddOnBestWall(floorLamp, corner, [.45,.82,.18], .16);
+          if (light) reservedIds.add(light.item.catalogItemId);
+        }
+      } else if (tvConsole) {
+        tryAddOnBestWall(tvConsole, otherWalls, anchorFractions, .06);
       }
+      notes.push(sofaPlaced.name + ' along the ' + sofaWall + ' side of the room.');
     }
 
     // Accent armchair angled toward center
-    if (armchair) {
+    if (armchair && !guestSeats) {
       const cx = room.width / 2;
       const cz = room.length / 2;
       const candidates = [
@@ -442,16 +530,17 @@ export function generateFallbackDesign(req: GenerateDesignRequest, wallOrder = 0
     }
 
     // Side table, lamp, bookshelf, plant
-    if (sideTable) {
+    if (scheme === 2 || scheme === 4) tryAddOnBestWall(plant, rankedWalls, [.82,.18], .1);
+    if (sideTable && scheme !== 3) {
       tryAddOnBestWall(sideTable, rankedWalls, [0.2, 0.8], 0.08);
     }
-    if (arcLamp) {
-      tryAddOnBestWall(arcLamp, rankedWalls, [0.15, 0.85], 0.12);
+    if (floorLamp) {
+      tryAddOnBestWall(floorLamp, rankedWalls, [0.15, 0.85], 0.12);
     }
-    if (bookshelf) {
+    if (bookshelf && scheme !== 1) {
       tryAddOnBestWall(bookshelf, rankedWalls, [0.82, 0.18, 0.5], 0.06);
     }
-    if (plant) {
+    if (plant && scheme !== 2 && scheme !== 4) {
       tryAddOnBestWall(plant, rankedWalls, [0.12, 0.88, 0.22], 0.1);
     }
   } else if (roomType.includes('dining')) {
@@ -459,12 +548,12 @@ export function generateFallbackDesign(req: GenerateDesignRequest, wallOrder = 0
     notes.push('Dining table centered in the clearest floor zone with chairs facing inward.');
     notes.push('Sideboard positioned along a clean perimeter wall for serving convenience.');
 
-    const table = room.width >= 4.8 && room.length >= 4.8 ? diningTable6 : diningTable4;
+    const table = !compact && room.width >= 4.8 && room.length >= 4.8 ? diningTable6 : diningTable4;
+    const rotateTable = Math.abs(room.length - room.width) <= .8 ? order % 2 === 1 : room.length > room.width;
+    const tx = room.width * (.5 + (focus - .5) * .45);
+    const tz = room.length / 2;
     if (table) {
-      const rotateTable = room.length > room.width + 0.8;
       const tRot = rotateTable ? Math.PI / 2 : 0;
-      const tx = room.width / 2;
-      const tz = room.length / 2;
       const placedTable = tryAdd(table, tx, tz, tRot);
 
       if (placedTable && diningChair) {
@@ -487,7 +576,7 @@ export function generateFallbackDesign(req: GenerateDesignRequest, wallOrder = 0
     }
 
     if (livingRug) {
-      tryAdd(livingRug, room.width / 2, room.length / 2, room.length > room.width + 0.8 ? Math.PI / 2 : 0);
+      tryAdd(livingRug, tx, tz, rotateTable ? Math.PI / 2 : 0);
     }
     if (sideboard) {
       tryAddOnBestWall(sideboard, rankedWalls, [0.5, 0.3, 0.7], 0.06);
@@ -498,22 +587,24 @@ export function generateFallbackDesign(req: GenerateDesignRequest, wallOrder = 0
   } else if (roomType.includes('office') || roomType.includes('study') || roomType.includes('work')) {
     summary = `A focused ${preferences.style} workspace designed for ergonomics, natural light, and clutter-free circulation.`;
     notes.push('Writing desk placed against an unobstructed wall with chair facing directly into the desk.');
-    notes.push('Bookshelf and reading corner positioned clear of door swing.');
-
-    const deskRes = tryAddOnBestWall(desk, rankedWalls, [0.5, 0.35, 0.65], 0.08);
-    if (deskRes && deskChair) {
-      const d = deskRes.item;
-      const fx = -Math.sin(d.rotationY);
-      const fz = Math.cos(d.rotationY);
-      const dist = d.dimensions.depth / 2 + deskChair.dimensions.depth / 2 + 0.14;
-      // Chair faces TOWARD desk (opposite of desk's outward normal)
-      const chairRot = (d.rotationY + Math.PI) % (Math.PI * 2);
-      tryAdd(deskChair, d.position.x + fx * dist, d.position.z + fz * dist, chairRot);
+    function workstation(walls: Wall[]) {
+      const placed = tryAddOnBestWall(desk, walls, anchorFractions, .08);
+      if (placed && deskChair) {
+        const d = placed.item;
+        const dist = d.dimensions.depth / 2 + deskChair.dimensions.depth / 2 + .14;
+        tryAdd(deskChair, d.position.x - Math.sin(d.rotationY) * dist,
+          d.position.z + Math.cos(d.rotationY) * dist, (d.rotationY + Math.PI) % (2 * Math.PI));
+      }
+      return placed;
     }
-
-    if (bookshelf) {
-      tryAddOnBestWall(bookshelf, rankedWalls.filter((w) => w !== deskRes?.wall), [0.5, 0.3, 0.7], 0.06);
+    const deskRes = workstation(rankedWalls);
+    const secondaryWalls = rankedWalls.filter(w => w !== deskRes?.wall);
+    if (scheme === 2 && deskRes && furniture.length + 2 <= maxItems && desk && deskChair
+      && remainingBudget >= (desk.price ?? 0) + (deskChair.price ?? 0)
+      && workstation(secondaryWalls)) {
+      notes.push('A second desk provides space for shared work.');
     }
+    tryAddOnBestWall(scheme === 3 ? sideboard ?? bookshelf : bookshelf, secondaryWalls);
     if (rectRug) {
       tryAdd(rectRug, room.width / 2, room.length / 2, 0);
     }
@@ -530,11 +621,12 @@ export function generateFallbackDesign(req: GenerateDesignRequest, wallOrder = 0
   } else if (roomType.includes('kitchen')) {
     summary = `A functional ${preferences.style} kitchen organized around an ergonomic work triangle and generous prep clearances.`;
     notes.push('Counter, range oven, and refrigerator sit flush against perimeter walls with clear work aisles.');
-    if (kitchenCounter) tryAddOnBestWall(kitchenCounter, rankedWalls, [0.45, 0.55], 0.05);
+    if (kitchenCounter) tryAddOnBestWall(kitchenCounter, rankedWalls, anchorFractions, 0.05);
     if (kitchenStove) tryAddOnBestWall(kitchenStove, rankedWalls, [0.78, 0.22], 0.05);
     if (kitchenFridge) tryAddOnBestWall(kitchenFridge, rankedWalls, [0.18, 0.82], 0.05);
     if (kitchenPantry) tryAddOnBestWall(kitchenPantry, rankedWalls, [0.5, 0.25, 0.75], 0.05);
-    if (kitchenIsland && room.width >= 4.2 && room.length >= 4.0) {
+    if (compact) tryAddOnBestWall(byId('bar-cart-01'), rankedWalls);
+    if (!compact && kitchenIsland && room.width >= 4.2 && room.length >= 4.0) {
       const islandRes = tryAdd(kitchenIsland, room.width / 2, room.length / 2, 0);
       if (islandRes && barStool) {
         const iy = islandRes.position.z + kitchenIsland.dimensions.depth / 2 + barStool.dimensions.depth / 2 + 0.1;
@@ -549,7 +641,7 @@ export function generateFallbackDesign(req: GenerateDesignRequest, wallOrder = 0
     if (bathShower) tryAddOnBestWall(bathShower, rankedWalls, [0.2, 0.8], 0.05);
     if (bathVanity) tryAddOnBestWall(bathVanity, rankedWalls, [0.55, 0.45], 0.05);
     if (bathToilet) tryAddOnBestWall(bathToilet, rankedWalls, [0.85, 0.15], 0.05);
-    if (bathTub && room.width >= 3.5 && room.length >= 3.5) {
+    if (!compact && bathTub && room.width >= 3.5 && room.length >= 3.5) {
       tryAddOnBestWall(bathTub, rankedWalls, [0.5, 0.3, 0.7], 0.08);
     }
     if (bathLinen) tryAddOnBestWall(bathLinen, rankedWalls, [0.15, 0.85], 0.05);
@@ -557,7 +649,7 @@ export function generateFallbackDesign(req: GenerateDesignRequest, wallOrder = 0
   } else if (roomType.includes('kid')) {
     summary = `A playful yet organized ${preferences.style} kids room balancing sleep, study, and open play floor space.`;
     notes.push('Single bed anchored against a solid wall; study desk positioned for clear chair pull-back.');
-    const bedRes = tryAddOnBestWall(singleBed, rankedWalls, [0.28, 0.72, 0.5], 0.06);
+    const bedRes = tryAddOnBestWall(singleBed, rankedWalls, [reference?.focus ?? (compact ? .72 : .28), .28, .72, .5], 0.06);
     if (bedRes && nightstand) {
       const b = bedRes.item;
       const rx = Math.cos(b.rotationY);
@@ -581,7 +673,7 @@ export function generateFallbackDesign(req: GenerateDesignRequest, wallOrder = 0
   } else if (roomType.includes('entry') || roomType.includes('foyer')) {
     summary = `A welcoming ${preferences.style} entryway with a clear sightline and anchored console focal point.`;
     notes.push('Console table and floor mirror sit clear of the main door swing.');
-    if (entryConsole) tryAddOnBestWall(entryConsole, rankedWalls, [0.5, 0.35, 0.65], 0.06);
+    if (entryConsole) tryAddOnBestWall(entryConsole, rankedWalls, anchorFractions, 0.06);
     if (floorMirror) tryAddOnBestWall(floorMirror, rankedWalls, [0.22, 0.78], 0.06);
     if (bench) tryAddOnBestWall(bench, rankedWalls, [0.75, 0.25], 0.06);
     if (runnerRug) tryAdd(runnerRug, room.width / 2, room.length / 2, 0);
@@ -592,8 +684,10 @@ export function generateFallbackDesign(req: GenerateDesignRequest, wallOrder = 0
     notes.push('Bed headboard is anchored flush against the cleanest perimeter wall away from doors.');
     notes.push('Nightstands flank both sides of the bed with 0.9m door clearance preserved.');
 
-    const chosenBed = room.width >= 5.2 && room.length >= 5.2 && kingBed ? kingBed : queenBed;
-    const bedRes = tryAddOnBestWall(chosenBed, rankedWalls, [0.5, 0.42, 0.58], 0.06);
+    const chosenBed = !compact && room.width >= 5.2 && room.length >= 5.2 && kingBed ? kingBed : queenBed;
+    const bedRes = tryAddOnBestWall(chosenBed, rankedWalls, anchorFractions, .06)
+      ?? tryAddOnBestWall(queenBed, rankedWalls, anchorFractions, .06)
+      ?? tryAddOnBestWall(singleBed, rankedWalls, anchorFractions, .06);
 
     if (bedRes) {
       const b = bedRes.item;
@@ -622,7 +716,7 @@ export function generateFallbackDesign(req: GenerateDesignRequest, wallOrder = 0
       }
 
       // End-of-bed bench
-      if (bench) {
+      if (bench && !compact && scheme !== 2) {
         const fx = -Math.sin(b.rotationY);
         const fz = Math.cos(b.rotationY);
         const dist = b.dimensions.depth / 2 + bench.dimensions.depth / 2 + 0.18;
@@ -634,9 +728,8 @@ export function generateFallbackDesign(req: GenerateDesignRequest, wallOrder = 0
       if (wardrobe) {
         tryAddOnBestWall(wardrobe, otherWalls, [0.5, 0.35, 0.65], 0.06);
       }
-      if (dresser) {
-        tryAddOnBestWall(dresser, otherWalls, [0.5, 0.72, 0.28], 0.06);
-      }
+      if (compact || scheme === 2) tryAddOnBestWall(armchair, otherWalls, [.22, .78], .2);
+      tryAddOnBestWall(compact ? bookshelf : dresser, otherWalls, [0.5, 0.72, 0.28], 0.06);
     }
 
     if (floorLamp) {
@@ -648,22 +741,21 @@ export function generateFallbackDesign(req: GenerateDesignRequest, wallOrder = 0
   }
 
   // Fill up to maxItems with collision-free accent/functional pieces when user asks for more
-  if (!enhancing && furniture.length < maxItems) {
+  if (!enhancing && !match && furniture.length < maxItems) {
     const fillerPool = [
-      armchair,
-      sideTable,
-      floorLamp,
-      plant,
+      ...(compact ? [plant, floorLamp, sideTable, armchair] : [armchair, sideTable, floorLamp, plant]),
       floorMirror,
       bookshelf,
       bench,
-      ...catalogue.filter((c) => ['lighting', 'decor', 'seating', 'storage', 'table'].includes(c.category)),
+      ...catalogue.filter((c) => ['lighting', 'decor', 'seating', 'storage', 'table'].includes(c.category)
+        && !/^(ceramic-vase|table-lamp|curtain-|rug-)/.test(c.id)),
     ].filter((item, idx, arr): item is CatalogueItem => Boolean(item) && arr.indexOf(item) === idx);
 
     const wallPositions = [0.12, 0.22, 0.34, 0.48, 0.62, 0.76, 0.88];
     for (let pass = 0; pass < 3 && furniture.length < maxItems; pass++) {
       for (const candidate of fillerPool) {
         if (furniture.length >= maxItems) break;
+        if (pass === 0 && furniture.some(f => f.catalogItemId === candidate.id)) continue;
         tryAddOnBestWall(candidate, rankedWalls, wallPositions, 0.1 + pass * 0.25);
       }
     }
@@ -675,16 +767,29 @@ export function generateFallbackDesign(req: GenerateDesignRequest, wallOrder = 0
     }
   }
 
+  if (reference && !match) {
+    notes.unshift(enhancing
+      ? 'Matched the reference palette to new pieces only. Choose “Design the whole room” to change finishes and placement.'
+      : reference.regions
+        ? 'No matching main piece could be placed for this room type. Used photo colors and a suggested layout.'
+        : 'Used photo colors only. Local furniture recognition is unavailable or no room photo was provided.');
+    if (!enhancing) summary = 'Color match only. ' + summary;
+  }
+  if (req.images.length > (reference?.count ?? 0)) notes.push('Some photos could not be read. Try a smaller JPEG, PNG or WebP.');
   return {
     design: {
       styleName: preferences.style || 'Warm Minimalist',
       summary: summary || `A balanced ${preferences.roomType} arrangement optimizing spatial circulation.`,
-      palette: resolvePalettes(preferences.style),
+      palette,
+      ...(reference && !enhancing && { roomColors: {
+        walls: {north: palette[0].hex, south: palette[0].hex, east: palette[0].hex, west: palette[0].hex},
+        floor: palette[2].hex,
+      }}),
       furniture,
       designNotes: notes,
     },
-    imagesUsed: 0,
-    model: 'RoomWise Deterministic Layout Engine',
+    imagesUsed: reference?.count ?? 0,
+    model: match ? 'RoomWise · SegFormer B0' : 'RoomWise Deterministic Layout Engine',
   };
 }
 

@@ -1,11 +1,32 @@
 import { expect, test } from '@playwright/test';
 import type { RoomProject } from '../src/types/roomwise';
+import { BoxGeometry, Mesh, Raycaster, Vector3 } from 'three';
+import { pickOpeningTarget } from '../src/lib/roomGeometry';
 
 test.use({
   launchOptions: { args: ['--disable-gpu', '--disable-webgl', '--disable-software-rasterizer', '--renderer-process-limit=2'] },
 });
 
-test('draw a bedroom, place a window and edit a clicked cupboard with speech', async ({page},info) => {
+test('3D placement hits the visible wall and ignores cutaway walls', () => {
+  const room = {width:5, length:6, height:3};
+  const south = new Mesh(new BoxGeometry(5,3,.09));
+  south.position.set(2.5,1.5,0);
+  south.updateMatrixWorld();
+  const north = south.clone();
+  north.position.z = 6;
+  north.visible = false;
+  north.updateMatrixWorld();
+  const walls = new Map([['north' as const,[north]],['south' as const,[south]]]);
+  const ray = new Raycaster(new Vector3(3.4,3,8),new Vector3(0,-.2,-1).normalize());
+  expect(pickOpeningTarget(ray,walls,room)).toEqual({wall:'south',along:3.4});
+  ray.set(new Vector3(4.9,3,3),new Vector3(0,-1,0));
+  expect(pickOpeningTarget(ray,walls,room)).toMatchObject({wall:'east',along:3});
+  ray.set(new Vector3(-2,3,3),new Vector3(0,-1,0));
+  expect(pickOpeningTarget(ray,walls,room)).toBeUndefined();
+});
+
+test('switch saved interiors, toggle openings and edit a clicked cupboard with speech', async ({page},info) => {
+  await page.setViewportSize({width:1536,height:686});
   await page.addInitScript(() => {
     localStorage.setItem('roomwise_session_v1', JSON.stringify('user-test'));
     class Recognition {
@@ -29,47 +50,33 @@ test('draw a bedroom, place a window and edit a clicked cupboard with speech', a
   await page.goto('/studio');
   const studio=page.getByRole('dialog',{name:/RoomWise Studio/});
   const click=(name:string) => studio.getByRole('button',{name,exact:true}).click();
-  await click('Sketch room');
-  const area=studio.getByLabel('Room drawing area');
-  const bounds=(await area.boundingBox())!;
-  const draw=async (points:number[][])=>{
-    await page.mouse.move(points[0][0],points[0][1]);
-    await page.mouse.down();
-    for (const [left,top] of points.slice(1)) await page.mouse.move(left,top,{steps:6});
-    await page.mouse.up();
-  };
-  const left=bounds.x+bounds.width*.25, right=left+bounds.width*.50;
-  const top=bounds.y+bounds.height*.2, bottom=top+bounds.height*.60;
-  await draw([[left,top],[right,top+4],[right-3,bottom],[left,bottom+3],[left+2,top]]);
-  await click('Voice');
-  await say('This is my bedroom, 12 by 14 feet.');
-  await expect(studio.getByText(/Bedroom · 3.66 × 4.27 m/)).toBeVisible();
-  const outline=(await area.locator('rect[aria-label="Room outline"]').boundingBox())!;
-  const wallLine=[[outline.x+outline.width*.68,outline.y],[outline.x+outline.width*.27,outline.y]];
-  await draw(wallLine);
-  await say('Add a window here.');
-  await expect(studio.getByText(/1 opening/)).toBeVisible();
-  await draw(wallLine);
-  await studio.getByLabel('Sketch command').fill('Add a door here');
-  await click('Apply command');
-  await expect(studio.getByRole('alert')).toContainText('overlaps');
-  await click('Undo');
-  await studio.screenshot({path:info.outputPath('sketch.png')});
-  await click('Create in 3D');
-  await expect(studio.getByLabel('Sketch a new room')).toHaveCount(0);
-  await expect(studio.getByText('Bedroom sketch', {exact:true}).first()).toBeVisible();
-  const bedroom=(await saved())[0];
-  expect(bedroom.preferences.roomType).toBe('Bedroom');
-  expect(bedroom.room.width).toBeCloseTo(3.6576,4);
-  expect(bedroom.room.length).toBeCloseTo(4.2672,4);
-  expect(bedroom.openings).toHaveLength(1);
-  expect(bedroom.openings[0]).toMatchObject({wall:'south',type:'window'});
-  expect(bedroom.openings[0].offsetFromCorner).toBeCloseTo(.99,1);
-  expect(bedroom.openings[0].width).toBeCloseTo(1.5,1);
-  await click('Catalog');
-  await studio.getByPlaceholder(/Search sofa/).fill('cupboard');
-  await click('Place in Room');
+  await expect(studio.getByRole('button',{name:'Sketch room'})).toHaveCount(0);
+  const switcher = studio.getByTitle('Switch or create interiors');
+  await switcher.click();
+  await studio.getByRole('button',{name:'Save Current as New Interior'}).click({trial:true});
+  await studio.screenshot({path:info.outputPath('saved-interiors.png')});
+  await studio.getByRole('button',{name:/Japandi Creative Studio/}).click();
+  await expect(studio.getByLabel('Select furniture')).toContainText('Desk Chair');
+  await switcher.click();
+  await studio.getByRole('button',{name:/Master Suite Sanctuary/}).click();
+  const scene = studio.getByLabel('Interactive 3D room');
+  await expect(scene).toBeAttached();
+  const original = await scene.elementHandle();
+  for (const action of ['+ Door','+ Window']) {
+    await click(action);
+    await expect(studio.getByText(/Click near any wall/)).toBeVisible();
+    expect(await original!.evaluate(element => element.isConnected)).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(studio.getByText(/Click near any wall/)).toHaveCount(0);
+  }
   await click('2D Floorplan');
+  const bedroom=(await saved()).find(project=>project.id==='project-master-suite')!;
+  const area=studio.getByRole('region',{name:/Interactive Room Viewport/});
+  const bounds=(await area.boundingBox())!;
+  await click('+ Window');
+  await area.click({position:{x:bounds.width/2,y:bounds.height*.225}});
+  await expect(studio.getByText(/Click near any wall/)).toHaveCount(0);
+  await click('Voice');
   await studio.getByLabel('Select furniture').selectOption('');
   await studio.locator('g[aria-label="3-Door Wardrobe"] polygon').first().click();
   await say('Make this dark brown and rotate it 90 degrees.');
@@ -79,8 +86,9 @@ test('draw a bedroom, place a window and edit a clicked cupboard with speech', a
   await expect(studio.getByLabel('Select furniture')).toContainText('3-Door Wardrobe');
   const projects=await saved();
   const edited=projects.find(project=>project.id===bedroom.id)!;
-  expect(edited.furniture[0].rotationY).toBeCloseTo(Math.PI/2);
-  expect(edited.furniture[0].color).toBe('#503327');
-  expect(edited.openings).toEqual(bedroom.openings);
-  expect(projects.some(project=>project.id==='project-master-suite')).toBeTruthy();
+  const wardrobe=edited.furniture.find(item=>item.catalogItemId==='wardrobe-3door-01')!;
+  expect(wardrobe.rotationY).toBeCloseTo(0);
+  expect(wardrobe.color).toBe('#503327');
+  expect(edited.openings).toHaveLength(bedroom.openings.length+1);
+  expect(edited.openings.at(-1)).toMatchObject({type:'window',wall:'south'});
 });
