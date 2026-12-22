@@ -6,7 +6,7 @@ import Image from "next/image";
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useRoomStore } from '@/store/roomStore';
-import { fileToImagePayload } from '@/lib/roomwiseApi';
+import { backendUrl, configuredBackendUrl, fileToImagePayload } from '@/lib/roomwiseApi';
 import { useSpeechRecognition, useSpeechSynthesis } from '@/hooks/useSpeechRecognition';
 import { formatLength } from '@/lib/units';
 import {
@@ -244,9 +244,13 @@ export default function AIDesignerPanel() {
         <div className="bg-status-amber-50 border border-amber-200 text-status-amber-900 px-4 py-3 rounded-xl text-xs flex items-start gap-2.5">
           <AlertTriangle className="w-4 h-4 text-status-amber-600 shrink-0 mt-0.5" />
           <div className="flex-1">
-            <p className="font-semibold m-0">Backend not detected on localhost:3001</p>
+            <p className="font-semibold m-0">Could not connect to the RoomWise backend</p>
             <p className="text-status-amber-800 m-0 mt-1">
-              Run <code className="bg-status-amber-100 px-1 py-0.5 rounded">npm run dev</code> in the backend directory.
+              {configuredBackendUrl
+                ? <>Check <code className="break-all">{backendUrl}/api/health</code> and confirm the backend allows this site’s origin.</>
+                : ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)
+                  ? <>Run <code>npm run dev</code> in the backend directory.</>
+                  : <>Set <code>NEXT_PUBLIC_API_URL</code> to your deployed backend URL and redeploy the frontend.</>}
             </p>
             <button
               type="button"

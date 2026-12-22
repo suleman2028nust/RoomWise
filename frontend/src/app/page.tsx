@@ -2,7 +2,6 @@ import Navbar from "@/components/Navbar";
 import Hero from "@/components/Hero";
 import Ticker from "@/components/Ticker";
 import ScrollStory from "@/components/ScrollStory";
-import Statement from "@/components/Statement";
 import FeaturesRules from "@/components/FeaturesRules";
 import CostCalculator from "@/components/CostCalculator";
 import BeforeAfterSlider from "@/components/BeforeAfterSlider";
@@ -29,7 +28,6 @@ export default function Home() {
         <Hero />
         <Ticker />
         <ScrollStory />
-        <Statement />
         <FeaturesRules />
         <CostCalculator />
         <BeforeAfterSlider />

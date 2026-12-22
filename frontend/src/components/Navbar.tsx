@@ -93,10 +93,10 @@ export default function Navbar() {
         <div
           style={{
             backgroundColor: scrolled
-              ? "color-mix(in srgb, var(--color-canvas) 90%, transparent)"
+              ? "var(--color-canvas)"
               : "rgba(22, 21, 19, 0.55)",
-            backdropFilter: "blur(16px)",
-            WebkitBackdropFilter: "blur(16px)",
+            backdropFilter: scrolled ? "none" : "blur(16px)",
+            WebkitBackdropFilter: scrolled ? "none" : "blur(16px)",
             borderColor: scrolled
               ? "rgba(22, 21, 19, 0.12)"
               : "rgba(244, 241, 234, 0.15)",

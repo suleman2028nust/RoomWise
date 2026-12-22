@@ -1,9 +1,11 @@
 'use client';
 
 import React, { useRef, useState, useEffect } from 'react';
+import { PlanFloor, PlanFurniture, PlanOpening, PlanMeasure } from './PlanDrawing';
 import dynamic from 'next/dynamic';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useRoomStore } from '@/store/roomStore';
+import { hasOverlap } from '@/lib/placement';
 import { useShallow } from 'zustand/react/shallow';
 import { clampPositionToRoom, nearestWall, type WallTarget } from '@/lib/roomGeometry';
 import { FURNITURE_CATALOG } from '@/data/furnitureCatalog';
@@ -73,6 +75,14 @@ function RoomViewport({ className = '' }: RoomViewportProps) {
 
   const [compareWithOriginal, setCompareWithOriginal] = useState(false);
   const projectId = useRoomStore(s => s.activeProjectId);
+  const placementMessage = useRoomStore(s => s.placementMessage);
+  const separateItems = useRoomStore(s => s.separateItems);
+  const needsSeparation = React.useMemo(() => hasOverlap(furniture), [furniture]);
+  useEffect(() => {
+    if (!placementMessage) return;
+    const timer = window.setTimeout(() => useRoomStore.setState({placementMessage: null}), 4000);
+    return () => window.clearTimeout(timer);
+  }, [placementMessage]);
   const [undoMove, setUndoMove] = useState<{ projectId: string; item: FurnitureInstance } | null>(null);
   const rememberItem = (id: string) => {
     const item = furniture.find(f => f.id === id);
@@ -181,7 +191,10 @@ function RoomViewport({ className = '' }: RoomViewportProps) {
   //   cx = x - room.width / 2
   //   cz = z - room.length / 2
   //   cy = y
-  const S = (Math.min(width * 0.75, height * 0.75) / Math.max(room.width, room.length, 5.5)) * zoom;
+  const planInset = Math.min(height * 0.21, settings.showDimensionLabels ? 111 : 82);
+  const S = se === 1
+    ? Math.max(1, Math.min((width - 100) / room.width, (height - 2 * planInset) / room.length)) * zoom
+    : (Math.min(width * 0.75, height * 0.75) / Math.max(room.width, room.length, 5.5)) * zoom;
   const cosYaw = Math.cos(yaw);
   const sinYaw = Math.sin(yaw);
   const sinPitch = Math.sin(pitch);
@@ -686,34 +699,7 @@ function RoomViewport({ className = '' }: RoomViewportProps) {
           </>
         )}
         {/* 2D Floorplan line (only shown in 2D view so 3D walls stay clean) */}
-        {se === 1 && (
-          <>
-            <line
-              x1={floorP1[0]}
-              y1={floorP1[1]}
-              x2={floorP2[0]}
-              y2={floorP2[1]}
-              stroke={
-                isOpSelected
-                  ? '#B5744C'
-                  : op.type === 'window'
-                  ? '#6BA3C8'
-                  : '#B5744C'
-              }
-              strokeWidth={6}
-              strokeLinecap="round"
-              opacity={0.95}
-            />
-            <line
-              x1={floorP1[0]}
-              y1={floorP1[1]}
-              x2={floorP2[0]}
-              y2={floorP2[1]}
-              stroke="transparent"
-              strokeWidth={18}
-            />
-          </>
-        )}
+        {se === 1 && <PlanOpening op={op} start={floorP1} end={floorP2} selected={isOpSelected} />}
       </g>,
     );
   });
@@ -740,7 +726,7 @@ function RoomViewport({ className = '' }: RoomViewportProps) {
 
   const renderBoxes: RenderBox[] = [];
 
-  displayedFurniture.forEach((item) => {
+  if (se === 0) displayedFurniture.forEach((item) => {
     const catalogItem = FURNITURE_CATALOG.find((c) => c.id === item.catalogItemId);
     const customColor = item.color && item.color !== catalogItem?.defaultColor ? item.color : undefined;
     const boxes = catalogItem?.boxes ?? [
@@ -972,6 +958,14 @@ function RoomViewport({ className = '' }: RoomViewportProps) {
       ref={containerRef}
       className={`relative w-full h-full min-h-0 bg-canvas select-none overflow-hidden rounded-2xl border border-ink/10 shadow-inner ${className}`}
     >
+      {(placementMessage || (needsSeparation && !isPreviewing)) && (
+        <div role="status" className="absolute top-16 left-1/2 -translate-x-1/2 z-30 w-max max-w-[92%] rounded-xl bg-ink text-canvas px-4 py-2 text-sm shadow-lg">
+          {placementMessage ?? 'Furniture overlaps in this room.'}
+          {needsSeparation && !isPreviewing && (
+            <button className="ml-3 underline cursor-pointer" onClick={separateItems}>Separate items</button>
+          )}
+        </div>
+      )}
       {/* SVG Canvas */}
       <svg
         role="region"
@@ -1097,8 +1091,10 @@ function RoomViewport({ className = '' }: RoomViewportProps) {
             <rect x="28" y="11" width="16" height="8" rx="1" fill="rgba(140,109,83,0.12)" stroke="rgba(244,241,234,0.35)" strokeWidth="0.8" />
           </pattern>
         </defs>
-        {polygons.slice(0, surfaceEndIdx)}
-        {gridLines}
+        {se === 1 ? (
+          <PlanFloor origin={projectPoint(0,0,0)} width={room.width*S} depth={room.length*S}
+            scale={S} material={activeFloorMaterial} color={floorFill} />
+        ) : <>{polygons.slice(0, surfaceEndIdx)}{gridLines}</>}
         {openingElements}
         {polygons.slice(surfaceEndIdx)}
         {se < 0.9 &&
@@ -1150,7 +1146,7 @@ function RoomViewport({ className = '' }: RoomViewportProps) {
 
           const isSel = item.id === selectedFurnitureId;
           const center = projectPoint(item.position.x, 0, item.position.z);
-          const supportsItem = displayedFurniture.some(child => child.supportId === item.id);
+
 
           return (
             <g
@@ -1224,60 +1220,28 @@ function RoomViewport({ className = '' }: RoomViewportProps) {
               aria-label={item.name}
               className="cursor-grab active:cursor-grabbing group"
             >
+              <title>{item.name}</title>
+              {se === 1 && <PlanFurniture item={item} center={center} scale={S}/>}
               {/* Invisible/Highlight click polygon */}
               <polygon
                 points={formatPoints(footprint)}
-                fill={isSel ? 'rgba(181, 116, 76, 0.22)' : 'transparent'}
+                fill={isSel ? 'rgba(181, 116, 76, 0.08)' : 'transparent'}
                 stroke={isSel ? '#B5744C' : 'transparent'}
-                strokeWidth={isSel ? 3 : 1}
+                strokeWidth={isSel ? 2 : 1}
                 strokeDasharray={isSel ? '6 4' : undefined}
-                className="transition-all duration-200 group-hover:fill-black/10"
+                className="hover:fill-black/5"
               />
 
-              {/* In 2D floorplan view: show furniture name label */}
-              {se === 1 && (
-                <text
-                  x={center[0]}
-                  y={center[1] + (item.supportId ? -4 : supportsItem ? 12 : 4)}
-                  textAnchor="middle"
-                  fontFamily="var(--font-sans, sans-serif)"
-                  fontSize={11}
-                  fontWeight={600}
-                  fill="#161513"
-                  paintOrder="stroke"
-                  stroke="#F4F1EA"
-                  strokeWidth={2.5}
-                  className="pointer-events-none select-none opacity-85"
-                >
-                  {item.name}
-                </text>
-              )}
             </g>
           );
         })}
 
         {/* Room dimension labels in 2D View */}
         {se === 1 && settings.showDimensionLabels && (
-          <g className="pointer-events-none text-xs font-mono font-medium fill-olive">
-            {/* Width along south wall */}
-            {(() => {
-              const p = projectPoint(room.width / 2, 0, -0.35);
-              return (
-                <text x={p[0]} y={p[1]} textAnchor="middle" fontSize={12} fontWeight={600}>
-                  {formatLength(room.width, settings.units, 1, true)} width
-                </text>
-              );
-            })()}
-            {/* Length along west wall */}
-            {(() => {
-              const p = projectPoint(-0.35, 0, room.length / 2);
-              return (
-                <text x={p[0]} y={p[1]} textAnchor="end" fontSize={12} fontWeight={600}>
-                  {formatLength(room.length, settings.units, 1, true)} length
-                </text>
-              );
-            })()}
-          </g>
+          <>
+            <PlanMeasure start={projectPoint(0,0,-26/S)} distance={room.width*S} label={formatLength(room.width, settings.units, 1, true)} />
+            <PlanMeasure vertical start={projectPoint(-26/S,0,room.length)} distance={room.length*S} label={formatLength(room.length, settings.units, 1, true)} />
+          </>
         )}
       </svg>
       {activeView === '3d' && <RoomScene room={sceneRoom}
@@ -1548,7 +1512,7 @@ function RoomViewport({ className = '' }: RoomViewportProps) {
                   room.width,
                   room.length,
                 );
-                updateFurniture(selectedItem.id, { rotationY: nextRot, position: clamped });
+                updateFurniture(selectedItem.id, { rotationY: nextRot, ...(!selectedItem.supportId && {position: clamped}) });
               }}
               className="p-1.5 hover:bg-white/15 rounded-full cursor-pointer transition-colors flex items-center gap-1 text-white/90 hover:text-white"
               title="Rotate 45°"

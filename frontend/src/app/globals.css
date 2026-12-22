@@ -230,3 +230,5 @@ body {
     animation-play-state: paused !important;
   }
 }
+
+.plan-symbol * { vector-effect: non-scaling-stroke; }

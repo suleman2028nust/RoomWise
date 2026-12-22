@@ -127,7 +127,7 @@ export interface GeometryReport {
   issues: GeometryIssue[];
 }
 
-function toORect(p: FurniturePlacement): ORect {
+export function toORect(p: FurniturePlacement): ORect {
   return {
     cx: p.position.x,
     cz: p.position.z,
@@ -137,7 +137,7 @@ function toORect(p: FurniturePlacement): ORect {
   };
 }
 
-function isFloorCovering(catalogItemId: string, category?: string): boolean {
+export function isFloorCovering(catalogItemId: string, category?: string): boolean {
   const id = catalogItemId.toLowerCase();
   const cat = (category ?? '').toLowerCase();
   return id.includes('rug') || id.includes('mat') || cat === 'decor' && id.includes('carpet');

@@ -6,6 +6,8 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { disposeMeshes, syncFurniture } from './furnitureMesh';
 import type { FurnitureInstance, RoomDimensions, RoomOpening, WallOrientation } from '@/types/roomwise';
 import { pickOpeningTarget, type WallTarget } from '@/lib/roomGeometry';
+import { placementError } from '@/lib/placement';
+import { useRoomStore } from '@/store/roomStore';
 
 interface SceneProps {
   room: RoomDimensions; items: FurnitureInstance[]; openings: RoomOpening[]; zoom: number;
@@ -252,8 +254,21 @@ export default function RoomScene(props: SceneProps) {
       const c=Math.abs(Math.cos(item.rotationY)),s=Math.abs(Math.sin(item.rotationY));
       const hw=(item.dimensions.width*c+item.dimensions.depth*s)/2,hd=(item.dimensions.depth*c+item.dimensions.width*s)/2;
       const snap=(v:number)=>latest.current.snap?Math.round(v*10)/10:v;
-      group.position.x=T.MathUtils.clamp(snap(point.x),hw,Math.max(hw,room.width-hw));
-      group.position.z=T.MathUtils.clamp(snap(point.z),hd,Math.max(hd,room.length-hd));
+      const position = {
+        x: T.MathUtils.clamp(snap(point.x),hw,Math.max(hw,room.width-hw)),
+        z: T.MathUtils.clamp(snap(point.z),hd,Math.max(hd,room.length-hd)),
+      };
+      const state = useRoomStore.getState();
+      const candidate = {...item, position, elevation: item.supportId ? 0 : item.elevation};
+      const message = placementError(candidate, state) ?? null;
+      if (message !== state.placementMessage) useRoomStore.setState({placementMessage: message});
+      if (message) return;
+      group.position.set(position.x, candidate.elevation ?? 0, position.z);
+      for (const entry of models.values()) {
+        if (entry.item.supportId === item.id) {
+          entry.group.position.set(position.x, item.dimensions.height, position.z);
+        }
+      }
       drag.moved=true;movedFurniture();
     };
     const up=(e:PointerEvent)=>{
@@ -268,8 +283,18 @@ export default function RoomScene(props: SceneProps) {
         return;
       }
       if(!drag||e.pointerId!==drag.pointer)return;const {item,group,moved}=drag;drag=undefined;controls.enabled=true;
-      if(e.type==='pointerup' && moved){latest.current.beginMove();latest.current.move(item.id,{position:{x:group.position.x,z:group.position.z}});}
-      else {group.position.set(item.position.x,item.elevation??0,item.position.z);movedFurniture();}
+      if(e.type==='pointerup' && moved){
+        latest.current.beginMove();
+        latest.current.move(item.id,{position:{x:group.position.x,z:group.position.z}});
+      }
+      const saved = useRoomStore.getState().furniture.find(f => f.id === item.id) ?? item;
+      group.position.set(saved.position.x,saved.elevation??0,saved.position.z);
+      for (const entry of models.values()) {
+        if (entry.item.supportId === item.id) {
+          entry.group.position.set(saved.position.x, saved.dimensions.height, saved.position.z);
+        }
+      }
+      movedFurniture();
     };
     canvas.addEventListener('pointerdown',down,true);canvas.addEventListener('pointermove',move);
     canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);

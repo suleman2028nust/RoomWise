@@ -6,7 +6,7 @@ import { useRef, useState } from "react";
 import { motion } from "framer-motion";
 
 const IMAGE_URL =
-  "https://images.unsplash.com/photo-1562438668-bcf0ca6578f0?crop=entropy&cs=srgb&fm=jpg&ixlib=rb-4.1.0&q=85&w=2400";
+  "/story/suite.jpg";
 
 export default function BeforeAfterSlider() {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -21,7 +21,7 @@ export default function BeforeAfterSlider() {
 
   return (
     <section
-      id="how"
+      id="comparison"
       className="w-full bg-canvas text-ink px-[clamp(20px,4vw,56px)] py-[clamp(72px,12vh,120px)] border-t border-ink/10"
     >
       <div className="max-w-[1240px] mx-auto">
@@ -34,10 +34,10 @@ export default function BeforeAfterSlider() {
           className="mb-12 max-w-[800px]"
         >
           <div className="font-sans text-[12px] font-semibold tracking-[0.16em] uppercase text-olive mb-3">
-            SEE IT BEFORE IT’S BOUGHT
+            Bedroom study
           </div>
           <h2 className="font-display font-medium text-[clamp(29px,4.4vw,58px)] leading-[1.02] tracking-[-0.03em] text-ink m-0">
-            Drag across to turn the plan into the finished room.
+            Compare the outlines with the finished room.
           </h2>
         </motion.div>
 
@@ -54,7 +54,7 @@ export default function BeforeAfterSlider() {
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.round(sliderPos)}
-          aria-valuetext={`${Math.round(sliderPos)}% finished room, ${Math.round(100 - sliderPos)}% wireframe blueprint`}
+          aria-valuetext={`${Math.round(sliderPos)}% outline, ${Math.round(100 - sliderPos)}% finished room`}
           onPointerDown={(e) => {
             e.currentTarget.setPointerCapture(e.pointerId);
             updatePosition(e.clientX);
@@ -120,7 +120,7 @@ export default function BeforeAfterSlider() {
           >
             <Image fill unoptimized
               src={IMAGE_URL}
-              alt="Wireframe plan of the same bedroom"
+              alt="Outline of the same bedroom"
               draggable={false}
               style={{
                 filter: "url(#rwedge)",
@@ -131,7 +131,7 @@ export default function BeforeAfterSlider() {
 
           {/* Wireframe Tag */}
           <span className="absolute top-4 left-4 font-sans text-xs tracking-widest uppercase px-3 py-1.5 bg-[#161513]/75 text-[#F4F1EA] rounded backdrop-blur-sm pointer-events-none">
-            Wireframe
+            Outline
           </span>
 
           {/* Finished room Tag */}

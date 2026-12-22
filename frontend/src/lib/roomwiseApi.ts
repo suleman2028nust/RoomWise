@@ -9,7 +9,8 @@ import {
 } from '@/types/roomwise';
 import { FURNITURE_CATALOG } from '@/data/furnitureCatalog';
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+export const configuredBackendUrl = process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/+$/, '');
+export const backendUrl = configuredBackendUrl || 'http://localhost:3001';
 
 export interface GenerateDesignPayload {
   localPlanner?: boolean;
@@ -75,7 +76,7 @@ export async function checkBackendHealth(): Promise<{
   const timeoutId = setTimeout(() => controller.abort(), 3500);
 
   try {
-    const res = await fetch(`${API_BASE}/api/health`, {
+    const res = await fetch(`${backendUrl}/api/health`, {
       method: 'GET',
       signal: controller.signal,
     });
@@ -205,7 +206,7 @@ export async function generateAIDesign(
   const timeoutId = setTimeout(() => controller.abort(), 45000); // 45s timeout
 
   try {
-    const response = await fetch(`${API_BASE}/api/design/generate`, {
+    const response = await fetch(`${backendUrl}/api/design/generate`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -246,7 +247,7 @@ export async function generateAIDesign(
     }
     if (err instanceof TypeError && err.message.toLowerCase().includes('fetch')) {
       throw new Error(
-        `Unable to reach RoomWise backend at ${API_BASE}. Check that the backend is running and allows this site's origin.`,
+        `Unable to reach RoomWise backend at ${backendUrl}. Check that the backend is running and allows this site's origin.`,
       );
     }
     throw err;
@@ -319,7 +320,7 @@ export async function suggestAIDesign(
   const timeoutId = setTimeout(() => controller.abort(), 35000);
 
   try {
-    const response = await fetch(`${API_BASE}/api/design/suggest`, {
+    const response = await fetch(`${backendUrl}/api/design/suggest`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
@@ -344,7 +345,7 @@ export async function suggestAIDesign(
     }
     if (err instanceof TypeError && err.message.toLowerCase().includes('fetch')) {
       throw new Error(
-        `Unable to reach RoomWise backend at ${API_BASE}. Check that the backend is running and allows this site's origin.`,
+        `Unable to reach RoomWise backend at ${backendUrl}. Check that the backend is running and allows this site's origin.`,
       );
     }
     throw err;

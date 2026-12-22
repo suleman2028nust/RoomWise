@@ -15,6 +15,7 @@ import {
   DesignSuggestionReport,
 } from '@/types/roomwise';
 import { FURNITURE_CATALOG } from '@/data/furnitureCatalog';
+import { findSpace, hasOverlap, placementError, separateFurniture } from '@/lib/placement';
 import { generateAIDesign, suggestAIDesign, checkBackendHealth } from '@/lib/roomwiseApi';
 
 function fitOpeningToWall(opening: RoomOpening, room: RoomDimensions): RoomOpening {
@@ -24,6 +25,8 @@ function fitOpeningToWall(opening: RoomOpening, room: RoomDimensions): RoomOpeni
 }
 
 export interface RoomState {
+  placementMessage: string | null;
+  separateItems: () => void;
   // Studio UI state
   isStudioOpen: boolean;
   hasInitialized: boolean;
@@ -374,6 +377,7 @@ function saveActiveToStorage(id: string): void {
 
 function resetDesignState() {
   return {
+    placementMessage: null,
     referenceImages: [], isGenerating: false, generationError: null,
     proposedDesign: null, layoutOptions: [], validationReport: null, generationMeta: null,
     isPreviewing: false, previousFurniture: null, previousFinishes: null,
@@ -381,6 +385,15 @@ function resetDesignState() {
 }
 
 export const useRoomStore = create<RoomState>((set, get) => ({
+  separateItems: () => {
+    const furniture = separateFurniture(get());
+    if (!furniture) {
+      set({placementMessage: 'Could not separate everything. Move or remove a piece to free up space.'});
+      return;
+    }
+    set({furniture, placementMessage: null});
+    get().saveCurrentProject();
+  },
   isStudioOpen: false,
   hasInitialized: false,
   activeView: '3d',
@@ -673,7 +686,8 @@ export const useRoomStore = create<RoomState>((set, get) => ({
       }
 
       const selected = state.furniture.find(f => f.id === state.selectedFurnitureId);
-      const support = item.id === 'ceramic-vase' ? (selected?.category === 'table' ? selected : state.furniture.find(f => f.category === 'table')) : undefined;
+      const available = (f: FurnitureInstance) => f.category === 'table' && !state.furniture.some(child => child.supportId === f.id);
+      const support = item.id === 'ceramic-vase' ? (selected && available(selected) ? selected : state.furniture.find(available)) : undefined;
       if (support) pos = { ...support.position };
       if (item.id === 'wall-print') pos = { x: state.room.width / 2, z: dims.depth / 2 };
       const newInstance: FurnitureInstance = {
@@ -691,7 +705,9 @@ export const useRoomStore = create<RoomState>((set, get) => ({
         price: item.price,
         isResizable: item.isResizable ?? false,
       };
-      const newFurniture = [...state.furniture, newInstance];
+      const placed = findSpace(newInstance, state);
+      if (!placed) return {placementMessage: `No clear spot for ${item.name}. Move another item or choose a smaller piece.`};
+      const newFurniture = [...state.furniture, placed];
       safeStorageSet(STORAGE_KEY, {
         room: state.room,
         openings: state.openings,
@@ -702,9 +718,11 @@ export const useRoomStore = create<RoomState>((set, get) => ({
       return {
         furniture: newFurniture,
         selectedFurnitureId: newInstance.id,
+        placementMessage: null,
       };
     });
 
+    if (get().placementMessage) return;
     get().logActivity({
       type: 'furniture_added',
       title: 'Furniture Added',
@@ -718,6 +736,7 @@ export const useRoomStore = create<RoomState>((set, get) => ({
   updateFurniture: (id, updates) => {
     set((state) => {
       const parent = state.furniture.find(f => f.id === id);
+      if (!parent) return state;
       const target = updates.position;
       if (parent && target) {
         if (parent.supportId && !('supportId' in updates)) updates = { ...updates, supportId: undefined, elevation: 0 };
@@ -732,6 +751,11 @@ export const useRoomStore = create<RoomState>((set, get) => ({
             position: side % 2 ? { x: side === 1 ? width-gap : gap, z: along(z,length) } : { x: along(x,width), z: side === 2 ? length-gap : gap } };
         }
       }
+      if (parent.supportId && !updates.supportId && target?.x === parent.position.x && target.z === parent.position.z) {
+        const floor = findSpace({...parent, ...updates}, state);
+        if (!floor) return {placementMessage: 'No clear floor space for this item.'};
+        updates = {...updates, position: floor.position};
+      }
       const newFurniture = state.furniture.map(f => {
         if (f.id === id) return { ...f, ...updates };
         if (f.supportId === id && parent) return {
@@ -739,6 +763,13 @@ export const useRoomStore = create<RoomState>((set, get) => ({
         };
         return f;
       });
+      if (updates.position || updates.dimensions || updates.rotationY !== undefined || updates.elevation !== undefined) {
+        for (const candidate of newFurniture) {
+          if (candidate.id !== id && candidate.supportId !== id) continue;
+          const message = placementError(candidate, {...state, furniture: newFurniture});
+          if (message) return {placementMessage: message};
+        }
+      }
       safeStorageSet(STORAGE_KEY, {
         room: state.room,
         openings: state.openings,
@@ -746,9 +777,9 @@ export const useRoomStore = create<RoomState>((set, get) => ({
         preferences: state.preferences,
         activePalette: state.activePalette,
       });
-      return { furniture: newFurniture };
+      return { furniture: newFurniture, placementMessage: null };
     });
-    get().saveCurrentProject();
+    if (!get().placementMessage) get().saveCurrentProject();
   },
 
   removeFurniture: (id) => {
@@ -764,12 +795,13 @@ export const useRoomStore = create<RoomState>((set, get) => ({
       return {
         furniture: newFurniture,
         selectedFurnitureId: state.selectedFurnitureId === id ? null : state.selectedFurnitureId,
+        placementMessage: null,
       };
     });
     get().saveCurrentProject();
   },
 
-  selectFurniture: (id) => set({ selectedFurnitureId: id }),
+  selectFurniture: (id) => set({ selectedFurnitureId: id, placementMessage: null }),
 
   setPreferences: (prefs) => {
     set((state) => {
@@ -821,10 +853,12 @@ export const useRoomStore = create<RoomState>((set, get) => ({
       );
 
       if (get().referenceImages !== referenceImages) return;
+      const options = [response.design, ...(response.alternatives ?? [])].filter(design => !hasOverlap(design.furniture));
+      if (!options.length) throw new Error('The proposed furniture overlaps. Try fewer pieces or free up space in the room.');
       set({
         isGenerating: false,
-        proposedDesign: response.design,
-        layoutOptions: [response.design, ...(response.alternatives ?? [])],
+        proposedDesign: options[0],
+        layoutOptions: options,
         validationReport: response.validation,
         generationMeta: response.meta,
         isPreviewing: true,
@@ -888,6 +922,10 @@ export const useRoomStore = create<RoomState>((set, get) => ({
   applyProposedDesign: () => {
     const { proposedDesign, activeProjectId, activeProjectName } = get();
     if (!proposedDesign) return;
+    if (hasOverlap(proposedDesign.furniture)) {
+      set({placementMessage: 'This layout contains overlapping furniture. Choose another arrangement.'});
+      return;
+    }
 
     set((state) => {
       const updatedFurniture = [...proposedDesign.furniture];

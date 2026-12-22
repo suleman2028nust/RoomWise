@@ -27,7 +27,6 @@ export default function CostCalculator() {
   const baseCost = sqFt * ROOM_RATES[roomType] * FINISH_MULTIPLIERS[finish];
   const lowEst = formatCurrency(baseCost * 0.85);
   const highEst = formatCurrency(baseCost * 1.2);
-  const evenings = Math.max(1, Math.round(sqFt / 120));
 
   return (
     <section className="w-full bg-inset text-ink px-[clamp(20px,4vw,56px)] py-[clamp(72px,12vh,120px)] border-t border-ink/10">
@@ -47,7 +46,7 @@ export default function CostCalculator() {
             What will it cost?
           </h2>
           <p className="font-sans text-[16px] leading-[1.6] text-muted max-w-[420px]">
-            A quick reality check based on room type, area and finish quality. Built directly into the studio so you don&apos;t overspend before you begin.
+            Choose a room, its floor area and a finish to estimate a furnishing budget. In Studio you can compare that estimate with the pieces you select.
           </p>
         </motion.div>
 
@@ -139,24 +138,11 @@ export default function CostCalculator() {
               </span>
             </div>
 
-            <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1 pb-3 border-b border-ink/10">
-              <span>Layout checks applied</span>
-              <span className="font-medium text-ink">
-                Boundary, overlap, door, window, clearance
-              </span>
-            </div>
-
-            <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1">
-              <span>Planning time in RoomWise</span>
-              <span className="font-medium text-ink">
-                About {evenings} evening{sqFt > 180 ? "s" : ""}
-              </span>
-            </div>
           </div>
 
           {/* Disclaimer Footnote */}
           <p className="font-sans text-xs text-muted/80 mt-6 m-0 leading-relaxed">
-            An illustrative estimate. In RoomWise you enter your own item prices and set your own budget.
+            These estimates use sample rates. Actual prices vary by supplier.
           </p>
         </motion.div>
       </div>

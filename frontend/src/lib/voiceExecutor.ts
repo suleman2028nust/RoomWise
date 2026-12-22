@@ -80,6 +80,10 @@ function requestConfirm(req: VoiceConfirmRequest, ctx: VoiceExecutorContext) {
 
 export function executeVoiceCommandAction(spoken: string, ctx: VoiceExecutorContext) {
   const state = useRoomStore.getState();
+  const reportPlacement = (success: string) => {
+    const error = useRoomStore.getState().placementMessage;
+    ctx.showNotice(!error, error ?? success);
+  };
   const cmd = parseStudioVoiceCommand(spoken, state.preferences.roomType);
 
   const ensureStudioOpen = () => {
@@ -413,14 +417,14 @@ export function executeVoiceCommandAction(spoken: string, ctx: VoiceExecutorCont
         nextX = cmd.corner.endsWith('w') ? clampX(halfW) : clampX(state.room.width - halfW);
         nextZ = cmd.corner.startsWith('n') ? clampZ(halfD) : clampZ(state.room.length - halfD);
         state.updateFurniture(sel.id, { position: { x: nextX, z: nextZ } });
-        ctx.showNotice(true, `Moved ${sel.name} to corner`);
+        reportPlacement(`Moved ${sel.name} to corner`);
       } else if (cmd.mode === 'wall' && cmd.wall) {
         if (cmd.wall === 'west') nextX = clampX(halfW);
         else if (cmd.wall === 'east') nextX = clampX(state.room.width - halfW);
         else if (cmd.wall === 'north') nextZ = clampZ(halfD);
         else if (cmd.wall === 'south') nextZ = clampZ(state.room.length - halfD);
         state.updateFurniture(sel.id, { position: { x: nextX, z: nextZ } });
-        ctx.showNotice(true, `Moved ${sel.name} to ${cmd.wall} wall`);
+        reportPlacement(`Moved ${sel.name} to ${cmd.wall} wall`);
       } else {
         const step = cmd.distance ?? 0.5;
         if (cmd.direction === 'left') nextX = clampX(sel.position.x - step);
@@ -428,7 +432,7 @@ export function executeVoiceCommandAction(spoken: string, ctx: VoiceExecutorCont
         else if (cmd.direction === 'up') nextZ = clampZ(sel.position.z - step);
         else if (cmd.direction === 'down') nextZ = clampZ(sel.position.z + step);
         state.updateFurniture(sel.id, { position: { x: nextX, z: nextZ } });
-        ctx.showNotice(true, `Moved ${sel.name} ${cmd.direction}`);
+        reportPlacement(`Moved ${sel.name} ${cmd.direction}`);
       }
       break;
     }
@@ -453,7 +457,7 @@ export function executeVoiceCommandAction(spoken: string, ctx: VoiceExecutorCont
         ...(!sel.supportId && sel.catalogItemId !== 'wall-print' ? { position } : {}),
         ...(cmd.color ? { color: cmd.color.hex } : {}),
       });
-      ctx.showNotice(true, `Rotated ${sel.name} ${deg}°${cmd.color ? ' and painted it ' + cmd.color.name : ''}`);
+      reportPlacement(`Rotated ${sel.name} ${deg}°${cmd.color ? ' and painted it ' + cmd.color.name : ''}`);
       break;
     }
 
@@ -475,7 +479,7 @@ export function executeVoiceCommandAction(spoken: string, ctx: VoiceExecutorCont
         break;
       }
       state.addFurnitureFromCatalog(sel.catalogItemId);
-      ctx.showNotice(true, `Duplicated ${sel.name}`);
+      reportPlacement(`Duplicated ${sel.name}`);
       break;
     }
 
@@ -491,7 +495,7 @@ export function executeVoiceCommandAction(spoken: string, ctx: VoiceExecutorCont
           z: Number((state.room.length / 2).toFixed(2)),
         },
       });
-      ctx.showNotice(true, `Centered ${sel.name}`);
+      reportPlacement(`Centered ${sel.name}`);
       break;
     }
 
@@ -509,7 +513,7 @@ export function executeVoiceCommandAction(spoken: string, ctx: VoiceExecutorCont
           depth: Number(Math.max(0.3, sel.dimensions.depth * scale).toFixed(2)),
         },
       });
-      ctx.showNotice(true, `${cmd.delta > 0 ? 'Enlarged' : 'Shrank'} ${sel.name}`);
+      reportPlacement(`${cmd.delta > 0 ? 'Enlarged' : 'Shrank'} ${sel.name}`);
       break;
     }
 

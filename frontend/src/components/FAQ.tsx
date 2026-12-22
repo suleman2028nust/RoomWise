@@ -6,15 +6,15 @@ import { motion } from "framer-motion";
 const FAQS = [
   {
     q: "Is RoomWise really free?",
-    a: "Yes. The rules run in your browser as plain code, so there are no paid AI calls and no subscription.",
+    a: "Yes. You can generate a layout with the built-in planner for free.",
   },
   {
     q: "Do I need an account?",
-    a: "No. Projects are saved locally in your browser, and you can export them as a file.",
+    a: "Sign in to open your projects. RoomWise saves them in this browser. Export a backup to move them to another device.",
   },
   {
     q: "Are the suggestions building-code advice?",
-    a: "No. Clearance values are design guidance you can change, not code certification.",
+    a: "The checks are for planning. Confirm measurements and local requirements before making permanent changes.",
   },
   {
     q: "Can I keep my existing furniture?",

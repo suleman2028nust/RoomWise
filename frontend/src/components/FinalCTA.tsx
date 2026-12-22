@@ -30,7 +30,7 @@ export default function FinalCTA() {
           transition={{ duration: 0.85, ease: [0.16, 1, 0.3, 1] }}
           className="font-display font-medium text-[clamp(35px,6vw,90px)] leading-[1.02] tracking-[-0.03em] text-[#F4F1EA] m-0 max-w-[1000px]"
         >
-          Your dream space is closer than you think.
+          Ready to plan your room?
         </motion.h2>
 
         <motion.p
@@ -40,7 +40,7 @@ export default function FinalCTA() {
           transition={{ duration: 0.8, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
           className="font-sans text-[clamp(16px,2vw,20px)] leading-[1.55] mt-8 mb-10 max-w-[540px]"
         >
-          Start with the room you have. Discover what it could become.
+          Bring your measurements and a budget. You can try different layouts and save the ones you like.
         </motion.p>
 
         <motion.div

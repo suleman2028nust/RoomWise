@@ -16,18 +16,18 @@ const STEPS = [
   {
     num: "03",
     title: "Explore in 3D",
-    desc: "Walk around the very same room in real-time 3D.",
+    desc: "Orbit the room and zoom in to check the furniture from different angles.",
   },
   {
     num: "04",
     title: "Improve Your Design",
-    desc: "Follow explained suggestions, then refine colours and budget.",
+    desc: "Compare the proposed layout with your original, then apply the changes you like.",
   },
 ];
 
 export default function ProcessSteps() {
   return (
-    <section className="w-full bg-solid text-[#F4F1EA] px-[clamp(20px,4vw,56px)] py-[clamp(80px,14vh,130px)]">
+    <section id="how" className="w-full bg-solid text-[#F4F1EA] px-[clamp(20px,4vw,56px)] py-[clamp(80px,14vh,130px)]">
       <div className="max-w-[1240px] mx-auto">
         <motion.h2
           initial={{ opacity: 0, y: 24 }}
