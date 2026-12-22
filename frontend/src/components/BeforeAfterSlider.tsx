@@ -22,7 +22,7 @@ export default function BeforeAfterSlider() {
   return (
     <section
       id="how"
-      className="w-full bg-[#F4F1EA] text-[#161513] px-[clamp(20px,4vw,56px)] py-[clamp(72px,12vh,120px)] border-t border-[#161513]/10"
+      className="w-full bg-canvas text-ink px-[clamp(20px,4vw,56px)] py-[clamp(72px,12vh,120px)] border-t border-ink/10"
     >
       <div className="max-w-[1240px] mx-auto">
         {/* Header Block */}
@@ -33,10 +33,10 @@ export default function BeforeAfterSlider() {
           transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
           className="mb-12 max-w-[800px]"
         >
-          <div className="font-sans text-[12px] font-semibold tracking-[0.16em] uppercase text-[#596034] mb-3">
+          <div className="font-sans text-[12px] font-semibold tracking-[0.16em] uppercase text-olive mb-3">
             SEE IT BEFORE IT’S BOUGHT
           </div>
-          <h2 className="font-display font-medium text-[clamp(29px,4.4vw,58px)] leading-[1.02] tracking-[-0.03em] text-[#161513] m-0">
+          <h2 className="font-display font-medium text-[clamp(29px,4.4vw,58px)] leading-[1.02] tracking-[-0.03em] text-ink m-0">
             Drag across to turn the plan into the finished room.
           </h2>
         </motion.div>
@@ -145,16 +145,16 @@ export default function BeforeAfterSlider() {
               left: `${sliderPos}%`,
               transform: "translateX(-1px)",
             }}
-            className="absolute top-0 bottom-0 w-[2px] bg-[#F4F1EA] pointer-events-none"
+            className="absolute top-0 bottom-0 w-[2px] bg-canvas pointer-events-none"
           >
-            <div className="absolute top-1/2 left-1/2 w-12 h-12 -mt-6 -ml-6 rounded-full bg-[#F4F1EA] text-[#161513] flex items-center justify-center font-sans text-lg font-semibold shadow-md pointer-events-none hover:scale-110 transition-transform">
+            <div className="absolute top-1/2 left-1/2 w-12 h-12 -mt-6 -ml-6 rounded-full bg-canvas text-ink flex items-center justify-center font-sans text-lg font-semibold shadow-md pointer-events-none hover:scale-110 transition-transform">
               ⇄
             </div>
           </div>
         </motion.div>
 
         {/* Accessible Interaction Cue */}
-        <p className="font-sans text-xs text-center text-[#4A453D]/70 mt-3 select-none" aria-hidden="true">
+        <p className="font-sans text-xs text-center text-muted/70 mt-3 select-none" aria-hidden="true">
           Drag divider horizontally · Use ← / → arrow keys to adjust when focused
         </p>
       </div>

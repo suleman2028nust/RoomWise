@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import ThemeSwitch from "./ThemeSwitch";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { motion, useScroll, useSpring } from "framer-motion";
@@ -92,14 +93,14 @@ export default function Navbar() {
         <div
           style={{
             backgroundColor: scrolled
-              ? "rgba(244, 241, 234, 0.82)"
+              ? "color-mix(in srgb, var(--color-canvas) 90%, transparent)"
               : "rgba(22, 21, 19, 0.55)",
             backdropFilter: "blur(16px)",
             WebkitBackdropFilter: "blur(16px)",
             borderColor: scrolled
               ? "rgba(22, 21, 19, 0.12)"
               : "rgba(244, 241, 234, 0.15)",
-            color: scrolled ? "#161513" : "#F4F1EA",
+            color: scrolled ? "var(--color-ink)" : "#F4F1EA",
             boxShadow: scrolled
               ? "0 10px 30px -5px rgba(22, 21, 19, 0.08), 0 0 0 1px rgba(22, 21, 19, 0.04)"
               : "0 14px 40px -10px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.08)",
@@ -133,10 +134,10 @@ export default function Navbar() {
                   color:
                     isActive || isHovered
                       ? scrolled
-                        ? "#161513"
+                        ? "var(--color-ink)"
                         : "#F4F1EA"
                       : scrolled
-                      ? "rgba(22, 21, 19, 0.7)"
+                      ? "var(--color-muted)"
                       : "rgba(244, 241, 234, 0.7)",
                 };
                 const pillBg = (
@@ -187,12 +188,13 @@ export default function Navbar() {
           )}
 
           {/* Right Action: Button & Mobile Toggle */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1 md:gap-3">
+            <ThemeSwitch />
             <button
               type="button"
               onClick={handleStartDesigning}
               style={{
-                backgroundColor: scrolled ? "#161513" : "#F4F1EA",
+                backgroundColor: scrolled ? "var(--color-solid)" : "#F4F1EA",
                 color: scrolled ? "#F4F1EA" : "#161513",
                 boxShadow: scrolled
                   ? "0 4px 14px rgba(22, 21, 19, 0.25)"
@@ -200,7 +202,7 @@ export default function Navbar() {
               }}
               className="group font-sans text-xs md:text-sm font-medium px-5 md:px-6 py-2.5 md:py-3 rounded-full flex items-center gap-2 transition-all duration-300 hover:scale-[1.03] active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[#B5744C] focus-visible:ring-offset-2 cursor-pointer"
             >
-              <span>Start Designing</span>
+              <span>Start<span className="hidden sm:inline"> Designing</span></span>
               <span className="transition-transform duration-300 group-hover:translate-x-1">
                 →
               </span>
@@ -257,11 +259,11 @@ export default function Navbar() {
             exit={{ opacity: 0, y: -10, scale: 0.98 }}
             transition={{ duration: 0.25 }}
             style={{
-              backgroundColor: "rgba(244, 241, 234, 0.95)",
+              backgroundColor: "var(--color-canvas)",
               backdropFilter: "blur(20px)",
               WebkitBackdropFilter: "blur(20px)",
               borderColor: "rgba(22, 21, 19, 0.12)",
-              color: "#161513",
+              color: "var(--color-ink)",
             }}
             className="mt-2.5 rounded-3xl p-6 border shadow-2xl flex flex-col gap-2"
           >
@@ -271,10 +273,10 @@ export default function Navbar() {
                   key={item.name}
                   href={item.href}
                   onClick={closeMenu}
-                  className="font-serif text-3xl py-3 border-b border-[#161513]/10 flex items-center justify-between group hover:opacity-80 transition-opacity text-decoration-none text-[#161513]"
+                  className="font-serif text-3xl py-3 border-b border-ink/10 flex items-center justify-between group hover:opacity-80 transition-opacity text-decoration-none text-ink"
                 >
                   <span>{item.name}</span>
-                  <span className="text-sm font-sans text-[#161513]/40 group-hover:translate-x-1 transition-transform">
+                  <span className="text-sm font-sans text-ink/40 group-hover:translate-x-1 transition-transform">
                     →
                   </span>
                 </Link>
@@ -283,10 +285,10 @@ export default function Navbar() {
                   key={item.name}
                   href={item.href}
                   onClick={closeMenu}
-                  className="font-serif text-3xl py-3 border-b border-[#161513]/10 flex items-center justify-between group hover:opacity-80 transition-opacity text-decoration-none text-[#161513]"
+                  className="font-serif text-3xl py-3 border-b border-ink/10 flex items-center justify-between group hover:opacity-80 transition-opacity text-decoration-none text-ink"
                 >
                   <span>{item.name}</span>
-                  <span className="text-sm font-sans text-[#161513]/40 group-hover:translate-x-1 transition-transform">
+                  <span className="text-sm font-sans text-ink/40 group-hover:translate-x-1 transition-transform">
                     →
                   </span>
                 </a>

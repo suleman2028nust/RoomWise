@@ -181,23 +181,23 @@ export default function ProjectsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F1EA] text-[#161513] flex flex-col selection:bg-[#B5744C] selection:text-[#F4F1EA]">
+    <div className="min-h-screen bg-canvas text-ink flex flex-col selection:bg-[#B5744C] selection:text-[#F4F1EA]">
       <AppHeader />
 
       <main className="flex-1 max-w-[1360px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
         {/* Top Header & Page Summary */}
-        <section className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8 border-b border-[#161513]/10">
+        <section className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8 border-b border-ink/10">
           <div>
             <div className="flex items-center gap-2 mb-2">
               <span className="w-2 h-2 rounded-full bg-[#B5744C]" />
-              <span className="font-sans text-xs uppercase tracking-widest text-[#596034] font-semibold">
+              <span className="font-sans text-xs uppercase tracking-widest text-olive font-semibold">
                 Project Workspace
               </span>
             </div>
-            <h1 className="font-display font-medium text-3xl sm:text-4xl lg:text-5xl tracking-tight text-[#161513] m-0">
+            <h1 className="font-display font-medium text-3xl sm:text-4xl lg:text-5xl tracking-tight text-ink m-0">
               Your Room Projects
             </h1>
-            <p className="font-sans text-sm sm:text-base text-[#4A453D] mt-2 max-w-xl font-light">
+            <p className="font-sans text-sm sm:text-base text-muted mt-2 max-w-xl font-light">
               Manage architectural room layouts, review itemized furniture inventories, and launch the 2D/3D studio.
             </p>
           </div>
@@ -207,7 +207,7 @@ export default function ProjectsPage() {
             <button
               type="button"
               onClick={() => setIsCreateModalOpen(true)}
-              className="px-5 py-3 rounded-full bg-[#161513] text-[#F4F1EA] text-xs sm:text-sm font-medium font-sans flex items-center gap-2 hover:bg-[#B5744C] hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer shadow-md"
+              className="px-5 py-3 rounded-full bg-solid text-[#F4F1EA] text-xs sm:text-sm font-medium font-sans flex items-center gap-2 hover:bg-[#B5744C] hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer shadow-md"
             >
               <Plus className="w-4 h-4 text-[#DEC8A8]" />
               <span>Create New Room</span>
@@ -228,8 +228,8 @@ export default function ProjectsPage() {
                   onClick={() => setSelectedType(type)}
                   className={`text-xs font-medium px-4 py-2 rounded-full border transition-all shrink-0 cursor-pointer ${
                     active
-                      ? 'bg-[#161513] text-[#F4F1EA] border-[#161513]'
-                      : 'bg-white/70 text-[#161513] border-[#161513]/15 hover:border-[#161513]/30'
+                      ? 'bg-solid text-[#F4F1EA] border-ink'
+                      : 'bg-surface/70 text-ink border-ink/15 hover:border-ink/30'
                   }`}
                 >
                   {type}
@@ -241,20 +241,20 @@ export default function ProjectsPage() {
           {/* Search Input & Grid/List view toggle */}
           <div className="flex items-center gap-3">
             <div className="relative flex-1 sm:w-64">
-              <Search className="w-4 h-4 text-[#161513]/40 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-ink/40 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 placeholder="Search rooms or styles…"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-white/90 border border-[#161513]/15 rounded-full pl-9 pr-14 py-2 text-xs font-sans placeholder:text-[#161513]/40 focus:outline-none focus:ring-1 focus:ring-[#B5744C]"
+                className="w-full bg-surface/90 border border-ink/15 rounded-full pl-9 pr-14 py-2 text-xs font-sans placeholder:text-ink/40 focus:outline-none focus:ring-1 focus:ring-[#B5744C]"
               />
               <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
                 {searchQuery && (
                   <button
                     type="button"
                     onClick={() => setSearchQuery('')}
-                    className="p-1 text-[#161513]/40 hover:text-[#161513] cursor-pointer"
+                    className="p-1 text-ink/40 hover:text-ink cursor-pointer"
                     title="Clear search"
                   >
                     <X className="w-3.5 h-3.5" />
@@ -267,7 +267,7 @@ export default function ProjectsPage() {
                     className={`p-1 rounded-full transition-colors cursor-pointer ${
                       searchVoice.isListening
                         ? 'bg-[#B5744C] text-white'
-                        : 'text-[#B5744C] hover:bg-[#B5744C]/10'
+                        : 'text-clay hover:bg-[#B5744C]/10'
                     }`}
                     title={searchVoice.isListening ? 'Stop voice search' : 'Search by voice'}
                   >
@@ -281,12 +281,12 @@ export default function ProjectsPage() {
               </div>
             </div>
 
-            <div className="hidden sm:flex items-center p-1 bg-white/70 rounded-full border border-[#161513]/15">
+            <div className="hidden sm:flex items-center p-1 bg-surface/70 rounded-full border border-ink/15">
               <button
                 type="button"
                 onClick={() => setViewMode('grid')}
                 className={`p-1.5 rounded-full transition-colors cursor-pointer ${
-                  viewMode === 'grid' ? 'bg-[#161513] text-[#F4F1EA]' : 'text-[#161513]/60 hover:text-[#161513]'
+                  viewMode === 'grid' ? 'bg-solid text-[#F4F1EA]' : 'text-ink/60 hover:text-ink'
                 }`}
                 title="Grid View"
               >
@@ -296,7 +296,7 @@ export default function ProjectsPage() {
                 type="button"
                 onClick={() => setViewMode('list')}
                 className={`p-1.5 rounded-full transition-colors cursor-pointer ${
-                  viewMode === 'list' ? 'bg-[#161513] text-[#F4F1EA]' : 'text-[#161513]/60 hover:text-[#161513]'
+                  viewMode === 'list' ? 'bg-solid text-[#F4F1EA]' : 'text-ink/60 hover:text-ink'
                 }`}
                 title="List View"
               >
@@ -308,14 +308,14 @@ export default function ProjectsPage() {
 
         {/* Projects View */}
         {filteredProjects.length === 0 ? (
-          <div className="py-20 text-center bg-white/50 rounded-3xl border border-dashed border-[#161513]/20 p-8 my-6">
-            <div className="w-12 h-12 rounded-2xl bg-[#161513]/5 text-[#596034] mx-auto flex items-center justify-center mb-4">
+          <div className="py-20 text-center bg-surface/50 rounded-3xl border border-dashed border-ink/20 p-8 my-6">
+            <div className="w-12 h-12 rounded-2xl bg-ink/5 text-olive mx-auto flex items-center justify-center mb-4">
               <FolderKanban className="w-6 h-6" />
             </div>
-            <h3 className="font-display font-medium text-xl text-[#161513] mb-1">
+            <h3 className="font-display font-medium text-xl text-ink mb-1">
               No matching room projects
             </h3>
-            <p className="font-sans text-xs text-[#4A453D] max-w-sm mx-auto mb-6">
+            <p className="font-sans text-xs text-muted max-w-sm mx-auto mb-6">
               {searchQuery
                 ? `No room designs matched "${searchQuery}". Try clearing search or changing the filter.`
                 : 'You have not created any room projects in this category yet.'}
@@ -327,7 +327,7 @@ export default function ProjectsPage() {
                 setSelectedType('All');
                 setIsCreateModalOpen(true);
               }}
-              className="px-5 py-2.5 rounded-full bg-[#161513] text-[#F4F1EA] text-xs font-semibold hover:bg-[#B5744C] transition-all cursor-pointer"
+              className="px-5 py-2.5 rounded-full bg-solid text-[#F4F1EA] text-xs font-semibold hover:bg-[#B5744C] transition-all cursor-pointer"
             >
               Create New Room Design
             </button>
@@ -348,10 +348,10 @@ export default function ProjectsPage() {
                   initial={{ opacity: 0, y: 15 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.4, delay: idx * 0.05 }}
-                  className="bg-white/80 rounded-2xl border border-[#161513]/10 overflow-hidden hover:border-[#B5744C]/50 hover:shadow-xl transition-all duration-300 flex flex-col group"
+                  className="bg-surface/80 rounded-2xl border border-ink/10 overflow-hidden hover:border-[#B5744C]/50 hover:shadow-xl transition-all duration-300 flex flex-col group"
                 >
                   {/* Thumbnail Banner with Room Image */}
-                  <div className="relative aspect-[16/10] overflow-hidden bg-[#161513]/5">
+                  <div className="relative aspect-[16/10] overflow-hidden bg-ink/5">
                     <Image fill unoptimized
                       src={project.thumbnail || 'https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?crop=entropy&cs=srgb&fm=jpg&ixlib=rb-4.1.0&q=85&w=800'}
                       alt={project.name}
@@ -375,7 +375,7 @@ export default function ProjectsPage() {
                     >
                       <Heart
                         className={`w-4 h-4 ${
-                          project.isFavorite ? 'fill-[#B5744C] text-[#B5744C]' : 'text-white'
+                          project.isFavorite ? 'fill-[#B5744C] text-clay' : 'text-white'
                         }`}
                       />
                     </button>
@@ -394,13 +394,13 @@ export default function ProjectsPage() {
                       <div className="flex items-start justify-between gap-2 mb-1.5">
                         <Link
                           href={`/projects/${project.id}`}
-                          className="font-display font-medium text-lg text-[#161513] hover:text-[#B5744C] transition-colors leading-snug text-decoration-none"
+                          className="font-display font-medium text-lg text-ink hover:text-clay transition-colors leading-snug text-decoration-none"
                         >
                           {project.name}
                         </Link>
                       </div>
 
-                      <p className="font-sans text-xs text-[#4A453D] line-clamp-2 leading-relaxed mb-4 font-light">
+                      <p className="font-sans text-xs text-muted line-clamp-2 leading-relaxed mb-4 font-light">
                         {project.description || `${project.preferences.style} aesthetic with ${project.furniture.length} items.`}
                       </p>
 
@@ -410,12 +410,12 @@ export default function ProjectsPage() {
                           {project.activePalette.map((swatch, sIdx) => (
                             <span
                               key={sIdx}
-                              className="w-3.5 h-3.5 rounded-full border border-black/10 shadow-2xs"
+                              className="w-3.5 h-3.5 rounded-full border border-ink/10 shadow-2xs"
                               style={{ backgroundColor: swatch.hex }}
                               title={swatch.name}
                             />
                           ))}
-                          <span className="text-[11px] text-[#4A453D]/70 font-sans ml-1.5">
+                          <span className="text-[11px] text-muted/70 font-sans ml-1.5">
                             {project.preferences.style}
                           </span>
                         </div>
@@ -423,9 +423,9 @@ export default function ProjectsPage() {
                     </div>
 
                     {/* Card Footer Actions */}
-                    <div className="pt-4 border-t border-[#161513]/10 flex items-center justify-between gap-2 text-xs">
-                      <div className="flex items-center gap-1 text-[#4A453D] text-[11px] font-mono">
-                        <Calendar className="w-3.5 h-3.5 text-[#596034]" />
+                    <div className="pt-4 border-t border-ink/10 flex items-center justify-between gap-2 text-xs">
+                      <div className="flex items-center gap-1 text-muted text-[11px] font-mono">
+                        <Calendar className="w-3.5 h-3.5 text-olive" />
                         <span>{dateStr}</span>
                       </div>
 
@@ -434,7 +434,7 @@ export default function ProjectsPage() {
                         <button
                           type="button"
                           onClick={() => handleExportProject(project.id, project.name)}
-                          className="p-1.5 rounded-lg text-[#161513]/60 hover:text-[#161513] hover:bg-black/5 cursor-pointer transition-colors"
+                          className="p-1.5 rounded-lg text-ink/60 hover:text-ink hover:bg-ink/5 cursor-pointer transition-colors"
                           title="Download project JSON"
                         >
                           <Download className="w-3.5 h-3.5" />
@@ -443,7 +443,7 @@ export default function ProjectsPage() {
                         <button
                           type="button"
                           onClick={() => duplicateProject(project.id)}
-                          className="p-1.5 rounded-lg text-[#161513]/60 hover:text-[#161513] hover:bg-black/5 cursor-pointer transition-colors"
+                          className="p-1.5 rounded-lg text-ink/60 hover:text-ink hover:bg-ink/5 cursor-pointer transition-colors"
                           title="Duplicate project"
                         >
                           <Copy className="w-3.5 h-3.5" />
@@ -455,7 +455,7 @@ export default function ProjectsPage() {
                             setProjectToRename({ id: project.id, name: project.name });
                             setRenameInputValue(project.name);
                           }}
-                          className="p-1.5 rounded-lg text-[#161513]/60 hover:text-[#161513] hover:bg-black/5 cursor-pointer transition-colors"
+                          className="p-1.5 rounded-lg text-ink/60 hover:text-ink hover:bg-ink/5 cursor-pointer transition-colors"
                           title="Rename project"
                         >
                           <Edit2 className="w-3.5 h-3.5" />
@@ -465,7 +465,7 @@ export default function ProjectsPage() {
                           <button
                             type="button"
                             onClick={() => setProjectToDelete({ id: project.id, name: project.name })}
-                            className="p-1.5 rounded-lg text-red-500/70 hover:text-red-600 hover:bg-red-50 cursor-pointer transition-colors"
+                            className="p-1.5 rounded-lg text-status-red-500/70 hover:text-status-red-600 hover:bg-status-red-50 cursor-pointer transition-colors"
                             title="Delete project"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -476,7 +476,7 @@ export default function ProjectsPage() {
                         <button
                           type="button"
                           onClick={() => handleOpenStudio(project.id)}
-                          className="ml-1 py-1.5 px-3 rounded-lg bg-[#161513] text-[#F4F1EA] hover:bg-[#B5744C] font-sans font-medium text-xs flex items-center gap-1 transition-colors cursor-pointer"
+                          className="ml-1 py-1.5 px-3 rounded-lg bg-solid text-[#F4F1EA] hover:bg-[#B5744C] font-sans font-medium text-xs flex items-center gap-1 transition-colors cursor-pointer"
                         >
                           <Compass className="w-3.5 h-3.5 text-[#DEC8A8]" />
                           <span>Studio</span>
@@ -490,14 +490,14 @@ export default function ProjectsPage() {
           </div>
         ) : (
           /* List View Layout */
-          <div className="bg-white/80 rounded-2xl border border-[#161513]/10 divide-y divide-[#161513]/10 overflow-hidden shadow-xs">
+          <div className="bg-surface/80 rounded-2xl border border-ink/10 divide-y divide-ink/10 overflow-hidden shadow-xs">
             {filteredProjects.map((project) => (
               <div
                 key={project.id}
                 className="p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 hover:bg-black/[0.02] transition-colors"
               >
                 <div className="flex items-center gap-4">
-                  <div className="relative w-16 h-16 rounded-xl overflow-hidden shrink-0 bg-[#161513]/10">
+                  <div className="relative w-16 h-16 rounded-xl overflow-hidden shrink-0 bg-ink/10">
                     <Image fill unoptimized
                       src={project.thumbnail || 'https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?crop=entropy&cs=srgb&fm=jpg&ixlib=rb-4.1.0&q=85&w=300'}
                       alt={project.name}
@@ -509,16 +509,16 @@ export default function ProjectsPage() {
                     <div className="flex items-center gap-2">
                       <Link
                         href={`/projects/${project.id}`}
-                        className="font-display font-medium text-base text-[#161513] hover:text-[#B5744C] text-decoration-none"
+                        className="font-display font-medium text-base text-ink hover:text-clay text-decoration-none"
                       >
                         {project.name}
                       </Link>
-                      <span className="text-[11px] font-medium bg-[#161513]/5 text-[#596034] px-2 py-0.5 rounded-full">
+                      <span className="text-[11px] font-medium bg-ink/5 text-olive px-2 py-0.5 rounded-full">
                         {project.preferences.roomType}
                       </span>
                     </div>
 
-                    <div className="text-xs text-[#4A453D] font-mono mt-1 flex items-center gap-2">
+                    <div className="text-xs text-muted font-mono mt-1 flex items-center gap-2">
                       <span>
                         {formatLength(project.room.width, settings.units)} ×{' '}
                         {formatLength(project.room.length, settings.units)}
@@ -535,7 +535,7 @@ export default function ProjectsPage() {
                   <button
                     type="button"
                     onClick={() => handleExportProject(project.id, project.name)}
-                    className="p-2 rounded-lg text-[#161513]/60 hover:text-[#161513] hover:bg-black/5 cursor-pointer transition-colors"
+                    className="p-2 rounded-lg text-ink/60 hover:text-ink hover:bg-ink/5 cursor-pointer transition-colors"
                     title="Download project JSON"
                   >
                     <Download className="w-4 h-4" />
@@ -544,7 +544,7 @@ export default function ProjectsPage() {
                   <button
                     type="button"
                     onClick={() => duplicateProject(project.id)}
-                    className="p-2 rounded-lg text-[#161513]/60 hover:text-[#161513] hover:bg-black/5"
+                    className="p-2 rounded-lg text-ink/60 hover:text-ink hover:bg-ink/5"
                     title="Duplicate"
                   >
                     <Copy className="w-4 h-4" />
@@ -553,7 +553,7 @@ export default function ProjectsPage() {
                   <button
                     type="button"
                     onClick={() => handleOpenStudio(project.id)}
-                    className="py-2 px-4 rounded-full bg-[#161513] text-[#F4F1EA] hover:bg-[#B5744C] text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+                    className="py-2 px-4 rounded-full bg-solid text-[#F4F1EA] hover:bg-[#B5744C] text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
                   >
                     <Compass className="w-3.5 h-3.5 text-[#DEC8A8]" />
                     <span>Open in Studio</span>
@@ -573,21 +573,21 @@ export default function ProjectsPage() {
               initial={{ opacity: 0, scale: 0.95, y: 12 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 12 }}
-              className="bg-[#F4F1EA] text-[#161513] w-full max-w-lg p-6 sm:p-8 rounded-3xl border border-[#161513]/15 shadow-2xl space-y-5"
+              className="bg-canvas text-ink w-full max-w-lg p-6 sm:p-8 rounded-3xl border border-ink/15 shadow-2xl space-y-5"
             >
-              <div className="flex items-center justify-between pb-3 border-b border-[#161513]/10">
+              <div className="flex items-center justify-between pb-3 border-b border-ink/10">
                 <div>
-                  <h3 className="font-display font-medium text-2xl m-0 tracking-tight text-[#161513]">
+                  <h3 className="font-display font-medium text-2xl m-0 tracking-tight text-ink">
                     Create New Room Design
                   </h3>
-                  <p className="text-xs text-[#4A453D] mt-1 m-0">
+                  <p className="text-xs text-muted mt-1 m-0">
                     Define boundary dimensions and room purpose. You can refine everything in Studio.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setIsCreateModalOpen(false)}
-                  className="p-1 rounded-full hover:bg-black/5 text-[#161513]/60"
+                  className="p-1 rounded-full hover:bg-ink/5 text-ink/60"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -596,7 +596,7 @@ export default function ProjectsPage() {
               <form onSubmit={handleCreateSubmit} className="space-y-4 text-xs font-sans">
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="font-semibold uppercase tracking-wider text-[11px] text-[#596034]">
+                    <label className="font-semibold uppercase tracking-wider text-[11px] text-olive">
                       Project Name
                     </label>
                     {modalNameVoice.isSupported && (
@@ -606,7 +606,7 @@ export default function ProjectsPage() {
                         className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border cursor-pointer transition-colors ${
                           modalNameVoice.isListening
                             ? 'bg-[#B5744C] text-white border-[#B5744C]'
-                            : 'bg-white text-[#161513] border-[#161513]/15 hover:border-[#B5744C]'
+                            : 'bg-surface text-ink border-ink/15 hover:border-[#B5744C]'
                         }`}
                       >
                         {modalNameVoice.isListening ? (
@@ -616,7 +616,7 @@ export default function ProjectsPage() {
                           </>
                         ) : (
                           <>
-                            <Mic className="w-3 h-3 text-[#B5744C]" />
+                            <Mic className="w-3 h-3 text-clay" />
                             <span>Speak</span>
                           </>
                         )}
@@ -629,12 +629,12 @@ export default function ProjectsPage() {
                     value={newName}
                     onChange={(e) => setNewName(e.target.value)}
                     placeholder="e.g. Master Bedroom Sanctuary, Attic Loft"
-                    className="w-full bg-white border border-[#161513]/20 rounded-xl p-3 text-sm focus:ring-1 focus:ring-[#B5744C] outline-none"
+                    className="w-full bg-surface border border-ink/20 rounded-xl p-3 text-sm focus:ring-1 focus:ring-[#B5744C] outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-semibold mb-1 uppercase tracking-wider text-[11px] text-[#596034]">
+                  <label className="block font-semibold mb-1 uppercase tracking-wider text-[11px] text-olive">
                     Room Category
                   </label>
                   <div className="grid grid-cols-2 gap-2">
@@ -651,8 +651,8 @@ export default function ProjectsPage() {
                         }}
                         className={`p-2.5 rounded-xl text-left border text-xs font-medium transition-all cursor-pointer ${
                           newRoomType === type
-                            ? 'bg-[#161513] text-[#F4F1EA] border-[#161513]'
-                            : 'bg-white text-[#161513] border-[#161513]/15 hover:border-[#161513]/30'
+                            ? 'bg-solid text-[#F4F1EA] border-ink'
+                            : 'bg-surface text-ink border-ink/15 hover:border-ink/30'
                         }`}
                       >
                         {type}
@@ -664,7 +664,7 @@ export default function ProjectsPage() {
                 <BudgetFields value={budgetDraft} onChange={setBudgetDraft} />
                 <div className="grid grid-cols-3 gap-3">
                   <div>
-                    <label className="block font-semibold mb-1 uppercase tracking-wider text-[11px] text-[#596034]">
+                    <label className="block font-semibold mb-1 uppercase tracking-wider text-[11px] text-olive">
                       Width (m)
                     </label>
                     <input
@@ -674,12 +674,12 @@ export default function ProjectsPage() {
                       max={15}
                       value={newWidth}
                       onChange={(e) => setNewWidth(Number(e.target.value))}
-                      className="w-full bg-white border border-[#161513]/20 rounded-xl p-2.5 font-mono text-xs focus:ring-1 focus:ring-[#B5744C] outline-none"
+                      className="w-full bg-surface border border-ink/20 rounded-xl p-2.5 font-mono text-xs focus:ring-1 focus:ring-[#B5744C] outline-none"
                     />
                   </div>
 
                   <div>
-                    <label className="block font-semibold mb-1 uppercase tracking-wider text-[11px] text-[#596034]">
+                    <label className="block font-semibold mb-1 uppercase tracking-wider text-[11px] text-olive">
                       Length (m)
                     </label>
                     <input
@@ -689,12 +689,12 @@ export default function ProjectsPage() {
                       max={15}
                       value={newLength}
                       onChange={(e) => setNewLength(Number(e.target.value))}
-                      className="w-full bg-white border border-[#161513]/20 rounded-xl p-2.5 font-mono text-xs focus:ring-1 focus:ring-[#B5744C] outline-none"
+                      className="w-full bg-surface border border-ink/20 rounded-xl p-2.5 font-mono text-xs focus:ring-1 focus:ring-[#B5744C] outline-none"
                     />
                   </div>
 
                   <div>
-                    <label className="block font-semibold mb-1 uppercase tracking-wider text-[11px] text-[#596034]">
+                    <label className="block font-semibold mb-1 uppercase tracking-wider text-[11px] text-olive">
                       Height (m)
                     </label>
                     <input
@@ -704,22 +704,22 @@ export default function ProjectsPage() {
                       max={5}
                       value={newHeight}
                       onChange={(e) => setNewHeight(Number(e.target.value))}
-                      className="w-full bg-white border border-[#161513]/20 rounded-xl p-2.5 font-mono text-xs focus:ring-1 focus:ring-[#B5744C] outline-none"
+                      className="w-full bg-surface border border-ink/20 rounded-xl p-2.5 font-mono text-xs focus:ring-1 focus:ring-[#B5744C] outline-none"
                     />
                   </div>
                 </div>
 
-                <div className="pt-4 flex items-center justify-end gap-2 border-t border-[#161513]/10">
+                <div className="pt-4 flex items-center justify-end gap-2 border-t border-ink/10">
                   <button
                     type="button"
                     onClick={() => setIsCreateModalOpen(false)}
-                    className="py-2.5 px-4 rounded-xl border border-[#161513]/20 hover:bg-black/5 text-xs font-medium cursor-pointer"
+                    className="py-2.5 px-4 rounded-xl border border-ink/20 hover:bg-ink/5 text-xs font-medium cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
-                    className="py-2.5 px-6 rounded-xl bg-[#161513] text-[#F4F1EA] hover:bg-[#B5744C] text-xs font-semibold cursor-pointer transition-colors shadow-md flex items-center gap-1.5"
+                    className="py-2.5 px-6 rounded-xl bg-solid text-[#F4F1EA] hover:bg-[#B5744C] text-xs font-semibold cursor-pointer transition-colors shadow-md flex items-center gap-1.5"
                   >
                     <span>Create & Launch Studio</span>
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -739,19 +739,19 @@ export default function ProjectsPage() {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-[#F4F1EA] text-[#161513] w-full max-w-sm p-6 rounded-3xl border border-red-200 shadow-2xl space-y-4"
+              className="bg-canvas text-ink w-full max-w-sm p-6 rounded-3xl border border-red-200 shadow-2xl space-y-4"
             >
-              <h3 className="font-display font-medium text-lg text-red-950 m-0">
+              <h3 className="font-display font-medium text-lg text-status-red-950 m-0">
                 Delete Project?
               </h3>
-              <p className="text-xs text-[#4A453D] leading-relaxed m-0">
-                Are you sure you want to delete <strong className="text-[#161513]">&quot;{projectToDelete.name}&quot;</strong>? This will remove its furniture layout and room dimensions from local storage.
+              <p className="text-xs text-muted leading-relaxed m-0">
+                Are you sure you want to delete <strong className="text-ink">&quot;{projectToDelete.name}&quot;</strong>? This will remove its furniture layout and room dimensions from local storage.
               </p>
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setProjectToDelete(null)}
-                  className="py-2 px-4 rounded-xl border border-[#161513]/20 text-xs font-medium hover:bg-black/5 cursor-pointer"
+                  className="py-2 px-4 rounded-xl border border-ink/20 text-xs font-medium hover:bg-ink/5 cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -779,7 +779,7 @@ export default function ProjectsPage() {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-[#F4F1EA] text-[#161513] w-full max-w-sm p-6 rounded-3xl border border-[#161513]/15 shadow-2xl space-y-4"
+              className="bg-canvas text-ink w-full max-w-sm p-6 rounded-3xl border border-ink/15 shadow-2xl space-y-4"
             >
               <h3 className="font-display font-medium text-lg m-0">Rename Project</h3>
               <form onSubmit={handleRenameSubmit} className="space-y-3">
@@ -789,19 +789,19 @@ export default function ProjectsPage() {
                   required
                   value={renameInputValue}
                   onChange={(e) => setRenameInputValue(e.target.value)}
-                  className="w-full bg-white border border-[#161513]/20 rounded-xl p-2.5 text-xs focus:ring-1 focus:ring-[#B5744C] outline-none"
+                  className="w-full bg-surface border border-ink/20 rounded-xl p-2.5 text-xs focus:ring-1 focus:ring-[#B5744C] outline-none"
                 />
                 <div className="flex items-center justify-end gap-2 pt-1">
                   <button
                     type="button"
                     onClick={() => setProjectToRename(null)}
-                    className="py-2 px-3 rounded-xl border border-[#161513]/20 text-xs font-medium hover:bg-black/5 cursor-pointer"
+                    className="py-2 px-3 rounded-xl border border-ink/20 text-xs font-medium hover:bg-ink/5 cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
-                    className="py-2 px-4 rounded-xl bg-[#161513] hover:bg-[#B5744C] text-[#F4F1EA] text-xs font-semibold cursor-pointer transition-colors"
+                    className="py-2 px-4 rounded-xl bg-solid hover:bg-[#B5744C] text-[#F4F1EA] text-xs font-semibold cursor-pointer transition-colors"
                   >
                     Save
                   </button>

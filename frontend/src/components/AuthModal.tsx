@@ -124,7 +124,7 @@ export default function AuthModal() {
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="relative w-full max-w-[420px] bg-[#F4F1EA] rounded-2xl shadow-2xl border border-[#161513]/10 overflow-hidden"
+              className="relative w-full max-w-[420px] bg-canvas rounded-2xl shadow-2xl border border-ink/10 overflow-hidden"
             >
               {/* Decorative top bar */}
               <div className="h-1 w-full bg-gradient-to-r from-[#B5744C] via-[#DEC8A8] to-[#596034]" />
@@ -134,15 +134,15 @@ export default function AuthModal() {
                 <div className="flex items-start justify-between mb-6">
                   <div>
                     <div className="flex items-center gap-1.5 mb-1">
-                      <span className="font-display font-medium text-[20px] tracking-tight text-[#161513]">
+                      <span className="font-display font-medium text-[20px] tracking-tight text-ink">
                         RoomWise
                       </span>
                       <span className="w-1.5 h-1.5 rounded-full bg-[#B5744C] animate-pulse" />
                     </div>
-                    <h2 className="font-display font-medium text-[26px] leading-tight tracking-tight text-[#161513]">
+                    <h2 className="font-display font-medium text-[26px] leading-tight tracking-tight text-ink">
                       {mode === 'login' ? 'Welcome back' : 'Create account'}
                     </h2>
-                    <p className="font-sans text-sm text-[#161513]/60 mt-0.5">
+                    <p className="font-sans text-sm text-ink/60 mt-0.5">
                       {mode === 'login'
                         ? 'Sign in to access your designs'
                         : 'Start designing your dream space'}
@@ -151,7 +151,7 @@ export default function AuthModal() {
                   <button
                     type="button"
                     onClick={closeAuthModal}
-                    className="mt-1 w-8 h-8 rounded-full border border-[#161513]/15 flex items-center justify-center text-[#161513]/50 hover:text-[#161513] hover:bg-black/5 transition-all cursor-pointer"
+                    className="mt-1 w-8 h-8 rounded-full border border-ink/15 flex items-center justify-center text-ink/50 hover:text-ink hover:bg-ink/5 transition-all cursor-pointer"
                     aria-label="Close"
                   >
                     <X className="w-4 h-4" />
@@ -159,7 +159,7 @@ export default function AuthModal() {
                 </div>
 
                 {/* Mode toggle tabs */}
-                <div className="flex gap-1 p-1 bg-[#161513]/6 rounded-xl mb-6">
+                <div className="flex gap-1 p-1 bg-ink/6 rounded-xl mb-6">
                   {(['login', 'signup'] as const).map((m) => (
                     <button
                       key={m}
@@ -167,8 +167,8 @@ export default function AuthModal() {
                       onClick={() => switchMode(m)}
                       className={`flex-1 py-2 text-sm font-sans font-medium rounded-lg transition-all duration-200 cursor-pointer ${
                         mode === m
-                          ? 'bg-[#161513] text-[#F4F1EA] shadow-sm'
-                          : 'text-[#161513]/60 hover:text-[#161513]'
+                          ? 'bg-solid text-[#F4F1EA] shadow-sm'
+                          : 'text-ink/60 hover:text-ink'
                       }`}
                     >
                       {m === 'login' ? 'Sign In' : 'Sign Up'}
@@ -183,7 +183,7 @@ export default function AuthModal() {
                       initial={{ opacity: 0, height: 0, marginBottom: 0 }}
                       animate={{ opacity: 1, height: 'auto', marginBottom: 16 }}
                       exit={{ opacity: 0, height: 0, marginBottom: 0 }}
-                      className="flex items-start gap-2.5 bg-red-50 border border-red-200 text-red-700 rounded-xl px-3.5 py-3 text-sm font-sans overflow-hidden"
+                      className="flex items-start gap-2.5 bg-status-red-50 border border-red-200 text-status-red-700 rounded-xl px-3.5 py-3 text-sm font-sans overflow-hidden"
                     >
                       <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" />
                       <span>{error}</span>
@@ -197,12 +197,12 @@ export default function AuthModal() {
                   <div className="flex flex-col gap-1.5">
                     <label
                       htmlFor="auth-username"
-                      className="font-sans text-xs font-medium text-[#161513]/70 uppercase tracking-wide"
+                      className="font-sans text-xs font-medium text-ink/70 uppercase tracking-wide"
                     >
                       Username
                     </label>
                     <div className="relative">
-                      <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#161513]/40" />
+                      <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-ink/40" />
                       <input
                         id="auth-username"
                         ref={usernameRef}
@@ -212,7 +212,7 @@ export default function AuthModal() {
                         onChange={(e) => setUsername(e.target.value)}
                         placeholder="e.g. test"
                         required
-                        className="w-full pl-10 pr-4 py-3 rounded-xl border border-[#161513]/15 bg-white/70 font-sans text-sm text-[#161513] placeholder:text-[#161513]/35 focus:outline-none focus:ring-2 focus:ring-[#B5744C]/40 focus:border-[#B5744C] transition-all"
+                        className="w-full pl-10 pr-4 py-3 rounded-xl border border-ink/15 bg-surface/70 font-sans text-sm text-ink placeholder:text-ink/35 focus:outline-none focus:ring-2 focus:ring-[#B5744C]/40 focus:border-[#B5744C] transition-all"
                       />
                     </div>
                   </div>
@@ -221,12 +221,12 @@ export default function AuthModal() {
                   <div className="flex flex-col gap-1.5">
                     <label
                       htmlFor="auth-password"
-                      className="font-sans text-xs font-medium text-[#161513]/70 uppercase tracking-wide"
+                      className="font-sans text-xs font-medium text-ink/70 uppercase tracking-wide"
                     >
                       Password
                     </label>
                     <div className="relative">
-                      <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#161513]/40" />
+                      <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-ink/40" />
                       <input
                         id="auth-password"
                         type={showPassword ? 'text' : 'password'}
@@ -235,12 +235,12 @@ export default function AuthModal() {
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder={mode === 'login' ? 'Your password' : 'Min. 6 characters'}
                         required
-                        className="w-full pl-10 pr-11 py-3 rounded-xl border border-[#161513]/15 bg-white/70 font-sans text-sm text-[#161513] placeholder:text-[#161513]/35 focus:outline-none focus:ring-2 focus:ring-[#B5744C]/40 focus:border-[#B5744C] transition-all"
+                        className="w-full pl-10 pr-11 py-3 rounded-xl border border-ink/15 bg-surface/70 font-sans text-sm text-ink placeholder:text-ink/35 focus:outline-none focus:ring-2 focus:ring-[#B5744C]/40 focus:border-[#B5744C] transition-all"
                       />
                       <button
                         type="button"
                         onClick={() => setShowPassword(!showPassword)}
-                        className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#161513]/40 hover:text-[#161513]/70 transition-colors cursor-pointer"
+                        className="absolute right-3.5 top-1/2 -translate-y-1/2 text-ink/40 hover:text-ink/70 transition-colors cursor-pointer"
                         aria-label={showPassword ? 'Hide password' : 'Show password'}
                       >
                         {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -259,12 +259,12 @@ export default function AuthModal() {
                       >
                         <label
                           htmlFor="auth-confirm"
-                          className="font-sans text-xs font-medium text-[#161513]/70 uppercase tracking-wide"
+                          className="font-sans text-xs font-medium text-ink/70 uppercase tracking-wide"
                         >
                           Confirm Password
                         </label>
                         <div className="relative">
-                          <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#161513]/40" />
+                          <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-ink/40" />
                           <input
                             id="auth-confirm"
                             type={showConfirm ? 'text' : 'password'}
@@ -273,12 +273,12 @@ export default function AuthModal() {
                             onChange={(e) => setConfirmPassword(e.target.value)}
                             placeholder="Repeat password"
                             required={mode === 'signup'}
-                            className="w-full pl-10 pr-11 py-3 rounded-xl border border-[#161513]/15 bg-white/70 font-sans text-sm text-[#161513] placeholder:text-[#161513]/35 focus:outline-none focus:ring-2 focus:ring-[#B5744C]/40 focus:border-[#B5744C] transition-all"
+                            className="w-full pl-10 pr-11 py-3 rounded-xl border border-ink/15 bg-surface/70 font-sans text-sm text-ink placeholder:text-ink/35 focus:outline-none focus:ring-2 focus:ring-[#B5744C]/40 focus:border-[#B5744C] transition-all"
                           />
                           <button
                             type="button"
                             onClick={() => setShowConfirm(!showConfirm)}
-                            className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#161513]/40 hover:text-[#161513]/70 transition-colors cursor-pointer"
+                            className="absolute right-3.5 top-1/2 -translate-y-1/2 text-ink/40 hover:text-ink/70 transition-colors cursor-pointer"
                             aria-label={showConfirm ? 'Hide password' : 'Show password'}
                           >
                             {showConfirm ? (
@@ -296,7 +296,7 @@ export default function AuthModal() {
                   <button
                     type="submit"
                     disabled={loading}
-                    className="mt-1 w-full py-3.5 rounded-xl bg-[#161513] text-[#F4F1EA] font-sans font-medium text-sm flex items-center justify-center gap-2 hover:bg-[#2a2824] active:scale-[0.98] transition-all disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer focus-visible:ring-2 focus-visible:ring-[#B5744C] focus-visible:ring-offset-2"
+                    className="mt-1 w-full py-3.5 rounded-xl bg-solid text-[#F4F1EA] font-sans font-medium text-sm flex items-center justify-center gap-2 hover:bg-[#2a2824] active:scale-[0.98] transition-all disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer focus-visible:ring-2 focus-visible:ring-[#B5744C] focus-visible:ring-offset-2"
                   >
                     {loading ? (
                       <svg
@@ -324,9 +324,9 @@ export default function AuthModal() {
 
                 {/* Footer note */}
                 {mode === 'login' && (
-                  <p className="font-sans text-xs text-[#161513]/45 text-center mt-5">
-                    Demo credentials: <span className="font-medium text-[#161513]/65">test</span> /{' '}
-                    <span className="font-medium text-[#161513]/65">test123</span>
+                  <p className="font-sans text-xs text-ink/45 text-center mt-5">
+                    Demo credentials: <span className="font-medium text-ink/65">test</span> /{' '}
+                    <span className="font-medium text-ink/65">test123</span>
                   </p>
                 )}
               </div>

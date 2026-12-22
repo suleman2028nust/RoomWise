@@ -1,4 +1,5 @@
 import { CatalogItem } from '@/types/roomwise';
+import { collection } from './collection';
 
 export const FURNITURE_CATALOG: CatalogItem[] = [
   { id: 'ceramic-vase', name: 'Glazed Ceramic Vase', category: 'decor', price: 2600, defaultColor: '#86988B',
@@ -871,4 +872,5 @@ export const FURNITURE_CATALOG: CatalogItem[] = [
       { bx: 0, by: .20, bz: 0, bw: .32, bh: .40, bd: .32, material: 'accent' },
       { bx: 0, by: .66, bz: 0, bw: .50, bh: .48, bd: .43, material: 'trim' },
     ] },
+  ...collection,
 ];

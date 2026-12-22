@@ -7,7 +7,7 @@ export default function AppFooter() {
   const currentYear = 2026;
 
   return (
-    <footer className="w-full bg-[#161513] text-[#F4F1EA] border-t border-[#F4F1EA]/10 pt-16 pb-12 px-6 sm:px-8 mt-auto select-none">
+    <footer className="w-full bg-solid text-[#F4F1EA] border-t border-[#F4F1EA]/10 pt-16 pb-12 px-6 sm:px-8 mt-auto select-none">
       <div className="max-w-[1360px] mx-auto">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-10 pb-12 border-b border-white/10">
           {/* Brand info */}
@@ -34,7 +34,7 @@ export default function AppFooter() {
           {/* Navigation Columns */}
           <div className="md:col-span-7 grid grid-cols-2 sm:grid-cols-3 gap-8">
             <div className="flex flex-col gap-2.5 font-sans text-xs">
-              <span className="font-semibold uppercase tracking-wider text-[#596034] text-[11px] mb-1">
+              <span className="font-semibold uppercase tracking-wider text-olive text-[11px] mb-1">
                 Workspace
               </span>
               <Link href="/projects" className="text-[#F4F1EA]/75 hover:text-[#F4F1EA] transition-colors text-decoration-none">
@@ -46,7 +46,7 @@ export default function AppFooter() {
             </div>
 
             <div className="flex flex-col gap-2.5 font-sans text-xs">
-              <span className="font-semibold uppercase tracking-wider text-[#B5744C] text-[11px] mb-1">
+              <span className="font-semibold uppercase tracking-wider text-clay text-[11px] mb-1">
                 Resources
               </span>
               <Link href="/help" className="text-[#F4F1EA]/75 hover:text-[#F4F1EA] transition-colors text-decoration-none">

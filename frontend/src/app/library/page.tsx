@@ -59,22 +59,22 @@ export default function DesignLibraryPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F1EA] text-[#161513] flex flex-col selection:bg-[#B5744C] selection:text-[#F4F1EA]">
+    <div className="min-h-screen bg-canvas text-ink flex flex-col selection:bg-[#B5744C] selection:text-[#F4F1EA]">
       <AppHeader />
 
       <main className="flex-1 max-w-[1360px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
         {/* Header Block */}
-        <section className="pb-8 border-b border-[#161513]/10">
+        <section className="pb-8 border-b border-ink/10">
           <div className="flex items-center gap-2 mb-2">
             <span className="w-2 h-2 rounded-full bg-[#B5744C]" />
-            <span className="font-sans text-xs uppercase tracking-widest text-[#596034] font-semibold">
+            <span className="font-sans text-xs uppercase tracking-widest text-olive font-semibold">
               Curated Concept Library
             </span>
           </div>
-          <h1 className="font-display font-medium text-3xl sm:text-4xl lg:text-5xl tracking-tight text-[#161513] m-0">
+          <h1 className="font-display font-medium text-3xl sm:text-4xl lg:text-5xl tracking-tight text-ink m-0">
             Architectural Interior Concepts
           </h1>
-          <p className="font-sans text-sm sm:text-base text-[#4A453D] mt-2 max-w-2xl font-light leading-relaxed">
+          <p className="font-sans text-sm sm:text-base text-muted mt-2 max-w-2xl font-light leading-relaxed">
             Explore curated design languages with harmonized color palettes, characteristic materials, and balanced furniture arrangements. Apply any concept directly to your active room.
           </p>
         </section>
@@ -90,8 +90,8 @@ export default function DesignLibraryPage() {
                 onClick={() => setSelectedStyle(style)}
                 className={`text-xs font-medium px-4 py-2 rounded-full border transition-all shrink-0 cursor-pointer ${
                   active
-                    ? 'bg-[#161513] text-[#F4F1EA] border-[#161513]'
-                    : 'bg-white/70 text-[#161513] border-[#161513]/15 hover:border-[#161513]/30'
+                    ? 'bg-solid text-[#F4F1EA] border-ink'
+                    : 'bg-surface/70 text-ink border-ink/15 hover:border-ink/30'
                 }`}
               >
                 {style}
@@ -108,10 +108,10 @@ export default function DesignLibraryPage() {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.45, delay: idx * 0.08 }}
-              className="bg-white/80 rounded-3xl border border-[#161513]/10 overflow-hidden hover:border-[#B5744C]/50 hover:shadow-xl transition-all duration-300 flex flex-col group"
+              className="bg-surface/80 rounded-3xl border border-ink/10 overflow-hidden hover:border-[#B5744C]/50 hover:shadow-xl transition-all duration-300 flex flex-col group"
             >
               {/* Concept Hero Image Banner */}
-              <div className="relative aspect-[16/10] overflow-hidden bg-[#161513]/5">
+              <div className="relative aspect-[16/10] overflow-hidden bg-ink/5">
                 <Image fill unoptimized
                   src={concept.imageUrl}
                   alt={concept.name}
@@ -136,30 +136,30 @@ export default function DesignLibraryPage() {
               {/* Card Body */}
               <div className="p-6 sm:p-7 flex-1 flex flex-col justify-between space-y-6">
                 <div className="space-y-4">
-                  <p className="font-sans text-xs sm:text-sm text-[#4A453D] leading-relaxed m-0 font-light">
+                  <p className="font-sans text-xs sm:text-sm text-muted leading-relaxed m-0 font-light">
                     {concept.description}
                   </p>
 
                   {/* Harmonized Palette Swatches */}
                   <div>
-                    <div className="text-[11px] font-semibold uppercase tracking-wider text-[#596034] mb-2">
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-olive mb-2">
                       Harmonized Palette
                     </div>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                       {concept.palette.map((swatch, sIdx) => (
                         <div
                           key={sIdx}
-                          className="bg-white p-2 rounded-xl border border-[#161513]/10 flex items-center gap-2"
+                          className="bg-surface p-2 rounded-xl border border-ink/10 flex items-center gap-2"
                         >
                           <span
-                            className="w-5 h-5 rounded-full border border-black/10 shrink-0"
+                            className="w-5 h-5 rounded-full border border-ink/10 shrink-0"
                             style={{ backgroundColor: swatch.hex }}
                           />
                           <div className="overflow-hidden">
-                            <div className="text-[11px] font-medium text-[#161513] truncate">
+                            <div className="text-[11px] font-medium text-ink truncate">
                               {swatch.name}
                             </div>
-                            <div className="text-[10px] font-mono text-[#4A453D]/70">
+                            <div className="text-[10px] font-mono text-muted/70">
                               {swatch.hex}
                             </div>
                           </div>
@@ -170,14 +170,14 @@ export default function DesignLibraryPage() {
 
                   {/* Tactile Key Materials */}
                   <div>
-                    <div className="text-[11px] font-semibold uppercase tracking-wider text-[#596034] mb-2">
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-olive mb-2">
                       Key Materials
                     </div>
                     <div className="flex flex-wrap gap-1.5">
                       {concept.keyMaterials.map((mat, mIdx) => (
                         <span
                           key={mIdx}
-                          className="text-xs bg-[#161513]/5 text-[#161513] px-2.5 py-1 rounded-full border border-[#161513]/10"
+                          className="text-xs bg-ink/5 text-ink px-2.5 py-1 rounded-full border border-ink/10"
                         >
                           {mat}
                         </span>
@@ -187,18 +187,18 @@ export default function DesignLibraryPage() {
 
                   {/* Recommended Catalog Items */}
                   <div>
-                    <div className="text-[11px] font-semibold uppercase tracking-wider text-[#596034] mb-1">
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-olive mb-1">
                       Featured Pieces
                     </div>
-                    <p className="text-xs font-mono text-[#4A453D] m-0">
+                    <p className="text-xs font-mono text-muted m-0">
                       {concept.suggestedItems.join(' · ')}
                     </p>
                   </div>
                 </div>
 
                 {/* Bottom Actions */}
-                <div className="pt-4 border-t border-[#161513]/10 flex items-center justify-between gap-3">
-                  <span className="text-[11px] font-mono text-[#4A453D] hidden sm:inline">
+                <div className="pt-4 border-t border-ink/10 flex items-center justify-between gap-3">
+                  <span className="text-[11px] font-mono text-muted hidden sm:inline">
                     Ideal: {concept.idealFor}
                   </span>
 
@@ -209,18 +209,18 @@ export default function DesignLibraryPage() {
                       onClick={() => handleApplyToActive(concept)}
                       className={`py-2 px-3.5 rounded-full text-xs font-sans font-medium border transition-all cursor-pointer flex items-center gap-1.5 ${
                         appliedConceptId === concept.id
-                          ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
-                          : 'bg-white border-[#161513]/15 text-[#161513] hover:bg-black/5'
+                          ? 'bg-status-emerald-50 border-emerald-300 text-status-emerald-800'
+                          : 'bg-surface border-ink/15 text-ink hover:bg-ink/5'
                       }`}
                     >
                       {appliedConceptId === concept.id ? (
                         <>
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                          <CheckCircle2 className="w-3.5 h-3.5 text-status-emerald-600" />
                           <span>Applied to Room</span>
                         </>
                       ) : (
                         <>
-                          <Palette className="w-3.5 h-3.5 text-[#596034]" />
+                          <Palette className="w-3.5 h-3.5 text-olive" />
                           <span>Apply to Room</span>
                         </>
                       )}
@@ -230,7 +230,7 @@ export default function DesignLibraryPage() {
                     <button
                       type="button"
                       onClick={() => handleCreateWithConcept(concept)}
-                      className="py-2 px-4 rounded-full bg-[#161513] text-[#F4F1EA] hover:bg-[#B5744C] text-xs font-sans font-semibold transition-all cursor-pointer shadow-sm flex items-center gap-1.5"
+                      className="py-2 px-4 rounded-full bg-solid text-[#F4F1EA] hover:bg-[#B5744C] text-xs font-sans font-semibold transition-all cursor-pointer shadow-sm flex items-center gap-1.5"
                     >
                       <span>New Project</span>
                       <ArrowRight className="w-3.5 h-3.5" />

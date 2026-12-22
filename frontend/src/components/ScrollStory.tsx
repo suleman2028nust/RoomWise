@@ -191,7 +191,6 @@ export default function ScrollStory() {
   const containerRef = useRef<HTMLDivElement>(null);
   const stickyRef = useRef<HTMLDivElement>(null);
 
-  const targetProgress = useRef<number>(0);
   const [f, setF] = useState<number>(0);
   const [dims, setDims] = useState<[number, number]>([1200, 800]);
   const openStudio = useRoomStore((state) => state.openStudio);
@@ -200,13 +199,6 @@ export default function ScrollStory() {
     target: containerRef,
     offset: ["start start", "end end"],
   });
-
-  useEffect(() => {
-    const unsub = scrollYProgress.on("change", (v) => {
-      targetProgress.current = v;
-    });
-    return () => unsub();
-  }, [scrollYProgress]);
 
   useEffect(() => {
     const updateDims = () => {
@@ -219,24 +211,31 @@ export default function ScrollStory() {
     const ro = new ResizeObserver(updateDims);
     if (stickyRef.current) ro.observe(stickyRef.current);
 
-    let rafId: number;
-    let curr = targetProgress.current;
-
+    let rafId: number | undefined;
+    let curr = 0;
     const tick = () => {
-      rafId = requestAnimationFrame(tick);
-      const diff = targetProgress.current - curr;
-      if (Math.abs(diff) > 0.0001) {
+      rafId = undefined;
+      const target = scrollYProgress.get();
+      const diff = target - curr;
+      if (Math.abs(diff) <= 0.0001) {
+        curr = target;
+      } else {
         curr += diff * 0.12;
-        setF(curr);
+        rafId = requestAnimationFrame(tick);
       }
+      setF(curr);
     };
-    rafId = requestAnimationFrame(tick);
+    const unsubscribe = scrollYProgress.on("change", () => {
+      if (rafId === undefined) rafId = requestAnimationFrame(tick);
+    });
+    tick();
 
     return () => {
-      cancelAnimationFrame(rafId);
+      unsubscribe();
+      if (rafId !== undefined) cancelAnimationFrame(rafId);
       ro.disconnect();
     };
-  }, []);
+  }, [scrollYProgress]);
 
   const [width, height] = dims;
   const isDesktop = width > 820;
@@ -636,12 +635,12 @@ export default function ScrollStory() {
     <section
       id="story"
       ref={containerRef}
-      className="relative w-full h-[5400px] bg-[#F4F1EA]"
+      className="relative w-full h-[5400px] bg-canvas"
     >
       {/* Sticky 100vh canvas viewport */}
       <div
         ref={stickyRef}
-        className="sticky top-0 h-screen w-full overflow-hidden bg-[#F4F1EA]"
+        className="sticky top-0 h-screen w-full overflow-hidden bg-canvas"
       >
         {/* The Isometric SVG Engine */}
         <svg
@@ -687,17 +686,17 @@ export default function ScrollStory() {
               className="absolute left-[clamp(24px,5vw,72px)] bottom-[clamp(56px,12vh,120px)] w-[min(500px,calc(100%-48px))] select-none"
             >
               {/* Scene Number */}
-              <div className="font-sans text-xs tracking-[0.18em] text-[#596034] mb-4.5 font-medium">
+              <div className="font-sans text-xs tracking-[0.18em] text-olive mb-4.5 font-medium">
                 0{idx + 1} / 05
               </div>
 
               {/* Title */}
-              <h2 className="font-display font-medium text-[clamp(27px,3.7vw,51px)] leading-[1.04] m-0 text-[#161513] tracking-[-0.03em]">
+              <h2 className="font-display font-medium text-[clamp(27px,3.7vw,51px)] leading-[1.04] m-0 text-ink tracking-[-0.03em]">
                 {title}
               </h2>
 
               {/* Description */}
-              <p className="font-sans text-[17px] leading-[1.55] text-[#4A453D] mt-5 max-w-[430px]">
+              <p className="font-sans text-[17px] leading-[1.55] text-muted mt-5 max-w-[430px]">
                 {desc}
               </p>
 
@@ -706,7 +705,7 @@ export default function ScrollStory() {
                 <div
                   role="status"
                   style={{
-                    color: collisionState === 1 ? "#A3281F" : "#4F5A2E",
+                    color: collisionState === 1 ? "var(--color-red-700)" : "var(--color-olive)",
                     borderColor: "currentColor",
                   }}
                   className="mt-[22px] font-sans text-sm font-semibold border inline-block px-3.5 py-2 rounded-full transition-colors duration-300"
@@ -732,9 +731,9 @@ export default function ScrollStory() {
                         onClick={() => scrollToStyle(styleIdx)}
                         style={{
                           background: isSelected ? "#161513" : "transparent",
-                          color: isSelected ? "#F4F1EA" : "#161513",
+                          color: isSelected ? "#F4F1EA" : "var(--color-ink)",
                         }}
-                        className="font-sans text-[13px] px-3.5 py-2 min-h-[38px] rounded-full border border-[#161513] transition-all duration-300 font-medium cursor-pointer hover:opacity-80 active:scale-95 focus-visible:ring-2 focus-visible:ring-[#161513] focus-visible:ring-offset-2"
+                        className="font-sans text-[13px] px-3.5 py-2 min-h-[38px] rounded-full border border-ink transition-all duration-300 font-medium cursor-pointer hover:opacity-80 active:scale-95 focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2"
                       >
                         {styleName}
                       </button>
@@ -749,7 +748,7 @@ export default function ScrollStory() {
                   <button
                     type="button"
                     onClick={() => openStudio()}
-                    className="rwb font-sans text-base font-medium bg-[#161513] text-[#F4F1EA] border-0 rounded-full px-[30px] py-4 cursor-pointer hover:scale-105 active:scale-95 transition-transform focus-visible:ring-2 focus-visible:ring-[#161513] focus-visible:ring-offset-2 shadow-lg"
+                    className="rwb font-sans text-base font-medium bg-solid text-[#F4F1EA] border-0 rounded-full px-[30px] py-4 cursor-pointer hover:scale-105 active:scale-95 transition-transform focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 shadow-lg"
                   >
                     Start Designing
                   </button>
@@ -773,7 +772,7 @@ export default function ScrollStory() {
                 aria-label={`Go to scene ${idx + 1}: ${SCENES[idx][0]}`}
                 aria-current={isCurrent ? "step" : undefined}
                 onClick={() => scrollToScene(idx)}
-                className="w-8 h-8 flex items-center justify-center p-0 bg-transparent border-0 cursor-pointer focus-visible:ring-2 focus-visible:ring-[#161513] focus-visible:ring-offset-2 rounded-full group"
+                className="w-8 h-8 flex items-center justify-center p-0 bg-transparent border-0 cursor-pointer focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 rounded-full group"
               >
                 <span
                   style={{

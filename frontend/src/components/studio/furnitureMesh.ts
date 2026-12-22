@@ -4,6 +4,45 @@ import { FURNITURE_CATALOG } from '@/data/furnitureCatalog';
 import type { FurnitureInstance } from '@/types/roomwise';
 import { detailedFurniture } from './furnitureModels';
 
+export function disposeMeshes(root: T.Object3D) {
+  root.traverse(obj => {
+    if (obj instanceof T.Mesh || obj instanceof T.LineSegments) {
+      obj.geometry.dispose();
+      const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const material of materials) material.dispose();
+    }
+  });
+}
+
+// Keep geometry and shared textures alive across moves, rotations and undo.
+export function syncFurniture(scene: T.Scene, previous: Map<string, {item: FurnitureInstance; group: T.Group}>,
+  items: FurnitureInstance[], wood: T.Texture, cloth: T.Texture) {
+  const next = new Map<string, {item: FurnitureInstance; group: T.Group}>();
+  for (const item of items) {
+    const entry = previous.get(item.id);
+    const old = entry?.item;
+    let group: T.Group;
+    if (entry && old && old.catalogItemId === item.catalogItemId && old.color === item.color &&
+        old.category === item.category && old.dimensions.width === item.dimensions.width &&
+        old.dimensions.height === item.dimensions.height && old.dimensions.depth === item.dimensions.depth) {
+      group = entry.group;
+      group.position.set(item.position.x, item.elevation ?? 0, item.position.z);
+      group.rotation.y = -item.rotationY;
+    } else {
+      group = furnitureMesh(item, wood, cloth);
+      scene.add(group);
+    }
+    next.set(item.id, {item, group});
+  }
+  for (const [id, {group}] of previous) {
+    if (next.get(id)?.group !== group) {
+      scene.remove(group);
+      disposeMeshes(group);
+    }
+  }
+  return next;
+}
+
 export function furnitureMesh(item: FurnitureInstance, wood: T.Texture, cloth: T.Texture) {
   const group = new T.Group();
   const template = FURNITURE_CATALOG.find(c => c.id === item.catalogItemId);

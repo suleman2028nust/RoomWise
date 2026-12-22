@@ -23,7 +23,7 @@ export default function Home() {
 
       <main
         id="main-content"
-        className="min-h-screen bg-[#F4F1EA] text-[#161513] relative selection:bg-[#B5744C] selection:text-[#F4F1EA]"
+        className="min-h-screen bg-canvas text-ink relative selection:bg-[#B5744C] selection:text-[#F4F1EA]"
       >
         <Navbar />
         <Hero />

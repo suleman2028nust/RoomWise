@@ -4,6 +4,7 @@ import React, { useRef, useState, useEffect } from 'react';
 import dynamic from 'next/dynamic';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useRoomStore } from '@/store/roomStore';
+import { useShallow } from 'zustand/react/shallow';
 import { clampPositionToRoom, nearestWall, type WallTarget } from '@/lib/roomGeometry';
 import { FURNITURE_CATALOG } from '@/data/furnitureCatalog';
 import { formatLength, formatArea } from '@/lib/units';
@@ -40,7 +41,7 @@ interface RoomViewportProps {
   className?: string;
 }
 
-export default function RoomViewport({ className = '' }: RoomViewportProps) {
+function RoomViewport({ className = '' }: RoomViewportProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [dims, setDims] = useState<[number, number]>([800, 600]);
 
@@ -61,7 +62,14 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
     isPreviewing,
     proposedDesign,
     settings,
-  } = useRoomStore();
+  } = useRoomStore(useShallow(s => ({
+    room: s.room, openings: s.openings, furniture: s.furniture,
+    selectedFurnitureId: s.selectedFurnitureId, selectFurniture: s.selectFurniture,
+    updateFurniture: s.updateFurniture, removeFurniture: s.removeFurniture,
+    addOpening: s.addOpening, updateOpening: s.updateOpening, removeOpening: s.removeOpening,
+    activeView: s.activeView, setActiveView: s.setActiveView, isPreviewing: s.isPreviewing,
+    proposedDesign: s.proposedDesign, settings: s.settings,
+  })));
 
   const [compareWithOriginal, setCompareWithOriginal] = useState(false);
   const projectId = useRoomStore(s => s.activeProjectId);
@@ -962,7 +970,7 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
   return (
     <div
       ref={containerRef}
-      className={`relative w-full h-full min-h-0 bg-[#F4F1EA] select-none overflow-hidden rounded-2xl border border-[#161513]/10 shadow-inner ${className}`}
+      className={`relative w-full h-full min-h-0 bg-canvas select-none overflow-hidden rounded-2xl border border-ink/10 shadow-inner ${className}`}
     >
       {/* SVG Canvas */}
       <svg
@@ -1250,7 +1258,7 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
 
         {/* Room dimension labels in 2D View */}
         {se === 1 && settings.showDimensionLabels && (
-          <g className="pointer-events-none text-xs font-mono font-medium fill-[#596034]">
+          <g className="pointer-events-none text-xs font-mono font-medium fill-olive">
             {/* Width along south wall */}
             {(() => {
               const p = projectPoint(room.width / 2, 0, -0.35);
@@ -1278,14 +1286,14 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
         selected={selectedFurnitureId} select={selectFurniture} move={updateFurniture}
         beginMove={() => { const id = useRoomStore.getState().selectedFurnitureId; if (id) rememberItem(id); }} />}
       <div className="absolute bottom-16 left-3 z-10 flex max-w-[90%] gap-2 text-xs">
-        <select aria-label="Select furniture" className="max-w-44 rounded-lg border border-black/15 bg-white p-2" value={selectedFurnitureId ?? ''} onChange={e => selectFurniture(e.target.value || null)}>
+        <select aria-label="Select furniture" className="max-w-44 rounded-lg border border-ink/15 bg-surface p-2" value={selectedFurnitureId ?? ''} onChange={e => selectFurniture(e.target.value || null)}>
           <option value="">Select furniture…</option>{displayedFurniture.map((item,i) => <option key={item.id} value={item.id}>{i+1}. {item.name}</option>)}
         </select>
-        {selectedItem?.catalogItemId === 'ceramic-vase' && !isPreviewing && <select aria-label="Vase surface" className="rounded-lg bg-white p-2" value={selectedItem.supportId ?? ''} onChange={e => {
+        {selectedItem?.catalogItemId === 'ceramic-vase' && !isPreviewing && <select aria-label="Vase surface" className="rounded-lg bg-surface p-2" value={selectedItem.supportId ?? ''} onChange={e => {
           const table = furniture.find(f => f.id === e.target.value);
           updateFurniture(selectedItem.id,{ supportId: table?.id, elevation: table?.dimensions.height ?? 0, position: table?.position ?? selectedItem.position });
         }}><option value="">Floor</option>{furniture.filter(f=>f.category==='table').map(f=><option key={f.id} value={f.id}>{f.name}</option>)}</select>}
-        {undoMove?.projectId === projectId && !isPreviewing && <button className="rounded-lg bg-white p-2" onClick={() => { updateFurniture(undoMove.item.id,undoMove.item); setUndoMove(null); }}>Undo move</button>}
+        {undoMove?.projectId === projectId && !isPreviewing && <button className="rounded-lg bg-surface p-2" onClick={() => { updateFurniture(undoMove.item.id,undoMove.item); setUndoMove(null); }}>Undo move</button>}
       </div>
       {/* Top Left: View Switcher (3D Isometric vs 2D Plan) & Zoom */}
       <div className="absolute top-4 left-4 z-20 flex items-center gap-2">
@@ -1391,7 +1399,7 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
             initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
-            className="absolute top-16 left-1/2 -translate-x-1/2 z-30 bg-[#161513] text-[#F4F1EA] px-4 py-2 rounded-full shadow-xl border border-[#B5744C]/50 flex items-center gap-3 text-xs font-sans"
+            className="absolute top-16 left-1/2 -translate-x-1/2 z-30 bg-solid text-[#F4F1EA] px-4 py-2 rounded-full shadow-xl border border-[#B5744C]/50 flex items-center gap-3 text-xs font-sans"
           >
             <span className="w-2 h-2 rounded-full bg-[#B5744C] animate-pulse" />
             <span>
@@ -1428,8 +1436,8 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
             onClick={() => setCompareWithOriginal((prev) => !prev)}
             className={`px-3 py-1.5 rounded-full text-xs font-sans font-medium transition-all shadow-md cursor-pointer flex items-center gap-1.5 ${
               compareWithOriginal
-                ? 'bg-[#161513] text-[#F4F1EA]'
-                : 'bg-white/90 backdrop-blur-sm text-[#161513] hover:bg-white border border-[#161513]/10'
+                ? 'bg-solid text-[#F4F1EA]'
+                : 'bg-surface/90 backdrop-blur-sm text-ink hover:bg-surface border border-ink/10'
             }`}
           >
             <Eye className="w-3.5 h-3.5" />
@@ -1607,3 +1615,5 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
     </div>
   );
 }
+
+export default React.memo(RoomViewport);

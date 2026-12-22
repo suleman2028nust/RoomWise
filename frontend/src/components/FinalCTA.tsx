@@ -20,7 +20,7 @@ export default function FinalCTA() {
   return (
     <section
       id="cta"
-      className="w-full bg-[#161513] text-[#F4F1EA] px-[clamp(20px,4vw,56px)] py-[clamp(100px,18vh,180px)]"
+      className="w-full bg-solid text-[#F4F1EA] px-[clamp(20px,4vw,56px)] py-[clamp(100px,18vh,180px)]"
     >
       <div className="max-w-[1240px] mx-auto flex flex-col items-start">
         <motion.h2

@@ -105,22 +105,22 @@ export default function HelpPage() {
   );
 
   return (
-    <div className="min-h-screen bg-[#F4F1EA] text-[#161513] flex flex-col selection:bg-[#B5744C] selection:text-[#F4F1EA]">
+    <div className="min-h-screen bg-canvas text-ink flex flex-col selection:bg-[#B5744C] selection:text-[#F4F1EA]">
       <AppHeader />
 
       <main className="flex-1 max-w-[1240px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
         {/* Header Block */}
-        <section className="pb-8 border-b border-[#161513]/10">
+        <section className="pb-8 border-b border-ink/10">
           <div className="flex items-center gap-2 mb-2">
             <span className="w-2 h-2 rounded-full bg-[#B5744C]" />
-            <span className="font-sans text-xs uppercase tracking-widest text-[#596034] font-semibold">
+            <span className="font-sans text-xs uppercase tracking-widest text-olive font-semibold">
               Documentation & Guides
             </span>
           </div>
-          <h1 className="font-display font-medium text-3xl sm:text-4xl lg:text-5xl tracking-tight text-[#161513] m-0">
+          <h1 className="font-display font-medium text-3xl sm:text-4xl lg:text-5xl tracking-tight text-ink m-0">
             How RoomWise Works
           </h1>
-          <p className="font-sans text-sm sm:text-base text-[#4A453D] mt-2 max-w-2xl font-light leading-relaxed">
+          <p className="font-sans text-sm sm:text-base text-muted mt-2 max-w-2xl font-light leading-relaxed">
             Everything you need to know about space planning, coordinate geometry, collision detection rules, and Groq AI design proposals.
           </p>
         </section>
@@ -135,21 +135,21 @@ export default function HelpPage() {
                 initial={{ opacity: 0, y: 15 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.4, delay: idx * 0.08 }}
-                className="bg-white/80 p-6 sm:p-7 rounded-3xl border border-[#161513]/10 shadow-xs flex flex-col justify-between"
+                className="bg-surface/80 p-6 sm:p-7 rounded-3xl border border-ink/10 shadow-xs flex flex-col justify-between"
               >
                 <div>
-                  <div className="w-10 h-10 rounded-2xl bg-[#161513]/5 flex items-center justify-center text-[#596034] mb-4">
+                  <div className="w-10 h-10 rounded-2xl bg-ink/5 flex items-center justify-center text-olive mb-4">
                     <Icon className="w-5 h-5" />
                   </div>
 
-                  <h2 className="font-display font-medium text-xl text-[#161513] m-0 mb-1">
+                  <h2 className="font-display font-medium text-xl text-ink m-0 mb-1">
                     {guide.title}
                   </h2>
-                  <p className="text-xs text-[#596034] font-medium mb-4">
+                  <p className="text-xs text-olive font-medium mb-4">
                     {guide.summary}
                   </p>
 
-                  <ul className="space-y-2 text-xs text-[#4A453D] list-disc list-inside font-light leading-relaxed">
+                  <ul className="space-y-2 text-xs text-muted list-disc list-inside font-light leading-relaxed">
                     {guide.content.map((point, pIdx) => (
                       <li key={pIdx}>{point}</li>
                     ))}
@@ -161,30 +161,30 @@ export default function HelpPage() {
         </section>
 
         {/* Searchable FAQ Accordion */}
-        <section id="faq" className="py-10 border-t border-[#161513]/10">
+        <section id="faq" className="py-10 border-t border-ink/10">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
             <div>
-              <div className="text-xs font-semibold uppercase tracking-wider text-[#596034] mb-1">
+              <div className="text-xs font-semibold uppercase tracking-wider text-olive mb-1">
                 Got Questions?
               </div>
-              <h2 className="font-display font-medium text-3xl text-[#161513] m-0">
+              <h2 className="font-display font-medium text-3xl text-ink m-0">
                 Frequently Asked Questions
               </h2>
             </div>
 
             <div className="relative sm:w-72">
-              <Search className="w-4 h-4 text-[#161513]/40 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-ink/40 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 placeholder="Search questions…"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-white border border-[#161513]/15 rounded-full pl-9 pr-4 py-2 text-xs font-sans placeholder:text-[#161513]/40 focus:outline-none focus:ring-1 focus:ring-[#B5744C]"
+                className="w-full bg-surface border border-ink/15 rounded-full pl-9 pr-4 py-2 text-xs font-sans placeholder:text-ink/40 focus:outline-none focus:ring-1 focus:ring-[#B5744C]"
               />
             </div>
           </div>
 
-          <div className="bg-white/80 rounded-3xl border border-[#161513]/10 divide-y divide-[#161513]/10 overflow-hidden shadow-xs">
+          <div className="bg-surface/80 rounded-3xl border border-ink/10 divide-y divide-ink/10 overflow-hidden shadow-xs">
             {filteredFaqs.map((faq, idx) => {
               const isOpen = openFaqIdx === idx;
               return (
@@ -194,12 +194,12 @@ export default function HelpPage() {
                     onClick={() => setOpenFaqIdx(isOpen ? null : idx)}
                     className="w-full p-5 sm:p-6 text-left flex items-center justify-between gap-4 cursor-pointer hover:bg-black/[0.02]"
                   >
-                    <span className="font-display font-medium text-base text-[#161513]">
+                    <span className="font-display font-medium text-base text-ink">
                       {faq.q}
                     </span>
                     <ChevronDown
-                      className={`w-4 h-4 text-[#161513]/60 transition-transform duration-200 shrink-0 ${
-                        isOpen ? 'rotate-180 text-[#B5744C]' : ''
+                      className={`w-4 h-4 text-ink/60 transition-transform duration-200 shrink-0 ${
+                        isOpen ? 'rotate-180 text-clay' : ''
                       }`}
                     />
                   </button>
@@ -210,7 +210,7 @@ export default function HelpPage() {
                         initial={{ opacity: 0, height: 0 }}
                         animate={{ opacity: 1, height: 'auto' }}
                         exit={{ opacity: 0, height: 0 }}
-                        className="px-5 sm:px-6 pb-6 text-xs sm:text-sm text-[#4A453D] leading-relaxed font-light"
+                        className="px-5 sm:px-6 pb-6 text-xs sm:text-sm text-muted leading-relaxed font-light"
                       >
                         {faq.a}
                       </motion.div>
@@ -223,7 +223,7 @@ export default function HelpPage() {
         </section>
 
         {/* Bottom CTA to test in Studio */}
-        <section className="my-10 p-8 sm:p-10 rounded-3xl bg-[#161513] text-[#F4F1EA] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 shadow-xl">
+        <section className="my-10 p-8 sm:p-10 rounded-3xl bg-solid text-[#F4F1EA] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 shadow-xl">
           <div>
             <h2 className="font-display font-medium text-2xl sm:text-3xl text-white m-0 tracking-tight">
               Ready to experiment with your room?
@@ -236,9 +236,9 @@ export default function HelpPage() {
           <button
             type="button"
             onClick={() => openStudio()}
-            className="py-3.5 px-7 rounded-full bg-[#F4F1EA] text-[#161513] hover:bg-white text-xs sm:text-sm font-semibold flex items-center gap-2 cursor-pointer transition-transform hover:scale-105 active:scale-95 shadow-lg shrink-0"
+            className="py-3.5 px-7 rounded-full bg-canvas text-ink hover:bg-surface text-xs sm:text-sm font-semibold flex items-center gap-2 cursor-pointer transition-transform hover:scale-105 active:scale-95 shadow-lg shrink-0"
           >
-            <Compass className="w-4 h-4 text-[#B5744C]" />
+            <Compass className="w-4 h-4 text-clay" />
             <span>Launch Studio</span>
           </button>
         </section>

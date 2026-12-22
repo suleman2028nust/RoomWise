@@ -22,7 +22,7 @@ export default function Statement() {
   ];
 
   return (
-    <section className="w-full bg-[#F4F1EA] text-[#161513] px-[clamp(20px,4vw,56px)] py-[clamp(64px,10vh,110px)] border-t border-[#161513]/10">
+    <section className="w-full bg-canvas text-ink px-[clamp(20px,4vw,56px)] py-[clamp(64px,10vh,110px)] border-t border-ink/10">
       <div className="max-w-[1240px] mx-auto">
         <motion.h2
           initial={{ opacity: 0, y: 24 }}
@@ -34,7 +34,7 @@ export default function Statement() {
           Plan rooms you can actually walk through.
         </motion.h2>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 md:gap-12 pt-8 border-t border-[#161513]/15">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 md:gap-12 pt-8 border-t border-ink/15">
           {cards.map((card, idx) => (
             <motion.div
               key={idx}
@@ -44,13 +44,13 @@ export default function Statement() {
               transition={{ duration: 0.7, delay: idx * 0.15, ease: [0.16, 1, 0.3, 1] }}
               className="flex flex-col"
             >
-              <div className="font-display font-medium text-[clamp(35px,4vw,54px)] leading-none text-[#161513] tracking-tight mb-3">
+              <div className="font-display font-medium text-[clamp(35px,4vw,54px)] leading-none text-ink tracking-tight mb-3">
                 {card.metric}
               </div>
-              <div className="font-sans text-[12px] font-semibold tracking-[0.16em] uppercase text-[#596034] mb-3">
+              <div className="font-sans text-[12px] font-semibold tracking-[0.16em] uppercase text-olive mb-3">
                 {card.label}
               </div>
-              <p className="font-sans text-[16px] leading-[1.55] text-[#4A453D] m-0">
+              <p className="font-sans text-[16px] leading-[1.55] text-muted m-0">
                 {card.desc}
               </p>
             </motion.div>

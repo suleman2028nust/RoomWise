@@ -64,6 +64,12 @@ test('import a furnished living room, render its models, drag the spindle chair 
   await studio.getByRole('button',{name:'3D Isometric',exact:true}).click();
   const canvas=studio.locator('canvas');
   await expect(canvas).toBeVisible();
+  const originalCanvas = await canvas.elementHandle();
+  await studio.getByTitle('Zoom in', {exact:true}).click();
+  await expect(studio.getByText('110%', {exact:true})).toBeVisible();
+  await studio.getByTitle('Zoom out', {exact:true}).click();
+  await expect(studio.getByText('100%', {exact:true})).toBeVisible();
+  expect(await originalCanvas!.evaluate(el => el.isConnected)).toBe(true);
   const rect=(await canvas.boundingBox())!;
   const cameraSize=sample.room.width*.68*Math.max(1,rect.height/rect.width);
   const aspect=rect.width/rect.height;
@@ -76,6 +82,7 @@ test('import a furnished living room, render its models, drag the spindle chair 
   await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+35,y+18,{steps:5});await page.mouse.up();
   await expect(studio.getByRole('button',{name:'Undo move'})).toBeVisible();
   await studio.getByRole('button',{name:'Undo move'}).click();
+  expect(await originalCanvas!.evaluate(el => el.isConnected)).toBe(true);
   await studio.getByRole('button',{name:'2D Floorplan',exact:true}).click();
   const footprint=studio.locator('g[aria-label="Walnut Spindle Lounge Chair"]');
   await expect(footprint).toBeVisible();

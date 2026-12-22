@@ -92,10 +92,10 @@ export default function GlobalVoiceControl() {
           }
           className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-sans font-medium transition-all ${
             !voice.isSupported
-              ? 'opacity-45 cursor-not-allowed bg-white/60 border-[#161513]/10 text-[#4A453D]'
+              ? 'opacity-45 cursor-not-allowed bg-surface/60 border-ink/10 text-muted'
               : voice.isListening
               ? 'bg-[#B5744C] text-white border-[#B5744C] cursor-pointer shadow-sm'
-              : 'bg-white/75 hover:bg-white border-[#161513]/10 text-[#161513] cursor-pointer'
+              : 'bg-surface/75 hover:bg-surface border-ink/10 text-ink cursor-pointer'
           }`}
         >
           {voice.isListening ? (
@@ -105,7 +105,7 @@ export default function GlobalVoiceControl() {
             </>
           ) : (
             <>
-              <Mic className="w-3.5 h-3.5 text-[#B5744C]" />
+              <Mic className="w-3.5 h-3.5 text-clay" />
               <span className="hidden sm:inline">Voice</span>
             </>
           )}
@@ -114,7 +114,7 @@ export default function GlobalVoiceControl() {
         <button
           type="button"
           onClick={() => setShowHelp((v) => !v)}
-          className="ml-0.5 p-1.5 rounded-full text-[#4A453D] hover:text-[#161513] hover:bg-black/5 cursor-pointer"
+          className="ml-0.5 p-1.5 rounded-full text-muted hover:text-ink hover:bg-ink/5 cursor-pointer"
           title="Voice command guide"
           aria-label="Voice command guide"
         >
@@ -122,7 +122,7 @@ export default function GlobalVoiceControl() {
         </button>
 
         {showHelp && (
-          <div className="absolute right-0 top-11 z-50 w-80 bg-[#161513] text-[#F4F1EA] rounded-2xl p-4 shadow-2xl border border-white/10 text-xs space-y-2.5">
+          <div className="absolute right-0 top-11 z-50 w-80 bg-solid text-[#F4F1EA] rounded-2xl p-4 shadow-2xl border border-white/10 text-xs space-y-2.5">
             <div className="flex items-center justify-between">
               <span className="font-semibold text-[#DEC8A8] uppercase tracking-wider text-[11px]">
                 Voice Commands
@@ -195,7 +195,7 @@ export default function GlobalVoiceControl() {
             }`}
           >
             <Mic
-              className={`w-3.5 h-3.5 text-[#B5744C] ${
+              className={`w-3.5 h-3.5 text-clay ${
                 voice.isListening && !reducedMotion ? 'animate-pulse' : ''
               }`}
             />
@@ -224,7 +224,7 @@ export default function GlobalVoiceControl() {
                 body: (
                   <>
                     Voice command requested deletion of{' '}
-                    <strong className="text-[#161513]">
+                    <strong className="text-ink">
                       &ldquo;{pendingConfirm.kind === 'delete-project' ? pendingConfirm.name : ''}&rdquo;
                     </strong>
                     . This will permanently remove its layout, furniture, and dimensions from local storage.
@@ -270,16 +270,16 @@ export default function GlobalVoiceControl() {
 
             return (
               <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-                <div className="bg-[#F4F1EA] text-[#161513] w-full max-w-sm rounded-3xl border border-red-200 shadow-2xl p-6 space-y-4">
+                <div className="bg-canvas text-ink w-full max-w-sm rounded-3xl border border-red-200 shadow-2xl p-6 space-y-4">
                   <div className="flex items-start gap-3">
-                    <span className="mt-0.5 w-9 h-9 rounded-xl bg-red-50 flex items-center justify-center shrink-0">
-                      <AlertTriangle className="w-5 h-5 text-red-500" />
+                    <span className="mt-0.5 w-9 h-9 rounded-xl bg-status-red-50 flex items-center justify-center shrink-0">
+                      <AlertTriangle className="w-5 h-5 text-status-red-500" />
                     </span>
                     <div>
-                      <h3 className="font-display font-medium text-lg text-red-950 m-0 leading-snug">
+                      <h3 className="font-display font-medium text-lg text-status-red-950 m-0 leading-snug">
                         {modalCopy.title}
                       </h3>
-                      <p className="text-xs text-[#4A453D] mt-1 leading-relaxed m-0">
+                      <p className="text-xs text-muted mt-1 leading-relaxed m-0">
                         {modalCopy.body}
                       </p>
                     </div>
@@ -289,7 +289,7 @@ export default function GlobalVoiceControl() {
                     <button
                       type="button"
                       onClick={() => setPendingConfirm(null)}
-                      className="py-2 px-4 rounded-xl border border-[#161513]/20 text-xs font-medium hover:bg-black/5 cursor-pointer transition-colors"
+                      className="py-2 px-4 rounded-xl border border-ink/20 text-xs font-medium hover:bg-ink/5 cursor-pointer transition-colors"
                     >
                       Cancel
                     </button>

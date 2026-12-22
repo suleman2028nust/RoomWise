@@ -56,7 +56,7 @@ export default function Footer() {
   return (
     <footer
       ref={footerRef}
-      className="w-full bg-[#161513] text-[#F4F1EA] px-[clamp(20px,4vw,56px)] pt-20 pb-12 border-t border-[#F4F1EA]/10 select-none overflow-hidden relative"
+      className="w-full bg-solid text-[#F4F1EA] px-[clamp(20px,4vw,56px)] pt-20 pb-12 border-t border-[#F4F1EA]/10 select-none overflow-hidden relative"
     >
       {/* CSS Keyframes for GPU-accelerated smooth yellow light wave */}
       <style>{`
@@ -109,7 +109,7 @@ export default function Footer() {
           <div className="lg:col-span-7 grid grid-cols-2 gap-8 sm:gap-12 md:pl-8">
             {/* Column 1: Explore */}
             <div className="flex flex-col gap-3 font-sans">
-              <div className="text-xs font-semibold tracking-[0.16em] uppercase text-[#6B7048] mb-1">
+              <div className="text-xs font-semibold tracking-[0.16em] uppercase text-olive mb-1">
                 EXPLORE
               </div>
               <a
@@ -140,7 +140,7 @@ export default function Footer() {
 
             {/* Column 2: Start */}
             <div className="flex flex-col gap-3 font-sans">
-              <div className="text-xs font-semibold tracking-[0.16em] uppercase text-[#B5744C] mb-1">
+              <div className="text-xs font-semibold tracking-[0.16em] uppercase text-clay mb-1">
                 START
               </div>
               <a

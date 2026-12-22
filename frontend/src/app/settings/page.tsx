@@ -218,23 +218,23 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F1EA] text-[#161513] flex flex-col selection:bg-[#B5744C] selection:text-[#F4F1EA]">
+    <div className="min-h-screen bg-canvas text-ink flex flex-col selection:bg-[#B5744C] selection:text-[#F4F1EA]">
       <AppHeader />
 
       <main className="flex-1 max-w-[1240px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
         {/* Header Block */}
-        <section className="pb-8 border-b border-[#161513]/10 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <section className="pb-8 border-b border-ink/10 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
             <div className="flex items-center gap-2 mb-2">
               <span className="w-2 h-2 rounded-full bg-[#B5744C]" />
-              <span className="font-sans text-xs uppercase tracking-widest text-[#596034] font-semibold">
+              <span className="font-sans text-xs uppercase tracking-widest text-olive font-semibold">
                 Workspace Configuration
               </span>
             </div>
-            <h1 className="font-display font-medium text-3xl sm:text-4xl lg:text-5xl tracking-tight text-[#161513] m-0">
+            <h1 className="font-display font-medium text-3xl sm:text-4xl lg:text-5xl tracking-tight text-ink m-0">
               Settings & Preferences
             </h1>
-            <p className="font-sans text-sm sm:text-base text-[#4A453D] mt-2 max-w-xl font-light leading-relaxed">
+            <p className="font-sans text-sm sm:text-base text-muted mt-2 max-w-xl font-light leading-relaxed">
               Customize units, profile identity, interface preferences, and manage your local project backups.
             </p>
           </div>
@@ -245,9 +245,9 @@ export default function SettingsPage() {
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: 10 }}
-                className="bg-emerald-50 border border-emerald-300 text-emerald-900 px-4 py-2 rounded-full text-xs font-medium flex items-center gap-2 shadow-sm"
+                className="bg-status-emerald-50 border border-emerald-300 text-status-emerald-900 px-4 py-2 rounded-full text-xs font-medium flex items-center gap-2 shadow-sm"
               >
-                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                <CheckCircle2 className="w-4 h-4 text-status-emerald-600" />
                 <span>Changes saved to local storage</span>
               </motion.div>
             )}
@@ -271,11 +271,11 @@ export default function SettingsPage() {
                   onClick={() => setActiveTab(tab.id as typeof activeTab)}
                   className={`w-full text-left px-4 py-3 rounded-2xl text-xs font-sans font-medium transition-all flex items-center gap-3 shrink-0 cursor-pointer ${
                     active
-                      ? 'bg-[#161513] text-[#F4F1EA] shadow-sm'
-                      : 'bg-white/60 hover:bg-white text-[#4A453D] hover:text-[#161513] border border-[#161513]/10'
+                      ? 'bg-solid text-[#F4F1EA] shadow-sm'
+                      : 'bg-surface/60 hover:bg-surface text-muted hover:text-ink border border-ink/10'
                   }`}
                 >
-                  <Icon className={`w-4 h-4 ${active ? 'text-[#DEC8A8]' : 'text-[#596034]'}`} />
+                  <Icon className={`w-4 h-4 ${active ? 'text-[#DEC8A8]' : 'text-olive'}`} />
                   <span>{tab.label}</span>
                 </button>
               );
@@ -283,23 +283,23 @@ export default function SettingsPage() {
           </nav>
 
           {/* Right Content Panel */}
-          <div className="lg:col-span-9 bg-white/80 p-6 sm:p-9 rounded-3xl border border-[#161513]/10 shadow-xs">
+          <div className="lg:col-span-9 bg-surface/80 p-6 sm:p-9 rounded-3xl border border-ink/10 shadow-xs">
             {/* Tab 1: Profile */}
             {activeTab === 'profile' && (
               <div className="space-y-8">
                 <form onSubmit={handleSaveProfile} className="space-y-6">
                   <div>
-                    <h2 className="font-display font-medium text-2xl text-[#161513] m-0">
+                    <h2 className="font-display font-medium text-2xl text-ink m-0">
                       Designer Profile
                     </h2>
-                    <p className="text-xs text-[#4A453D] mt-1 m-0 font-light leading-relaxed">
+                    <p className="text-xs text-muted mt-1 m-0 font-light leading-relaxed">
                       Personalize your RoomWise account identity and workspace role.
                     </p>
                   </div>
 
                   {/* Signed-in account notice */}
-                  <div className="bg-[#596034]/8 border border-[#596034]/20 p-3.5 rounded-2xl text-xs text-[#161513] flex items-start gap-3">
-                    <Info className="w-4 h-4 text-[#596034] shrink-0 mt-0.5" />
+                  <div className="bg-[#596034]/8 border border-[#596034]/20 p-3.5 rounded-2xl text-xs text-ink flex items-start gap-3">
+                    <Info className="w-4 h-4 text-olive shrink-0 mt-0.5" />
                     <div className="leading-relaxed font-light">
                       <strong>Signed in as @{currentUser?.username || 'designer'}:</strong> Your profile, room projects, and workspace preferences are saved privately to your account on this browser.
                     </div>
@@ -311,10 +311,10 @@ export default function SettingsPage() {
                       {designerName ? designerName.charAt(0) : 'D'}
                     </div>
                     <div>
-                      <div className="font-display font-medium text-base text-[#161513]">
+                      <div className="font-display font-medium text-base text-ink">
                         {designerName || currentUser?.username || 'Designer'}
                       </div>
-                      <div className="text-xs text-[#596034] font-mono">
+                      <div className="text-xs text-olive font-mono">
                         {designerRole || 'Lead Planner'} · @{currentUser?.username || 'designer'}
                       </div>
                     </div>
@@ -322,7 +322,7 @@ export default function SettingsPage() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-xs font-semibold uppercase tracking-wider text-[#596034] mb-1">
+                      <label className="block text-xs font-semibold uppercase tracking-wider text-olive mb-1">
                         Display Name
                       </label>
                       <input
@@ -330,19 +330,19 @@ export default function SettingsPage() {
                         required
                         value={designerName}
                         onChange={(e) => setDesignerName(e.target.value)}
-                        className="w-full bg-white border border-[#161513]/20 rounded-xl p-3 text-xs focus:ring-1 focus:ring-[#B5744C] outline-none"
+                        className="w-full bg-surface border border-ink/20 rounded-xl p-3 text-xs focus:ring-1 focus:ring-[#B5744C] outline-none"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-xs font-semibold uppercase tracking-wider text-[#596034] mb-1">
+                      <label className="block text-xs font-semibold uppercase tracking-wider text-olive mb-1">
                         Role / Title
                       </label>
                       <input
                         type="text"
                         value={designerRole}
                         onChange={(e) => setDesignerRole(e.target.value)}
-                        className="w-full bg-white border border-[#161513]/20 rounded-xl p-3 text-xs focus:ring-1 focus:ring-[#B5744C] outline-none"
+                        className="w-full bg-surface border border-ink/20 rounded-xl p-3 text-xs focus:ring-1 focus:ring-[#B5744C] outline-none"
                       />
                     </div>
                   </div>
@@ -350,7 +350,7 @@ export default function SettingsPage() {
                   <div className="pt-1">
                     <button
                       type="submit"
-                      className="py-2.5 px-6 rounded-full bg-[#161513] text-[#F4F1EA] hover:bg-[#B5744C] text-xs font-semibold cursor-pointer transition-colors shadow-sm"
+                      className="py-2.5 px-6 rounded-full bg-solid text-[#F4F1EA] hover:bg-[#B5744C] text-xs font-semibold cursor-pointer transition-colors shadow-sm"
                     >
                       Save Profile Changes
                     </button>
@@ -360,17 +360,17 @@ export default function SettingsPage() {
                 {/* Change Password Section */}
                 <form
                   onSubmit={handleChangePassword}
-                  className="pt-6 border-t border-[#161513]/10 space-y-5"
+                  className="pt-6 border-t border-ink/10 space-y-5"
                 >
                   <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-full bg-[#161513]/5 border border-[#161513]/10 flex items-center justify-center">
-                      <Lock className="w-4 h-4 text-[#596034]" />
+                    <div className="w-8 h-8 rounded-full bg-ink/5 border border-ink/10 flex items-center justify-center">
+                      <Lock className="w-4 h-4 text-olive" />
                     </div>
                     <div>
-                      <h3 className="font-display font-medium text-lg text-[#161513] m-0">
+                      <h3 className="font-display font-medium text-lg text-ink m-0">
                         Change Password
                       </h3>
-                      <p className="text-xs text-[#4A453D] m-0 font-light">
+                      <p className="text-xs text-muted m-0 font-light">
                         Update your account password (minimum 6 characters).
                       </p>
                     </div>
@@ -380,14 +380,14 @@ export default function SettingsPage() {
                     <div
                       className={`p-3 rounded-2xl text-xs font-medium flex items-center gap-2 border ${
                         passwordMessage.type === 'success'
-                          ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
-                          : 'bg-red-50 border-red-200 text-red-900'
+                          ? 'bg-status-emerald-50 border-emerald-300 text-status-emerald-900'
+                          : 'bg-status-red-50 border-red-200 text-status-red-900'
                       }`}
                     >
                       {passwordMessage.type === 'success' ? (
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                        <CheckCircle2 className="w-4 h-4 text-status-emerald-600 shrink-0" />
                       ) : (
-                        <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
+                        <AlertTriangle className="w-4 h-4 text-status-red-600 shrink-0" />
                       )}
                       <span>{passwordMessage.text}</span>
                     </div>
@@ -395,7 +395,7 @@ export default function SettingsPage() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
-                      <label className="block text-xs font-semibold uppercase tracking-wider text-[#596034] mb-1">
+                      <label className="block text-xs font-semibold uppercase tracking-wider text-olive mb-1">
                         Current Password
                       </label>
                       <input
@@ -404,12 +404,12 @@ export default function SettingsPage() {
                         value={currentPassword}
                         onChange={(e) => setCurrentPassword(e.target.value)}
                         placeholder="••••••••"
-                        className="w-full bg-white border border-[#161513]/20 rounded-xl p-3 text-xs focus:ring-1 focus:ring-[#B5744C] outline-none"
+                        className="w-full bg-surface border border-ink/20 rounded-xl p-3 text-xs focus:ring-1 focus:ring-[#B5744C] outline-none"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-xs font-semibold uppercase tracking-wider text-[#596034] mb-1">
+                      <label className="block text-xs font-semibold uppercase tracking-wider text-olive mb-1">
                         New Password
                       </label>
                       <input
@@ -419,12 +419,12 @@ export default function SettingsPage() {
                         value={newPassword}
                         onChange={(e) => setNewPassword(e.target.value)}
                         placeholder="Min 6 characters"
-                        className="w-full bg-white border border-[#161513]/20 rounded-xl p-3 text-xs focus:ring-1 focus:ring-[#B5744C] outline-none"
+                        className="w-full bg-surface border border-ink/20 rounded-xl p-3 text-xs focus:ring-1 focus:ring-[#B5744C] outline-none"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-xs font-semibold uppercase tracking-wider text-[#596034] mb-1">
+                      <label className="block text-xs font-semibold uppercase tracking-wider text-olive mb-1">
                         Confirm Password
                       </label>
                       <input
@@ -434,7 +434,7 @@ export default function SettingsPage() {
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
                         placeholder="Repeat new password"
-                        className="w-full bg-white border border-[#161513]/20 rounded-xl p-3 text-xs focus:ring-1 focus:ring-[#B5744C] outline-none"
+                        className="w-full bg-surface border border-ink/20 rounded-xl p-3 text-xs focus:ring-1 focus:ring-[#B5744C] outline-none"
                       />
                     </div>
                   </div>
@@ -442,7 +442,7 @@ export default function SettingsPage() {
                   <div>
                     <button
                       type="submit"
-                      className="py-2.5 px-6 rounded-full bg-white border border-[#161513]/20 hover:border-[#161513] hover:bg-[#161513] hover:text-[#F4F1EA] text-[#161513] text-xs font-semibold cursor-pointer transition-colors"
+                      className="py-2.5 px-6 rounded-full bg-surface border border-ink/20 hover:border-ink hover:bg-solid hover:text-[#F4F1EA] text-ink text-xs font-semibold cursor-pointer transition-colors"
                     >
                       Update Password
                     </button>
@@ -455,17 +455,17 @@ export default function SettingsPage() {
             {activeTab === 'preferences' && (
               <form onSubmit={handleSavePreferences} className="space-y-6">
                 <div>
-                  <h2 className="font-display font-medium text-2xl text-[#161513] m-0">
+                  <h2 className="font-display font-medium text-2xl text-ink m-0">
                     Preferences & Units
                   </h2>
-                  <p className="text-xs text-[#4A453D] mt-1 m-0 font-light leading-relaxed">
+                  <p className="text-xs text-muted mt-1 m-0 font-light leading-relaxed">
                     Adjust measurement systems, animation speeds, and display conventions.
                   </p>
                 </div>
 
                 {/* Units Switcher */}
                 <div className="space-y-2">
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-[#596034]">
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-olive">
                     Measurement Units
                   </label>
                   <div className="grid grid-cols-2 gap-3 max-w-md">
@@ -474,8 +474,8 @@ export default function SettingsPage() {
                       onClick={() => setUnits('metric')}
                       className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${
                         units === 'metric'
-                          ? 'bg-[#161513] text-[#F4F1EA] border-[#161513]'
-                          : 'bg-white text-[#161513] border-[#161513]/15'
+                          ? 'bg-solid text-[#F4F1EA] border-ink'
+                          : 'bg-surface text-ink border-ink/15'
                       }`}
                     >
                       <div className="font-display font-medium text-sm">Metric (Metres)</div>
@@ -487,8 +487,8 @@ export default function SettingsPage() {
                       onClick={() => setUnits('imperial')}
                       className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${
                         units === 'imperial'
-                          ? 'bg-[#161513] text-[#F4F1EA] border-[#161513]'
-                          : 'bg-white text-[#161513] border-[#161513]/15'
+                          ? 'bg-solid text-[#F4F1EA] border-ink'
+                          : 'bg-surface text-ink border-ink/15'
                       }`}
                     >
                       <div className="font-display font-medium text-sm">Imperial (Feet)</div>
@@ -499,13 +499,13 @@ export default function SettingsPage() {
 
                 {/* Currency */}
                 <div className="max-w-xs">
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-[#596034] mb-1">
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-olive mb-1">
                     Default Currency Symbol
                   </label>
                   <select
                     value={defaultCurrency}
                     onChange={(e) => setDefaultCurrency(e.target.value)}
-                    className="w-full bg-white border border-[#161513]/20 rounded-xl p-2.5 text-xs focus:ring-1 focus:ring-[#B5744C] outline-none"
+                    className="w-full bg-surface border border-ink/20 rounded-xl p-2.5 text-xs focus:ring-1 focus:ring-[#B5744C] outline-none"
                   >
                     <option value="USD">USD ($)</option>
                     <option value="EUR">EUR (€)</option>
@@ -523,13 +523,13 @@ export default function SettingsPage() {
                       type="checkbox"
                       checked={gridSnapping}
                       onChange={(e) => setGridSnapping(e.target.checked)}
-                      className="w-4 h-4 rounded accent-[#161513]"
+                      className="w-4 h-4 rounded accent-ink"
                     />
                     <div>
-                      <span className="text-xs font-medium text-[#161513] block">
+                      <span className="text-xs font-medium text-ink block">
                         Snap to 1m Floor Grid
                       </span>
-                      <span className="text-[11px] text-[#4A453D] block font-light">
+                      <span className="text-[11px] text-muted block font-light">
                         Gently snaps furniture centers to 0.1m increments for neat alignment.
                       </span>
                     </div>
@@ -540,13 +540,13 @@ export default function SettingsPage() {
                       type="checkbox"
                       checked={showDimensionLabels}
                       onChange={(e) => setShowDimensionLabels(e.target.checked)}
-                      className="w-4 h-4 rounded accent-[#161513]"
+                      className="w-4 h-4 rounded accent-ink"
                     />
                     <div>
-                      <span className="text-xs font-medium text-[#161513] block">
+                      <span className="text-xs font-medium text-ink block">
                         Show Architectural Wall Measurements
                       </span>
-                      <span className="text-[11px] text-[#4A453D] block font-light">
+                      <span className="text-[11px] text-muted block font-light">
                         Displays boundary dimension lines along the South and West walls in 2D view.
                       </span>
                     </div>
@@ -557,13 +557,13 @@ export default function SettingsPage() {
                       type="checkbox"
                       checked={reducedMotion}
                       onChange={(e) => setReducedMotion(e.target.checked)}
-                      className="w-4 h-4 rounded accent-[#161513]"
+                      className="w-4 h-4 rounded accent-ink"
                     />
                     <div>
-                      <span className="text-xs font-medium text-[#161513] block">
+                      <span className="text-xs font-medium text-ink block">
                         Respect Reduced Motion
                       </span>
-                      <span className="text-[11px] text-[#4A453D] block font-light">
+                      <span className="text-[11px] text-muted block font-light">
                         Minimizes non-essential transitions and view rotation animations.
                       </span>
                     </div>
@@ -573,7 +573,7 @@ export default function SettingsPage() {
                 <div className="pt-2">
                   <button
                     type="submit"
-                    className="py-2.5 px-6 rounded-full bg-[#161513] text-[#F4F1EA] hover:bg-[#B5744C] text-xs font-semibold cursor-pointer transition-colors shadow-sm"
+                    className="py-2.5 px-6 rounded-full bg-solid text-[#F4F1EA] hover:bg-[#B5744C] text-xs font-semibold cursor-pointer transition-colors shadow-sm"
                   >
                     Save Preferences
                   </button>
@@ -585,25 +585,25 @@ export default function SettingsPage() {
             {activeTab === 'data' && (
               <div className="space-y-6">
                 <div>
-                  <h2 className="font-display font-medium text-2xl text-[#161513] m-0">
+                  <h2 className="font-display font-medium text-2xl text-ink m-0">
                     Storage & Backup
                   </h2>
-                  <p className="text-xs text-[#4A453D] mt-1 m-0 font-light leading-relaxed">
+                  <p className="text-xs text-muted mt-1 m-0 font-light leading-relaxed">
                     Export selected or all designs as JSON files. Import a backup to restore a previous workspace.
                   </p>
                 </div>
 
                 {importStatus && (
-                  <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-300 text-emerald-900 text-xs font-medium flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                  <div className="p-3.5 rounded-2xl bg-status-emerald-50 border border-emerald-300 text-status-emerald-900 text-xs font-medium flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-status-emerald-600" />
                     <span>{importStatus}</span>
                   </div>
                 )}
 
                 {/* Project Selection for Export */}
-                <div className="bg-white rounded-2xl border border-[#161513]/10 overflow-hidden">
+                <div className="bg-surface rounded-2xl border border-ink/10 overflow-hidden">
                   {/* Header row */}
-                  <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-[#161513]/10 bg-[#F4F1EA]/60">
+                  <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-ink/10 bg-canvas/60">
                     <div className="flex items-center gap-2.5">
                       <button
                         type="button"
@@ -611,18 +611,18 @@ export default function SettingsPage() {
                         className="flex items-center gap-2 cursor-pointer group"
                       >
                         {selectedExportIds.size === projects.length && projects.length > 0 ? (
-                          <CheckSquare className="w-4 h-4 text-[#596034]" />
+                          <CheckSquare className="w-4 h-4 text-olive" />
                         ) : (
-                          <Square className="w-4 h-4 text-[#161513]/40 group-hover:text-[#596034]" />
+                          <Square className="w-4 h-4 text-ink/40 group-hover:text-olive" />
                         )}
-                        <span className="text-xs font-semibold text-[#161513] uppercase tracking-wider">
+                        <span className="text-xs font-semibold text-ink uppercase tracking-wider">
                           {selectedExportIds.size === projects.length && projects.length > 0
                             ? 'Deselect All'
                             : 'Select All'}
                         </span>
                       </button>
                       {selectedExportIds.size > 0 && (
-                        <span className="text-[11px] text-[#596034] font-mono bg-[#596034]/10 px-2 py-0.5 rounded-full">
+                        <span className="text-[11px] text-olive font-mono bg-[#596034]/10 px-2 py-0.5 rounded-full">
                           {selectedExportIds.size} selected
                         </span>
                       )}
@@ -642,7 +642,7 @@ export default function SettingsPage() {
                       <button
                         type="button"
                         onClick={handleExportBackup}
-                        className="flex items-center gap-1.5 py-1.5 px-3.5 rounded-full bg-[#161513] text-[#F4F1EA] hover:bg-[#B5744C] text-xs font-semibold cursor-pointer transition-colors"
+                        className="flex items-center gap-1.5 py-1.5 px-3.5 rounded-full bg-solid text-[#F4F1EA] hover:bg-[#B5744C] text-xs font-semibold cursor-pointer transition-colors"
                       >
                         <Download className="w-3.5 h-3.5 text-[#DEC8A8]" />
                         <span>Download All</span>
@@ -651,7 +651,7 @@ export default function SettingsPage() {
                   </div>
 
                   {/* Project list */}
-                  <div className="divide-y divide-[#161513]/8">
+                  <div className="divide-y divide-ink/8">
                     {projects.map((project) => {
                       const isSelected = selectedExportIds.has(project.id);
                       const area = (project.room.width * project.room.length).toFixed(1);
@@ -659,7 +659,7 @@ export default function SettingsPage() {
                         <label
                           key={project.id}
                           className={`flex items-center gap-4 px-5 py-3.5 cursor-pointer transition-colors ${
-                            isSelected ? 'bg-[#596034]/6' : 'hover:bg-black/3'
+                            isSelected ? 'bg-[#596034]/6' : 'hover:bg-ink/3'
                           }`}
                         >
                           <input
@@ -670,19 +670,19 @@ export default function SettingsPage() {
                           />
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <span className="text-sm font-medium text-[#161513] truncate font-display">
+                              <span className="text-sm font-medium text-ink truncate font-display">
                                 {project.name}
                               </span>
-                              <span className="text-[11px] text-[#596034] bg-[#596034]/10 px-2 py-0.5 rounded-full font-sans">
+                              <span className="text-[11px] text-olive bg-[#596034]/10 px-2 py-0.5 rounded-full font-sans">
                                 {project.preferences.roomType}
                               </span>
                             </div>
-                            <div className="text-[11px] text-[#4A453D]/70 font-mono mt-0.5">
+                            <div className="text-[11px] text-muted/70 font-mono mt-0.5">
                               {project.room.width}m × {project.room.length}m · {area} m² ·{' '}
                               {project.furniture.length} items · {project.preferences.style}
                             </div>
                           </div>
-                          <div className="text-[11px] text-[#4A453D]/50 font-mono shrink-0">
+                          <div className="text-[11px] text-muted/50 font-mono shrink-0">
                             {new Date(project.updatedAt).toLocaleDateString('en-US', {
                               month: 'short',
                               day: 'numeric',
@@ -695,19 +695,19 @@ export default function SettingsPage() {
                 </div>
 
                 {/* Restore Backup */}
-                <div className="bg-white p-5 rounded-2xl border border-[#161513]/10 space-y-3">
-                  <div className="flex items-center gap-2 text-xs font-semibold text-[#596034] uppercase tracking-wider">
+                <div className="bg-surface p-5 rounded-2xl border border-ink/10 space-y-3">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-olive uppercase tracking-wider">
                     <Upload className="w-4 h-4" />
                     <span>Restore Backup</span>
                   </div>
                   <div>
-                    <h3 className="font-display font-medium text-base text-[#161513] m-0 mb-0.5">Import Backup File</h3>
-                    <p className="text-xs text-[#4A453D] font-light leading-relaxed m-0">
+                    <h3 className="font-display font-medium text-base text-ink m-0 mb-0.5">Import Backup File</h3>
+                    <p className="text-xs text-muted font-light leading-relaxed m-0">
                       Load a previously exported RoomWise JSON file into your browser. Projects in the file will be merged in.
                     </p>
                   </div>
-                  <label className="inline-flex items-center gap-1.5 py-2.5 px-5 rounded-xl border border-[#161513]/20 bg-white hover:bg-black/5 text-xs font-medium text-[#161513] cursor-pointer transition-colors">
-                    <Upload className="w-3.5 h-3.5 text-[#596034]" />
+                  <label className="inline-flex items-center gap-1.5 py-2.5 px-5 rounded-xl border border-ink/20 bg-surface hover:bg-ink/5 text-xs font-medium text-ink cursor-pointer transition-colors">
+                    <Upload className="w-3.5 h-3.5 text-olive" />
                     <span>Select JSON File</span>
                     <input
                       ref={fileInputRef}
@@ -720,13 +720,13 @@ export default function SettingsPage() {
                 </div>
 
                 {/* Danger Zone */}
-                <div className="pt-2 border-t border-[#161513]/10">
-                  <div className="bg-red-50/60 border border-red-200/80 p-5 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div className="pt-2 border-t border-ink/10">
+                  <div className="bg-status-red-50/60 border border-red-200/80 p-5 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                     <div>
-                      <h3 className="font-display font-medium text-base text-red-950 m-0">
+                      <h3 className="font-display font-medium text-base text-status-red-950 m-0">
                         Reset Local Workspace
                       </h3>
-                      <p className="text-xs text-red-800/80 mt-1 font-light leading-relaxed m-0">
+                      <p className="text-xs text-status-red-800/80 mt-1 font-light leading-relaxed m-0">
                         Clears all projects and preferences from local storage and restores default room configurations.
                       </p>
                     </div>
@@ -753,22 +753,22 @@ export default function SettingsPage() {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-[#F4F1EA] text-[#161513] w-full max-w-sm p-6 rounded-3xl border border-red-200 shadow-2xl space-y-4"
+              className="bg-canvas text-ink w-full max-w-sm p-6 rounded-3xl border border-red-200 shadow-2xl space-y-4"
             >
-              <div className="flex items-center gap-2 text-red-700">
+              <div className="flex items-center gap-2 text-status-red-700">
                 <AlertTriangle className="w-5 h-5" />
                 <h3 className="font-display font-medium text-lg m-0">
                   Reset Everything?
                 </h3>
               </div>
-              <p className="text-xs text-[#4A453D] leading-relaxed m-0 font-light">
+              <p className="text-xs text-muted leading-relaxed m-0 font-light">
                 This will delete your custom projects and revert RoomWise to initial factory defaults. This action cannot be undone unless you have downloaded a JSON backup.
               </p>
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setIsClearModalOpen(false)}
-                  className="py-2 px-4 rounded-xl border border-[#161513]/20 text-xs font-medium hover:bg-black/5 cursor-pointer"
+                  className="py-2 px-4 rounded-xl border border-ink/20 text-xs font-medium hover:bg-ink/5 cursor-pointer"
                 >
                   Cancel
                 </button>

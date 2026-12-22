@@ -27,7 +27,7 @@ const STEPS = [
 
 export default function ProcessSteps() {
   return (
-    <section className="w-full bg-[#161513] text-[#F4F1EA] px-[clamp(20px,4vw,56px)] py-[clamp(80px,14vh,130px)]">
+    <section className="w-full bg-solid text-[#F4F1EA] px-[clamp(20px,4vw,56px)] py-[clamp(80px,14vh,130px)]">
       <div className="max-w-[1240px] mx-auto">
         <motion.h2
           initial={{ opacity: 0, y: 24 }}
@@ -49,7 +49,7 @@ export default function ProcessSteps() {
               transition={{ duration: 0.7, delay: idx * 0.12, ease: [0.16, 1, 0.3, 1] }}
               className="flex flex-col group"
             >
-              <div className="font-display font-medium text-[clamp(42px,4.8vw,54px)] leading-none text-[#B5744C] mb-4 group-hover:scale-105 transition-transform duration-300 origin-left">
+              <div className="font-display font-medium text-[clamp(42px,4.8vw,54px)] leading-none text-clay mb-4 group-hover:scale-105 transition-transform duration-300 origin-left">
                 {step.num}
               </div>
               <h3 className="font-display text-[clamp(18px,2vw,23px)] font-medium text-[#F4F1EA] m-0 mb-3 tracking-tight">

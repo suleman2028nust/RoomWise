@@ -374,8 +374,218 @@ function bench(model: Workshop) {
   }
 }
 
+const walnut = '#765039', linen = '#eee4cf', gold = '#b69461';
+const sides = [-1, 1];
+
+function legs(m: Workshop, x: number, z: number, h: number, tint = walnut) {
+  for (const i of sides) for (const j of sides)
+    m.rail([i*x,0,j*z],[i*x*.92,h,j*z*.92],.021,.036,'wood',tint);
+}
+
+function settee(m: Workshop, style: 'love'|'channel'|'day'|'modular') {
+  const { panel, rail, color } = m;
+  const w = style === 'love' ? 1.55 : 2.15;
+  legs(m,w/2-.1,.34,.19);
+  panel([0,.19,0],[w,.105,.85],.042,'wood',walnut);
+  const n = style === 'modular' ? 3 : style === 'day' ? 1 : 2;
+  for(let i=0;i<n;i++)
+    panel([(i-(n-1)/2)*w/n,.35,0],[w/n-.006,.235,.89],.09,'cloth',color);
+  if(style !== 'day') {
+    const count = style === 'channel' ? 14 : n;
+    for(let i=0;i<count;i++)
+      panel([(i-(count-1)/2)*w/count,.63,-.345],[w/count,.52,.21],.09,'cloth',color).rotation.x=-.12;
+  }
+  for(const s of sides) {
+    const x = s*(w/2-.105);
+    if(style === 'day') {
+      rail([x,.55,-.4],[x,.55,.4],.11,.11,'cloth',linen);
+      rail([x,.55,.4],[x,.55,.413],.086,.085,'cloth',color);
+    } else if(style !== 'modular') {
+      panel([x,.485,0],[.21,.38,.88],.1,'cloth',color);
+      panel([x-s*.19,.61,-.11],[.17,.37,.37],.08,'cloth',s<0?linen:'#ceae83').rotation.z=-s*.31;
+    }
+  }
+}
+
+function sleep(m: Workshop, style: 'canopy'|'platform'|'bunk'|'fluted') {
+  const { panel, rail, color } = m;
+  const bunk = style === 'bunk', w = bunk ? 1 : 1.76;
+  for(const y of bunk ? [.24,1.28] : [style === 'platform' ? .16 : .3]) {
+    panel([0,y,0],[w,.13,2.12],.025,'wood',color);
+    panel([0,y+.16,0],[w-.12,.22,2],.067,'cloth',linen);
+    panel([0,y+.205,.31],[w-.085,.19,1.36],.065,'cloth',bunk?'#8296a5':'#d4c2a7');
+    panel([0,y+.304,-.255],[w-.08,.053,.24],.026,'cloth',linen);
+    panel([0,y+.31,.68],[w-.07,.04,.38],.019,'cloth',bunk?'#43586a':'#898c70');
+    for(const s of bunk ? [0] : sides)
+      panel([s*.39,y+.34,-.708],[.74,.16,.439],.078,'cloth',linen).rotation.x=.14;
+  }
+  if(bunk || style === 'canopy') {
+    const h = bunk ? 1.78 : 2.12;
+    for(const s of sides) {
+      for(const j of sides) panel([s*w/2,h/2,j],[.061,h,.062],.009,'wood',color);
+      panel([0,h,s],[w,.062,.061],.009,'wood',color);
+      panel([s*w/2,h,0],[.058,.06,2],.009,'wood',color);
+    }
+    if(bunk) {
+      for(const z of [.35,.85]) rail([.61,0,z],[.52,h,z],.024,.024,'wood',color);
+      for(let i=1;i<=5;i++) panel([.61-i*.015,i*.27,.6],[.06,.04,.51],.009,'wood',color);
+    }
+  } else panel([0,.12,0],[w-.27,.24,1.83],.03,'wood',walnut);
+  if(!bunk) {
+    const fluted = style === 'fluted', count = fluted ? 10 : 1;
+    for(let i=0;i<count;i++) panel([(i-(count-1)/2)*w/count,.59,-1.04],[w/count,fluted?1.12:.59,.11],.05,fluted?'cloth':'wood',color);
+  }
+}
+
+function roundTop(m: Workshop, x: number, z: number, h: number, r: number, tint: string) {
+  m.turned([x,h,z],[[0,-.05],[r-.01,-.05],[r,-.038],[r,-.01],[r-.01,0],[0,0]],'wood',tint);
+  m.turned([x,0,z],[[0,0],[r*.68,0],[r*.68,.026],[r*.34,.05],[.046,.1],[.046,h-.09],[r*.45,h-.045],[0,h-.045]],'brass','#53463b');
+}
+
+function shelves(m: Workshop, w: number, h: number, rows: number, cols: number, style = '') {
+  const { panel, color } = m;
+  for(let i=0;i<=rows;i++) panel([0,.05+i*h/rows,0],[w,.04,.38],.008,'wood',color);
+  for(let i=0;i<=cols;i++) {
+    const x = (i/cols-.5)*(w-.039);
+    if(style === 'open') {
+      for(const s of sides) panel([x,h/2,s*.16],[.035,h+.1,.035],.008,'brass','#49433d');
+    } else panel([x,h/2,0],[.039,h+.1,.38],.008,'wood',color);
+  }
+  if(style === 'wine') {
+    for(let i=0;i<rows*cols;i++) {
+      if(i%4===2) continue;
+      m.turned([((i%cols+.5)/cols-.5)*(w-.039),.12+Math.floor(i/cols)*h/rows,0],
+        [[0,-.16],[.05,-.16],[.05,.054],[.02,.09],[.02,.17],[0,.17]],'ceramic',i%2?'#414938':'#573738').rotation.x=Math.PI/2;
+    }
+  }
+  if(style === 'books') {
+    for(let i=0;i<cols;i++) for(let j=0;j<5;j++)
+      panel([-.5*w+.075+i*(w-.04)/cols+j*.046,.07+h*(i%rows)/rows+.137,0],
+        [.042,.274,.27],.005,'cloth',['#48575d','#bd9368',linen,'#7d4938','#858565'][j]);
+  }
+}
+
+function slatted(m: Workshop, divider: boolean) {
+  const {panel,color} = m;
+  if(divider) {
+    for(const s of sides) panel([s*.56,.023,0],[.09,.046,.36],.01,'wood',walnut);
+    for(const y of [.07,1.78]) panel([0,y,0],[1.5,.07,.09],.012,'wood',color);
+    for(let i=-10;i<=10;i++) panel([i*.07,.92,0],[.039,1.7,.07],.008,'wood',color).rotation.y=.36;
+  } else {
+    legs(m,.28,.14,.42,color);
+    for(let i=-3;i<=3;i++) panel([0,.43,i*.051],[.66,.053,.044],.01,'wood',color);
+    for(const s of sides) panel([s*.23,.39,0],[.062,.045,.35],.006,'wood',walnut);
+  }
+}
+
+function light(m: Workshop, kind: 'cap'|'globe'|'stone') {
+  const {turned,color} = m;
+  if(kind === 'cap') {
+    turned([0,0,0],[[0,0],[.113,0],[.11,.03],[.05,.22],[.05,.27],[0,.27]],'ceramic',color);
+    turned([0,.24,0],[[0,0],[.196,0],[.196,.03],[.18,.09],[.14,.14],[.08,.17],[0,.18]],'ceramic',color);
+  } else if(kind === 'globe') {
+    turned([0,0,0],[[0,0],[.19,0],[.18,.04],[.021,.055],[.021,1.2],[.082,1.23],[0,1.23]],'brass',color);
+    m.part(new T.SphereGeometry(.17,32,20),'paper','#fff2ce',[0,1.38,0]);
+  } else {
+    for(let i=0;i<3;i++) m.part(new T.SphereGeometry(.14-.021*i,24,16),'ceramic',i===1?linen:color,[0,.062+i*.12,0]).scale.y=.48+i*.11;
+    m.rail([0,.34,0],[0,.58,0],.015,.015,'brass',gold);
+    turned([0,.4,0],[[.21,0],[.157,.24],[.15,.24],[.204,0]],'paper','#ffeaca');
+  }
+}
+
 type Builder = (m: Workshop) => void;
 const builders: Record<string, Builder> = {
+  'sofa-loveseat': m => settee(m,'love'),
+  'sofa-channel': m => settee(m,'channel'),
+  'sofa-daybed': m => settee(m,'day'),
+  'sofa-armless': m => settee(m,'modular'),
+  'bed-bunk': m => sleep(m,'bunk'),
+  'bed-canopy': m => sleep(m,'canopy'),
+  'bed-platform': m => sleep(m,'platform'),
+  'bed-fluted': m => sleep(m,'fluted'),
+  'round-pouf': m => {
+    m.turned([0,0,0],[[0,0],[.25,0],[.3,.04],[.315,.1],[.315,.31],[.3,.37],[.26,.405],[0,.42]],'cloth',m.color);
+    for(const y of [.08,.34]) m.part(new T.TorusGeometry(.312,.005,6,48),'cloth',linen,[0,y,0]).rotation.x=Math.PI/2;
+  },
+  'piano-bench': m => {
+    legs(m,.43,.15,.39);
+    m.panel([0,.37,0],[.96,.09,.39],.014,'wood',walnut);
+    for(let i=-3;i<=3;i++) m.panel([i*.135,.456,0],[.135,.115,.39],.047,'cloth',m.color);
+  },
+  'cafe-stool': m => {
+    legs(m,.15,.15,.44,m.color);
+    m.rail([0,.42,0],[0,.48,0],.185,.2,'wood',m.color);
+    for(const s of sides) m.rail([-.15,.18,s*.145],[.15,.18,s*.145],.015,.015,'wood',m.color);
+  },
+  'bistro-table': m => roundTop(m,0,0,.75,.43,m.color),
+  'nesting-tables': m => { roundTop(m,-.24,-.08,.44,.36,m.color); roundTop(m,.23,.09,.31,.28,walnut); },
+  'waterfall-desk': m => {
+    m.panel([0,.735,0],[1.35,.061,.66],.024,'wood',m.color);
+    for(const s of sides) m.panel([s*.645,.36,0],[.061,.72,.66],.019,'wood',m.color);
+    m.panel([-.31,.645,0],[.59,.12,.62],.016,'wood',walnut);
+    m.panel([-.31,.645,.325],[.17,.016,.035],.006,'brass',gold);
+  },
+  'drum-table': m => {
+    m.turned([0,0,0],[[0,0],[.18,0],[.18,.48],[.23,.48],[.23,.52],[0,.52]],'wood',m.color);
+    for(let i=0;i<32;i++) {
+      const x=.179*Math.cos(i*tau/32), z=.179*Math.sin(i*tau/32);
+      m.rail([x,.03,z],[x,.48,z],.017,.017,'wood',m.color);
+    }
+  },
+  'cube-shelf': m => shelves(m,1.25,1.2,3,3,'books'),
+  'shoe-rack': m => shelves(m,.9,.5,3,1),
+  'record-console': m => shelves(m,1.5,.45,1,4,'books'),
+  'linen-chest': m => {
+    m.panel([0,.22,0],[1.08,.42,.49],.025,'wood',m.color);
+    m.panel([0,.47,0],[1.1,.067,.5],.018,'wood',m.color);
+    for(const s of sides) m.panel([s*.35,.4,.25],[.05,.115,.015],.006,'brass',gold);
+  },
+  'coat-tree': m => {
+    m.rail([0,0,0],[0,1.76,0],.04,.026,'wood',m.color);
+    for(let i=0;i<6;i++) {
+      const x=.25*Math.cos(i*tau/6), z=.25*Math.sin(i*tau/6);
+      m.rail([0,1+i*.1,0],[x,1.24+i*.1,z],.019,.016,'wood',m.color);
+      if(i%2===0) m.rail([x,0,z],[0,.25,0],.03,.024,'wood',m.color);
+    }
+  },
+  'kitchen-rack': m => shelves(m,.95,1.63,4,1,'open'),
+  'kitchen-wine': m => shelves(m,.74,.8,5,4,'wine'),
+  'kitchen-block': m => {
+    legs(m,.54,.295,.86,walnut);
+    m.panel([0,.16,0],[1.1,.05,.6],.012,'wood',walnut);
+    m.panel([0,.78,0],[1.06,.15,.55],.015,'wood',walnut);
+    for(let i=-4;i<=4;i++) m.panel([i*.137,.89,0],[.137,.096,.72],.006,'wood',i%2?m.color:'#c69d72');
+  },
+  'bath-shelf': m => shelves(m,.5,1.03,3,1,'open'),
+  'bath-stool': m => slatted(m,false),
+  'bath-ladder': m => {
+    for(const s of sides) m.rail([s*.25,0,.19],[s*.25,1.65,-.19],.023,.023,'wood',m.color);
+    for(let i=1;i<=5;i++) {
+      const z=.19-i*.065;
+      m.rail([-.25,i*.28,z],[.25,i*.28,z],.016,.016,'wood',m.color);
+      if(i%2) m.panel([0,i*.28-.105,z+.037],[.34,.255,.055],.019,'cloth',i===3?'#889787':linen).rotation.x=-.22;
+    }
+  },
+  'lamp-mushroom': m => light(m,'cap'),
+  'lamp-globe': m => light(m,'globe'),
+  'lamp-stack': m => light(m,'stone'),
+  'slat-divider': m => slatted(m,true),
+  'plant-stand': m => {
+    legs(m,.11,.11,.44);
+    m.turned([0,.4,0],[[0,0],[.134,0],[.175,.24],[.16,.24],[.15,.2],[0,.2]],'ceramic',m.color);
+    for(let i=0;i<16;i++) {
+      const leaf=m.part(new T.SphereGeometry(1,12,10),'leaf',i%2?'#54745b':'#769774',[0,.61,0]);
+      leaf.scale.set(.047,.135,.025);
+      leaf.rotation.order='YXZ';
+      leaf.rotation.y=i*2.4;
+      leaf.rotation.x=.1+i*.08;
+      leaf.translateY(.108);
+    }
+  },
+  'ring-sculpture': m => {
+    m.panel([0,.055,0],[.34,.11,.22],.012,'wood',walnut);
+    m.part(new T.TorusGeometry(.18,.067,16,48),'ceramic',m.color,[0,.34,0]);
+  },
   'wardrobe-3door-01': model => cabinet(model,3,true),
   'kitchen-pantry-01': model => cabinet(model,2,true),
   'credenza-mcm-01': model => cabinet(model,4,false),

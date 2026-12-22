@@ -23,7 +23,7 @@ export default function Hero() {
   return (
     <section
       id="top"
-      className="relative w-full min-h-screen h-[100vh] overflow-hidden bg-[#161513] text-[#F4F1EA]"
+      className="relative w-full min-h-screen h-[100vh] overflow-hidden bg-solid text-[#F4F1EA]"
     >
       {/* Background Hero Image */}
       <motion.img
