@@ -26,6 +26,8 @@ test('3D placement hits the visible wall and ignores cutaway walls', () => {
 });
 
 test('switch saved interiors, toggle openings and edit a clicked cupboard with speech', async ({page},info) => {
+  // Exercise the browser fallback separately from local microphone recognition.
+  await page.route('**/api/speech',route=>route.fulfill({json:{available:false}}));
   await page.setViewportSize({width:1536,height:686});
   await page.addInitScript(() => {
     localStorage.setItem('roomwise_session_v1', JSON.stringify('user-test'));

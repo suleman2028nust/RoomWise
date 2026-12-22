@@ -597,10 +597,12 @@ export function parseStudioVoiceCommand(rawText: string, roomType = 'Bedroom'): 
 
   // 17. Open project by name
   const PAGE_KW = ['projects', 'settings', 'profile', 'preferences', 'help', 'home', 'page', 'studio'];
+  // Let exact studio destinations reach the view and tab handlers below.
+  const studioDestination = /^(?:catalog(?:ue)?|furniture list|room specs|room settings|dimensions|themes?|ai designer|ai tab|assistant|2d|3d|floor ?plan|top view|isometric)(?: view)?$/;
   const openProjMatch = cleaned.match(/\b(?:open|launch|load)\s+(?:the\s+)?(.+?)(?:\s+(?:in\s+studio|project))?$/i);
   if (openProjMatch?.[1]) {
     const q = openProjMatch[1].trim().toLowerCase();
-    if (!PAGE_KW.some((kw) => q === kw || q.startsWith(kw + ' '))) {
+    if (!studioDestination.test(q) && !PAGE_KW.some((kw) => q === kw || q.startsWith(kw + ' '))) {
       return { type: 'OPEN_PROJECT', query: openProjMatch[1].trim() };
     }
   }

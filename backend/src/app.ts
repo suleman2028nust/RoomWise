@@ -4,6 +4,7 @@ import cors from 'cors';
 import rateLimit from 'express-rate-limit';
 import { config } from './config.js';
 import { designRouter } from './routes/design.js';
+import { speechRouter } from './routes/speech.js';
 
 export function createApp() {
   const app = express();
@@ -62,6 +63,7 @@ export function createApp() {
     message: { error: 'Too many requests – please wait a moment and try again.' },
   });
   app.use('/api/design', limiter);
+  app.use('/api/speech', rateLimit({windowMs: 60_000, max: 60}), speechRouter);
 
   // ── Health check ────────────────────────────────────────────────────────────
   app.get('/api/health', (_req, res) => {

@@ -117,6 +117,8 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
   }, []);
 
   const [width, height] = dims;
+  const compactToolbar = width < 800;
+  const toolbarPosition = compactToolbar ? 'bottom-28' : 'bottom-4';
 
   // Decide which furniture set to display:
   // If previewing and not explicitly comparing with original, show proposedDesign.furniture
@@ -1443,11 +1445,13 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 16 }}
-            className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 bg-[#161513]/90 backdrop-blur-md text-[#F4F1EA] px-4 py-2.5 rounded-full shadow-2xl flex items-center gap-4 text-xs font-sans border border-white/10"
+            role="group"
+            aria-label="Selected furniture controls"
+            className={`absolute ${toolbarPosition} inset-x-3 mx-auto w-fit max-w-[calc(100%-1.5rem)] z-20 bg-[#161513]/95 backdrop-blur-md text-[#F4F1EA] px-4 py-2.5 rounded-2xl shadow-2xl flex flex-wrap justify-center items-center gap-x-3 gap-y-1 text-xs font-sans border border-white/10`}
           >
-            <div className="flex flex-col">
-              <span className="font-semibold text-white">{selectedItem.name}</span>
-              <span className="text-[11px] text-white/60 font-mono">
+            <div className={`flex min-w-0 max-w-full flex-col ${width < 480 ? 'basis-full text-center' : ''}`}>
+              <span className="truncate font-semibold text-white" title={selectedItem.name}>{selectedItem.name}</span>
+              <span className="whitespace-nowrap text-[11px] text-white/75 font-mono">
                 {formatLength(selectedItem.dimensions.width, settings.units)} ×{' '}
                 {formatLength(selectedItem.dimensions.depth, settings.units)} | x:{' '}
                 {formatLength(selectedItem.position.x, settings.units)}, z:{' '}
@@ -1455,7 +1459,7 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
               </span>
             </div>
 
-            <div className="h-4 w-[1px] bg-white/20" />
+            {width >= 480 && <div className="h-4 w-px bg-white/20" />}
 
             {/* Color Picker */}
             <div className="relative">
@@ -1477,7 +1481,7 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
               </button>
 
               {showColorPicker && (
-                <div className="absolute bottom-11 left-1/2 -translate-x-1/2 bg-[#161513]/95 backdrop-blur-md border border-white/15 rounded-2xl p-2.5 shadow-2xl flex items-center gap-2 whitespace-nowrap">
+                <div className={`absolute bottom-10 ${width < 480 ? 'left-0 w-44 flex-wrap' : 'left-1/2 -translate-x-1/2'} bg-[#161513]/95 backdrop-blur-md border border-white/15 rounded-2xl p-2.5 shadow-2xl flex items-center gap-2 whitespace-nowrap`}>
                   {FURNITURE_COLOR_PRESETS.map((preset) => (
                     <button
                       key={preset.hex}
@@ -1563,7 +1567,7 @@ export default function RoomViewport({ className = '' }: RoomViewportProps) {
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 16 }}
-            className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 bg-[#161513]/90 backdrop-blur-md text-[#F4F1EA] px-4 py-2.5 rounded-full shadow-2xl flex items-center gap-4 text-xs font-sans border border-white/10"
+            className={`absolute ${toolbarPosition} inset-x-3 mx-auto w-fit max-w-[calc(100%-1.5rem)] z-20 bg-[#161513]/95 backdrop-blur-md text-[#F4F1EA] px-4 py-2.5 rounded-2xl shadow-2xl flex items-center gap-3 text-xs font-sans border border-white/10`}
           >
             <div className="flex flex-col">
               <span className="font-semibold text-white capitalize">{selectedOpening.type}</span>

@@ -42,12 +42,25 @@ d:\RoomWise\
 cd backend
 npm install
 npm run setup:vision
+npm run setup:speech
 cp .env.example .env
 # Set AI_PROVIDER=fallback in .env for local-only processing
 npm run dev
 ```
 
 The server starts at **http://localhost:3001**.
+
+### Local English voice input
+
+Run `npm run setup:speech` once with internet access to install the
+[quantized Whisper Tiny English model](https://huggingface.co/Xenova/whisper-tiny.en)
+in `backend/models/whisper-tiny.en`. The model files are ignored by Git.
+`GET /api/speech` reports whether the files are installed. On localhost, Voice
+and Speak use the microphone with browser permission. Pause briefly after each
+phrase. The backend transcribes short audio clips on the CPU without saving
+them or contacting a cloud speech provider. Voice keeps listening until
+stopped. Speak takes one phrase. If the model is missing or local capture
+is unsupported, the browser speech service may require an internet connection.
 
 ## Health check
 

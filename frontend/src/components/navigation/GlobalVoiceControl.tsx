@@ -85,7 +85,7 @@ export default function GlobalVoiceControl() {
           disabled={!voice.isSupported}
           title={
             !voice.isSupported
-              ? 'Voice commands require Chrome, Edge, or Safari'
+              ? 'Open RoomWise on localhost in a browser with microphone support'
               : voice.isListening
               ? 'Stop voice command'
               : 'Voice Assistant (navigate, create rooms, change units, edit studio)'
@@ -202,10 +202,12 @@ export default function GlobalVoiceControl() {
             <span>
               {voice.isListening && voice.interimTranscript
                 ? `"${voice.interimTranscript}…"`
+                : voice.error || (voice.phase && voice.phase !== 'listening')
+                ? voice.error || voice.status
                 : feedback
                 ? feedback.text
                 : voice.isListening
-                ? 'Listening for a command…'
+                ? voice.status ?? 'Listening for a command…'
                 : voice.error}
             </span>
           </div>

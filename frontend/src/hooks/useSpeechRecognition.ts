@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect, useCallback, useId, useSyncExternalStore } from 'react';
+import { canCaptureLocally, listenLocally, type SpeechPhase } from '@/lib/localSpeech';
 
 // ─── Web Speech API types (not in lib.dom.d.ts in older TS targets) ───────────
 
@@ -66,7 +67,9 @@ function mapSpeechError(code: string): string {
     case 'audio-capture':
       return 'No microphone was detected on this device.';
     case 'network':
-      return 'Speech recognition needs an active internet connection in this browser.';
+      return canCaptureLocally()
+        ? 'Browser speech service unavailable. Run npm run setup:speech in the RoomWise backend to enable local voice.'
+        : 'Browser speech service unavailable. Open RoomWise on localhost in a browser with microphone access.';
     default:
       return 'Voice input stopped unexpectedly. Please try again.';
   }
@@ -90,8 +93,10 @@ const serverSupport = () => false;
 export function useSpeechRecognition(options: UseSpeechRecognitionOptions = {}) {
   const { lang = 'en-US', continuous = false, persistent = false, onFinalResult } = options;
 
-  const isSupported = useSyncExternalStore(subscribeSupport, () => getSpeechRecognitionCtor() !== null, serverSupport);
+  const isSupported = useSyncExternalStore(subscribeSupport, () => canCaptureLocally() || getSpeechRecognitionCtor() !== null, serverSupport);
   const [isListening, setIsListening] = useState(false);
+  const [phase, setPhase] = useState<SpeechPhase | null>(null);
+  const local = useRef<AbortController | null>(null);
   const [interimTranscript, setInterimTranscript] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -139,7 +144,8 @@ export function useSpeechRecognition(options: UseSpeechRecognitionOptions = {}) 
 
     const Ctor = getSpeechRecognitionCtor();
     if (!Ctor) {
-      setError('Voice input is not supported in this browser. Try Chrome, Edge, or Safari.');
+      setError('Local voice is unavailable. Run npm run setup:speech in the RoomWise backend.');
+      setIsListening(false);
       shouldListenRef.current = false;
       return;
     }
@@ -250,6 +256,7 @@ export function useSpeechRecognition(options: UseSpeechRecognitionOptions = {}) 
           if (shouldListenRef.current) startInstanceRef.current();
         }, 100);
       } else {
+        shouldListenRef.current = false;
         setIsListening(false);
       }
     };
@@ -278,43 +285,49 @@ export function useSpeechRecognition(options: UseSpeechRecognitionOptions = {}) 
   useEffect(() => { startInstanceRef.current = startInstance; }, [startInstance]);
 
   // ── Cleanup on unmount + exclusive mic handoff ────────────────────────────
+  const cancelCapture = useCallback(() => {
+    shouldListenRef.current = false;
+    isStartingRef.current = false;
+    pendingInterim.current = '';
+    clearAllTimers();
+    local.current?.abort();
+    local.current = null;
+    const rec = recognitionRef.current;
+    if (rec) {
+      rec.onend = rec.onresult = rec.onerror = rec.onstart = null;
+      try { rec.abort(); } catch { /* already stopped */ }
+      recognitionRef.current = null;
+    }
+  }, [clearAllTimers]);
+
+  const stopListening = useCallback(() => {
+    cancelCapture();
+    setPhase(null);
+    setIsListening(false);
+    setInterimTranscript('');
+  }, [cancelCapture]);
+
   useEffect(() => {
 
     const onVoiceClaim = (e: Event) => {
       const claimantId = (e as CustomEvent<string>).detail;
       if (claimantId && claimantId !== instanceIdRef.current && shouldListenRef.current) {
-        shouldListenRef.current = false;
-        pendingInterim.current = '';
-        clearAllTimers();
-        if (recognitionRef.current) {
-          try {
-            recognitionRef.current.onend = null;
-            recognitionRef.current.abort();
-          } catch { /* ignore */ }
-          recognitionRef.current = null;
-        }
-        setIsListening(false);
-        setInterimTranscript('');
+        stopListening();
       }
     };
 
     window.addEventListener('roomwise:voice-claim', onVoiceClaim);
+    window.addEventListener('pagehide', stopListening);
     return () => {
       window.removeEventListener('roomwise:voice-claim', onVoiceClaim);
-      shouldListenRef.current = false;
-      clearAllTimers();
-      if (recognitionRef.current) {
-        try {
-          recognitionRef.current.onend = null;
-          recognitionRef.current.abort();
-        } catch { /* ignore */ }
-        recognitionRef.current = null;
-      }
+      window.removeEventListener('pagehide', stopListening);
+      cancelCapture();
     };
-  }, [clearAllTimers]);
+  }, [cancelCapture,stopListening]);
 
   // ── Public API ────────────────────────────────────────────────────────────
   const startListening = useCallback(() => {
+    if (shouldListenRef.current) return;
     // Release any other active SpeechRecognition instance across the app
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('roomwise:voice-claim', { detail: instanceIdRef.current }));
@@ -324,23 +337,30 @@ export function useSpeechRecognition(options: UseSpeechRecognitionOptions = {}) 
     pendingInterim.current  = '';
     lastCommit.current      = null;
     shouldListenRef.current = true;
-    startInstanceRef.current();
-  }, []);
-
-  const stopListening = useCallback(() => {
-    shouldListenRef.current = false;
-    pendingInterim.current  = '';
-    clearAllTimers();
-    if (recognitionRef.current) {
-      try {
-        recognitionRef.current.onend = null;
-        recognitionRef.current.abort();
-      } catch { /* ignore */ }
-      recognitionRef.current = null;
+    if (canCaptureLocally() && /^en\b/i.test(lang)) {
+      const controller = new AbortController();
+      local.current = controller;
+      setIsListening(true);
+      setPhase('starting');
+      void listenLocally({
+        signal:controller.signal, persistent:persistent || continuous,
+        onPhase:setPhase, onResult:fireCommand,
+        onEnd: message => {
+          if (controller.signal.aborted) return;
+          stopListening();
+          if (message) setError(message);
+        },
+        onUnavailable: () => {
+          controller.abort();
+          local.current = null;
+          setPhase(null);
+          startInstanceRef.current();
+        },
+      });
+    } else {
+      startInstanceRef.current();
     }
-    setIsListening(false);
-    setInterimTranscript('');
-  }, [clearAllTimers]);
+  }, [continuous,fireCommand,lang,persistent,stopListening]);
 
   const toggleListening = useCallback(() => {
     if (isListening || shouldListenRef.current) {
@@ -353,6 +373,9 @@ export function useSpeechRecognition(options: UseSpeechRecognitionOptions = {}) 
   return {
     isSupported,
     isListening,
+    phase,
+    status: phase === 'starting' ? 'Starting microphone…' : phase === 'processing' ? 'Transcribing locally…'
+      : phase === 'speaking' ? 'Hearing speech…' : phase === 'listening' ? 'Listening locally…' : null,
     interimTranscript,
     error,
     clearError: () => setError(null),

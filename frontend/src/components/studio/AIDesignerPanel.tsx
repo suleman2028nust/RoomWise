@@ -528,7 +528,7 @@ export default function AIDesignerPanel() {
                 disabled={!briefVoice.isSupported}
                 title={
                   !briefVoice.isSupported
-                    ? 'Voice dictation requires Chrome, Edge, or Safari'
+                    ? 'Open RoomWise on localhost in a browser with microphone support'
                     : briefVoice.isListening
                     ? 'Stop listening'
                     : 'Dictate design brief'
@@ -544,7 +544,7 @@ export default function AIDesignerPanel() {
                 {briefVoice.isListening ? (
                   <>
                     <MicOff className="w-3 h-3" />
-                    <span>Listening…</span>
+                    <span>{briefVoice.status ?? 'Listening…'}</span>
                   </>
                 ) : (
                   <>
@@ -743,7 +743,7 @@ export default function AIDesignerPanel() {
                 disabled={!questionVoice.isSupported}
                 title={
                   !questionVoice.isSupported
-                    ? 'Voice input requires Chrome, Edge, or Safari'
+                    ? 'Open RoomWise on localhost in a browser with microphone support'
                     : questionVoice.isListening
                     ? 'Stop listening'
                     : 'Ask by voice'
@@ -759,7 +759,7 @@ export default function AIDesignerPanel() {
                 {questionVoice.isListening ? (
                   <>
                     <MicOff className="w-3 h-3" />
-                    <span>Listening…</span>
+                    <span>{questionVoice.status ?? 'Listening…'}</span>
                   </>
                 ) : (
                   <>

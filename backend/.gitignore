@@ -3,3 +3,4 @@ dist/
 .env
 *.js.map
 models/*.onnx
+models/whisper-tiny.en/

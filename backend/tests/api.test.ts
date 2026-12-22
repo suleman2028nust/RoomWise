@@ -27,6 +27,21 @@ test.after(async () => {
   });
 });
 
+test('speech API checks availability and rejects invalid or oversized recordings', async () => {
+  const url = `http://127.0.0.1:${port}/api/speech`;
+  const {available} = await (await fetch(url)).json();
+  assert.equal(typeof available,'boolean');
+  const send = (length:number) => fetch(url, {
+    method:'POST', headers:{'Content-Type':'application/octet-stream'},body:Buffer.alloc(length),
+  });
+  assert.equal((await send(7001)).status,400);
+  assert.equal((await send(32)).status,400);
+  assert.equal((await send(530000)).status,413);
+  const silence = await send(32000);
+  if (available) assert.deepEqual(await silence.json(),{text:''});
+  else assert.equal(silence.status,503);
+});
+
 test('API Integration: Health and Error Endpoints', async (t) => {
   await t.test('GET /api/health returns 200 with ok status and model', async () => {
     const res = await fetch(`http://127.0.0.1:${port}/api/health`);

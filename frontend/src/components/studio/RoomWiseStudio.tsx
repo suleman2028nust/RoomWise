@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useRoomStore } from '@/store/roomStore';
 import RoomViewport from './RoomViewport';
+import CatalogGrid from './CatalogGrid';
 import AIDesignerPanel from './AIDesignerPanel';
 import { FURNITURE_CATALOG } from '@/data/furnitureCatalog';
 import { ROOM_CATEGORIES, getRoomPreset } from '@/data/roomPresets';
@@ -34,6 +35,13 @@ import {
   MicOff,
 } from 'lucide-react';
 
+const featured = ['sofa-3seat-01','sofa-lshape-01','bed-queen-01','bed-king-01','armchair-01','spindle-lounge-chair'];
+const catalog = [
+  ...featured.flatMap(id => FURNITURE_CATALOG.filter(item => item.id === id)),
+  ...FURNITURE_CATALOG.filter(item => !featured.includes(item.id)),
+];
+const categories = ['all','sofa','bed','seating','storage','table','kitchen','bath','lighting','decor'];
+
 export default function RoomWiseStudio() {
   const router = useRouter();
   const pathname = usePathname();
@@ -56,7 +64,6 @@ export default function RoomWiseStudio() {
     addOpening,
     updateOpening,
     removeOpening,
-    addFurnitureFromCatalog,
     backendOnline,
     backendProvider,
     isPreviewing,
@@ -140,14 +147,15 @@ export default function RoomWiseStudio() {
     return null;
   }
 
-  const categories = ['all', 'bed', 'seating', 'storage', 'table', 'kitchen', 'bath', 'lighting', 'decor'];
   const searchTerm = catalogSearch.trim().toLowerCase();
-  const filteredCatalog = FURNITURE_CATALOG.filter((c) => {
-    const matchesCategory = catalogCategory === 'all' || c.category === catalogCategory;
+  const matchedItem = searchTerm && lookupItem(searchTerm, preferences.roomType, FURNITURE_CATALOG)?.id;
+  const filteredCatalog = catalog.filter((c) => {
+    const matchesCategory = catalogCategory === 'all' || c.category === catalogCategory ||
+      (catalogCategory === 'sofa' && c.id.startsWith('sofa-'));
     if (!matchesCategory) return false;
     if (!searchTerm) return true;
     return (
-      c.id === lookupItem(searchTerm, preferences.roomType, FURNITURE_CATALOG)?.id ||
+      c.id === matchedItem ||
       c.name.toLowerCase().includes(searchTerm) ||
       c.category.toLowerCase().includes(searchTerm) ||
       c.id.toLowerCase().includes(searchTerm)
@@ -384,7 +392,7 @@ export default function RoomWiseStudio() {
               disabled={!studioVoice.isSupported}
               title={
                 !studioVoice.isSupported
-                  ? 'Voice commands require Chrome, Edge, or Safari'
+                  ? 'Open RoomWise on localhost in a browser with microphone support'
                   : studioVoice.isListening
                   ? 'Stop voice command'
                   : 'Voice command (e.g. "Add lamp", "Switch to 2D", "Rotate")'
@@ -524,10 +532,12 @@ export default function RoomWiseStudio() {
               <span>
                 {studioVoice.isListening && studioVoice.interimTranscript
                   ? `“${studioVoice.interimTranscript}…”`
+                  : studioVoice.error || (studioVoice.phase && studioVoice.phase !== 'listening')
+                  ? studioVoice.error || studioVoice.status
                   : voiceFeedback
                   ? voiceFeedback.text
                   : studioVoice.isListening
-                  ? 'Listening for a command…'
+                  ? studioVoice.status ?? 'Listening for a command…'
                   : studioVoice.error}
               </span>
             </div>
@@ -593,11 +603,11 @@ export default function RoomWiseStudio() {
 
             {/* Tab 2: Furniture Catalog */}
             {activeTab === 'catalog' && (
-              <div className="space-y-4">
+              <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <h3 className="font-display font-medium text-lg m-0">Furniture Catalog</h3>
                   <span className="text-xs text-[#596034] font-medium font-mono">
-                    {filteredCatalog.length} items
+                    {filteredCatalog.length} {filteredCatalog.length === 1 ? 'item' : 'items'}
                   </span>
                 </div>
 
@@ -607,6 +617,7 @@ export default function RoomWiseStudio() {
                   <input
                     type="text"
                     value={catalogSearch}
+                    aria-label="Search furniture"
                     onChange={(e) => setCatalogSearch(e.target.value)}
                     placeholder="Search sofa, kitchen, vanity, mirror..."
                     className="w-full bg-white/80 border border-[#161513]/15 rounded-xl pl-8 pr-8 py-2 text-xs text-[#161513] placeholder:text-[#4A453D]/55 focus:outline-none focus:border-[#B5744C] transition-colors"
@@ -624,59 +635,30 @@ export default function RoomWiseStudio() {
                 </div>
 
                 {/* Category Pills */}
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+                <div className="flex flex-wrap items-center gap-1.5">
                   {categories.map((cat) => (
                     <button
                       key={cat}
                       type="button"
                       onClick={() => setCatalogCategory(cat)}
+                      aria-pressed={catalogCategory === cat}
                       className={`text-xs capitalize px-3 py-1.5 rounded-full border transition-all shrink-0 cursor-pointer ${
                         catalogCategory === cat
                           ? 'bg-[#161513] text-[#F4F1EA] border-[#161513]'
                           : 'bg-white/60 text-[#161513] border-[#161513]/15 hover:border-[#161513]/30'
                       }`}
                     >
-                      {cat}
+                      {['sofa','bed','table'].includes(cat) ? cat + 's' : cat}
                     </button>
                   ))}
                 </div>
 
-                {/* Catalog Grid */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {filteredCatalog.map((item) => (
-                    <div
-                      key={item.id}
-                      className="bg-white/80 p-3 rounded-xl border border-[#161513]/10 hover:border-[#B5744C] transition-all flex flex-col justify-between group"
-                    >
-                      <div>
-                        <div className="flex items-center justify-between mb-1">
-                          <span className="text-[11px] uppercase tracking-wider text-[#596034] font-semibold">
-                            {item.category}
-                          </span>
-                          <span className="text-xs font-mono font-medium text-[#161513]">
-                            ${item.price?.toLocaleString()}
-                          </span>
-                        </div>
-                        <h4 className="text-xs font-semibold text-[#161513] m-0 mb-1 leading-snug">
-                          {item.name}
-                        </h4>
-                        <div className="text-[11px] font-mono text-[#4A453D]">
-                          {item.dimensions.width}m × {item.dimensions.depth}m ×{' '}
-                          {item.dimensions.height}m
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => addFurnitureFromCatalog(item.id)}
-                        className="mt-3 w-full py-1.5 px-2.5 bg-[#161513] text-[#F4F1EA] rounded-lg text-xs font-medium flex items-center justify-center gap-1 hover:bg-[#B5744C] transition-colors cursor-pointer"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>Place in Room</span>
-                      </button>
-                    </div>
-                  ))}
-                </div>
+                {isPreviewing && (
+                  <p className="text-xs rounded-xl bg-white p-3">
+                    <button type="button" className="underline font-semibold cursor-pointer" onClick={() => setActiveTab('ai')}>Apply or discard the AI preview</button> before placing furniture.
+                  </p>
+                )}
+                <CatalogGrid items={filteredCatalog} />
               </div>
             )}
 
