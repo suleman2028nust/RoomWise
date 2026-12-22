@@ -217,6 +217,9 @@ export async function generateAIDesign(
     clearTimeout(timeoutId);
 
     if (!response.ok) {
+      if (response.status === 413) {
+        throw new Error('The design request is too large. Try removing a reference photo or uploading a smaller image.');
+      }
       let errorMsg = `Server error ${response.status}`;
       try {
         const errJson = await response.json();
@@ -243,7 +246,7 @@ export async function generateAIDesign(
     }
     if (err instanceof TypeError && err.message.toLowerCase().includes('fetch')) {
       throw new Error(
-        `Unable to reach RoomWise backend at ${API_BASE}. Please ensure the server is running on http://localhost:3001.`,
+        `Unable to reach RoomWise backend at ${API_BASE}. Check that the backend is running and allows this site's origin.`,
       );
     }
     throw err;
@@ -341,7 +344,7 @@ export async function suggestAIDesign(
     }
     if (err instanceof TypeError && err.message.toLowerCase().includes('fetch')) {
       throw new Error(
-        `Unable to reach RoomWise backend at ${API_BASE}. Please ensure the backend server is running on http://localhost:3001.`,
+        `Unable to reach RoomWise backend at ${API_BASE}. Check that the backend is running and allows this site's origin.`,
       );
     }
     throw err;

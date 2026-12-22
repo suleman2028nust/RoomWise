@@ -32,7 +32,7 @@ let queue = Promise.resolve();
 
 // Limit peak memory and CPU to a single inference even for concurrent requests.
 export function detectFurniture(image: Buffer): Promise<Region[] | undefined> {
-  if (!existsSync(model)) return Promise.resolve(undefined);
+  if (process.env.VERCEL === '1' || !existsSync(model)) return Promise.resolve(undefined);
   const job = queue.then(() => segment(image));
   queue = job.then(() => {}, () => {});
   return job.catch(error => {

@@ -4,7 +4,7 @@
   "private": true,
   "description": "RoomWise AI backend – intelligent interior layout proposals",
   "engines": {
-    "node": ">=22"
+    "node": ">=22 <25"
   },
   "scripts": {
     "setup:vision": "node scripts/setup-vision.mjs",

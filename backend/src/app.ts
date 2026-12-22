@@ -8,6 +8,8 @@ import { speechRouter } from './routes/speech.js';
 
 export function createApp() {
   const app = express();
+  const onVercel = process.env.VERCEL === '1';
+  if (onVercel) app.set('trust proxy', 1);
 
   // ── Security Hardening ──────────────────────────────────────────────────────
   app.disable('x-powered-by');
@@ -24,7 +26,11 @@ export function createApp() {
   app.use(
     cors({
       origin: (origin, callback) => {
-        // Allow requests with no origin (curl, mobile, tests) or localhost origins
+        // Vercel only grants browser access to the configured frontend.
+        if (onVercel) {
+          callback(null, !origin || origin === config.frontendOrigin);
+          return;
+        }
         if (
           !origin ||
           origin.startsWith('http://localhost:') ||
@@ -99,3 +105,6 @@ export function createApp() {
 
   return app;
 }
+
+// Vercel invokes Express directly. The local listener lives in server.ts.
+export default createApp();

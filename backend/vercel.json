@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "express",
+  "installCommand": "ONNXRUNTIME_NODE_INSTALL=skip npm ci",
+  "functions": {
+    "src/app.ts": {
+      "excludeFiles": "**/{models/**,node_modules/{@huggingface,onnxruntime-node,onnxruntime-web,onnxruntime-common}/**}"
+    }
+  }
+}

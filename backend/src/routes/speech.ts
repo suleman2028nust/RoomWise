@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { raw, Router } from 'express';
 
 const folder = resolve(__dirname, '../../models/whisper-tiny.en');
-const installed = () => ['config.json','generation_config.json','tokenizer.json','tokenizer_config.json',
+const installed = () => process.env.VERCEL !== '1' && ['config.json','generation_config.json','tokenizer.json','tokenizer_config.json',
   'preprocessor_config.json','onnx/encoder_model_quantized.onnx','onnx/decoder_model_merged_quantized.onnx']
   .every(name => existsSync(resolve(folder, name)));
 
@@ -34,7 +34,10 @@ speechRouter.post('/', raw({type:'application/octet-stream',limit:16*16000*2,inf
     return;
   }
   if (!installed()) {
-    res.status(503).json({error:'Local speech model missing. Run npm run setup:speech in the backend.'});
+    const error = process.env.VERCEL === '1'
+      ? 'Server speech transcription is unavailable on this deployment.'
+      : 'Local speech model missing. Run npm run setup:speech in the backend.';
+    res.status(503).json({error});
     return;
   }
   if (busy) {
