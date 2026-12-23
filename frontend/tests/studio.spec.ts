@@ -10,7 +10,7 @@ test('budget, cupboard edits, dragging, undo, save and distinct layouts', async 
   await login.getByLabel('Password', { exact: true }).fill('test123');
   await login.getByRole('button', { name: 'Sign In', exact: true }).last().click();
   await page.getByRole('button', { name: 'Create New Room' }).click();
-  await page.getByPlaceholder(/Master Bedroom Sanctuary/).fill('Studio walkthrough');
+  await page.locator('form').filter({hasText: 'Create & Launch Studio'}).locator('input[type=text]').first().fill('Studio walkthrough');
   await page.getByRole('button', { name: 'Bedroom', exact: true }).last().click();
   await page.getByRole('spinbutton', { name: 'Furniture budget' }).fill('200000');
   await page.getByRole('button', { name: 'Create & Launch Studio' }).click();

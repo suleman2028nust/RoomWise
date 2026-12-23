@@ -376,6 +376,17 @@ function saveActiveToStorage(id: string): void {
   safeStorageSet(uid !== 'guest' ? activeKey(uid) : ACTIVE_PROJECT_STORAGE_KEY, id);
 }
 
+// Repair only the room being opened. Never drop pieces from a crowded saved room.
+function restoreLayout(project: RoomProject) {
+  const original = project.furniture;
+  if (!hasOverlap(original)) return { furniture: original, placementMessage: null };
+  const repaired = separateFurniture(project);
+  if (!repaired || hasOverlap(repaired)) {
+    return { furniture: original, placementMessage: 'No clear space found. Move or remove a piece to separate the furniture.' };
+  }
+  return { furniture: repaired, placementMessage: 'Moved overlapping furniture to clear floor space.' };
+}
+
 function resetDesignState() {
   return {
     isSuggesting: false, suggestionError: null, suggestionReport: null,
@@ -494,7 +505,7 @@ export const useRoomStore = create<RoomState>((set, get) => ({
         activeProjectName: activeProj.name,
         room: activeProj.room,
         openings: activeProj.openings,
-        furniture: activeProj.furniture,
+        ...restoreLayout(activeProj),
         preferences: activeProj.preferences,
         activePalette: activeProj.activePalette,
       });
@@ -533,7 +544,7 @@ export const useRoomStore = create<RoomState>((set, get) => ({
           activeProjectName: legacyProject.name,
           room: legacyProject.room,
           openings: legacyProject.openings,
-          furniture: legacyProject.furniture,
+          ...restoreLayout(legacyProject),
           preferences: legacyProject.preferences,
           activePalette: legacyProject.activePalette,
         });
@@ -1111,18 +1122,18 @@ export const useRoomStore = create<RoomState>((set, get) => ({
       activeProjectName: proj.name,
       room: proj.room,
       openings: proj.openings,
-      furniture: proj.furniture,
       preferences: proj.preferences,
       activePalette: proj.activePalette,
       selectedFurnitureId: null,
       ...resetDesignState(),
+      ...restoreLayout(proj),
     });
 
     saveActiveToStorage(proj.id);
     safeStorageSet(STORAGE_KEY, {
       room: proj.room,
       openings: proj.openings,
-      furniture: proj.furniture,
+      furniture: get().furniture,
       preferences: proj.preferences,
       activePalette: proj.activePalette,
     });
@@ -1278,10 +1289,10 @@ export const useRoomStore = create<RoomState>((set, get) => ({
           activeProjectName: next.name,
           room: next.room,
           openings: next.openings,
-          furniture: next.furniture,
           preferences: next.preferences,
           activePalette: next.activePalette,
           ...resetDesignState(),
+          ...restoreLayout(next),
         };
       }
       return { projects: updated };

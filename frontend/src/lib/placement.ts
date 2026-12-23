@@ -61,7 +61,14 @@ export function separateFurniture(space: Space) {
   const area = (f: Item) => f.dimensions.width * f.dimensions.depth;
   const sorted = [...space.furniture].sort((a,b) =>
     Number(!!a.supportId) - Number(!!b.supportId) || area(b) - area(a));
+  // Reserve unaffected footprints before searching so a relocated wardrobe
+  // cannot displace a nightstand that already fits next to the bed.
+  const pending: Item[] = [];
   for (const item of sorted) {
+    if (item.supportId || placed.some(other => intersects(item, other))) pending.push(item);
+    else placed.push(item);
+  }
+  for (const item of pending) {
     const parent = placed.find(f => f.id === item.supportId);
     const candidate = parent ? {...item, position: parent.position, elevation: parent.dimensions.height} : item;
     const result = placed.some(other => intersects(candidate, other))
