@@ -11,7 +11,7 @@ import AIDesignerPanel from './AIDesignerPanel';
 import { FURNITURE_CATALOG } from '@/data/furnitureCatalog';
 import { collection } from '@/data/collection';
 import ThemeSwitch from '../ThemeSwitch';
-import { ROOM_CATEGORIES, getRoomPreset } from '@/data/roomPresets';
+import { ROOM_CATEGORIES, getRoomPreset, suggestRoomName } from '@/data/roomPresets';
 import { formatLength, formatArea } from '@/lib/units';
 import { lookupItem } from '../../../../backend/src/catalogLookup';
 import { useSpeechRecognition } from '@/hooks/useSpeechRecognition';
@@ -69,9 +69,15 @@ export default function RoomWiseStudio() {
     backendOnline,
     backendProvider,
     isPreviewing,
+    furniture,
     resetProject,
     settings,
   } = useRoomStore();
+
+  const total = furniture.reduce((sum, item) => sum + (item.price ?? 0), 0);
+  const unpriced = furniture.filter(item => item.price == null).length;
+  const currency = preferences.currency || settings.defaultCurrency || 'USD';
+  const balance = preferences.budget == null ? null : preferences.budget - total;
 
   const [activeTab, setActiveTab] = useState<'ai' | 'catalog' | 'room'>('ai');
   const [catalogCategory, setCatalogCategory] = useState<string>('all');
@@ -87,8 +93,9 @@ export default function RoomWiseStudio() {
   const [isNewInteriorOpen, setIsNewInteriorOpen] = useState(false);
   const [selectedColorWall, setSelectedColorWall] = useState<'all' | WallOrientation>('all');
   const [catalogSearch, setCatalogSearch] = useState('');
-  const [newInteriorName, setNewInteriorName] = useState('New Living Room');
+  const [newInteriorName, setNewInteriorName] = useState('');
   const [newInteriorType, setNewInteriorType] = useState('Living room');
+  const suggestedName = suggestRoomName(newInteriorType, projects);
   const [budgetDraft, setBudgetDraft] = useState<{ budget?: number; currency?: string }>(() => ({ currency: useRoomStore.getState().settings.defaultCurrency }));
   const [newInteriorWidth, setNewInteriorWidth] = useState(5.5);
   const [newInteriorLength, setNewInteriorLength] = useState(6.0);
@@ -206,10 +213,10 @@ export default function RoomWiseStudio() {
 
   const handleCreateNewInterior = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newInteriorName.trim()) return;
+
     saveCurrentProject();
     createProject({
-      name: newInteriorName.trim(),
+      name: newInteriorName.trim() || suggestedName,
       roomType: newInteriorType,
       ...budgetDraft,
       width: Number(newInteriorWidth),
@@ -292,7 +299,7 @@ export default function RoomWiseStudio() {
                     <button
                       type="button"
                       onClick={() => {
-                        setNewInteriorName(`Interior ${projects.length + 1}`);
+                        setNewInteriorName('');
                         setIsNewInteriorOpen(true);
                         setIsProjectMenuOpen(false);
                       }}
@@ -472,7 +479,7 @@ export default function RoomWiseStudio() {
           <button
             type="button"
             onClick={() => {
-              setNewInteriorName(`Interior ${projects.length + 1}`);
+              setNewInteriorName('');
               setIsNewInteriorOpen(true);
             }}
             className="text-xs font-medium px-3 py-1.5 rounded-full bg-solid text-[#F4F1EA] hover:bg-[#B5744C] flex items-center gap-1.5 cursor-pointer transition-colors shadow-2xs"
@@ -599,6 +606,21 @@ export default function RoomWiseStudio() {
               <span>Room Specs</span>
             </button>
           </div>
+
+          <output aria-label="Room furniture cost" aria-live="polite" aria-atomic="true"
+            className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-ink/10 bg-surface/70 px-5 py-2.5 text-xs tabular-nums">
+            <span className="flex items-baseline gap-2">
+              <span className="font-medium text-muted">{isPreviewing ? 'Current room' : 'Room total'}</span>
+              <strong className="text-sm text-ink">{currency} {total.toLocaleString('en-US')}</strong>
+            </span>
+            <span className="text-muted">
+              {unpriced > 0 ? `${unpriced} unpriced` : balance === null
+                ? `${furniture.length} ${furniture.length === 1 ? 'item' : 'items'}`
+                : <span className={balance < 0 ? 'font-semibold text-status-red-600' : 'text-olive'}>
+                    {currency} {Math.abs(balance).toLocaleString('en-US')} {balance < 0 ? 'over budget' : 'left'}
+                  </span>}
+            </span>
+          </output>
 
           {/* Tab Content Container */}
           <div className="flex-1 p-5 overflow-y-auto">
@@ -1316,10 +1338,9 @@ export default function RoomWiseStudio() {
                   </div>
                   <input
                     type="text"
-                    required
                     value={newInteriorName}
                     onChange={(e) => setNewInteriorName(e.target.value)}
-                    placeholder="e.g., Guest Bedroom, Cozy Lounge"
+                    placeholder={suggestedName}
                     className="w-full bg-surface border border-ink/20 rounded-lg p-2.5 text-xs focus:ring-1 focus:ring-[#B5744C] outline-none"
                   />
                 </div>

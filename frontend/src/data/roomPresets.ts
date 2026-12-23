@@ -25,3 +25,11 @@ export function getRoomPreset(roomType: string): RoomCategoryPreset {
     ROOM_CATEGORY_PRESETS[0]
   );
 }
+
+export function suggestRoomName(roomType: string, projects: readonly { name: string }[]): string {
+  const base = roomType.replace(/\broom\b/g, 'Room');
+  const taken = new Set(projects.map(project => project.name.trim().toLowerCase()));
+  let name = base;
+  for (let i = 2; taken.has(name.toLowerCase()); i++) name = base + ' ' + i;
+  return name;
+}

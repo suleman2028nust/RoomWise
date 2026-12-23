@@ -9,7 +9,7 @@ import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useRoomStore } from '@/store/roomStore';
 import { useAuthStore } from '@/store/authStore';
-import { ROOM_CATEGORIES, getRoomPreset } from '@/data/roomPresets';
+import { ROOM_CATEGORIES, getRoomPreset, suggestRoomName } from '@/data/roomPresets';
 import { formatLength, formatArea } from '@/lib/units';
 import { useSpeechRecognition } from '@/hooks/useSpeechRecognition';
 import type { ProjectsVoiceAction } from '@/components/navigation/GlobalVoiceControl';
@@ -60,8 +60,9 @@ export default function ProjectsPage() {
   // Create Project Modal state
   const defaultLivingPreset = getRoomPreset('Living room');
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-  const [newName, setNewName] = useState('Primary Living Suite');
+  const [newName, setNewName] = useState('');
   const [newRoomType, setNewRoomType] = useState(defaultLivingPreset.type);
+  const suggestedName = suggestRoomName(newRoomType, projects);
   const [budgetDraft, setBudgetDraft] = useState<{ budget?: number; currency?: string }>(() => ({ currency: useRoomStore.getState().settings.defaultCurrency }));
   const [newWidth, setNewWidth] = useState(defaultLivingPreset.width);
   const [newLength, setNewLength] = useState(defaultLivingPreset.length);
@@ -157,10 +158,10 @@ export default function ProjectsPage() {
 
   const handleCreateSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newName.trim()) return;
+
 
     createProject({
-      name: newName.trim(),
+      name: newName.trim() || suggestedName,
       roomType: newRoomType,
       ...budgetDraft,
       width: Number(newWidth),
@@ -168,6 +169,7 @@ export default function ProjectsPage() {
       height: Number(newHeight),
     });
 
+    setNewName('');
     setIsCreateModalOpen(false);
     openStudio();
   };
@@ -586,7 +588,7 @@ export default function ProjectsPage() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setIsCreateModalOpen(false)}
+                  onClick={() => { setNewName(''); setIsCreateModalOpen(false); }}
                   className="p-1 rounded-full hover:bg-ink/5 text-ink/60"
                 >
                   <X className="w-5 h-5" />
@@ -625,10 +627,9 @@ export default function ProjectsPage() {
                   </div>
                   <input
                     type="text"
-                    required
                     value={newName}
                     onChange={(e) => setNewName(e.target.value)}
-                    placeholder="e.g. Master Bedroom Sanctuary, Attic Loft"
+                    placeholder={suggestedName}
                     className="w-full bg-surface border border-ink/20 rounded-xl p-3 text-sm focus:ring-1 focus:ring-[#B5744C] outline-none"
                   />
                 </div>
@@ -712,7 +713,7 @@ export default function ProjectsPage() {
                 <div className="pt-4 flex items-center justify-end gap-2 border-t border-ink/10">
                   <button
                     type="button"
-                    onClick={() => setIsCreateModalOpen(false)}
+                    onClick={() => { setNewName(''); setIsCreateModalOpen(false); }}
                     className="py-2.5 px-4 rounded-xl border border-ink/20 hover:bg-ink/5 text-xs font-medium cursor-pointer"
                   >
                     Cancel

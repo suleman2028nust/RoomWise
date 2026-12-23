@@ -72,6 +72,7 @@ function ProjectDetailContent({ params }: ProjectDetailPageProps) {
 
   const areaSqM = (project.room.width * project.room.length).toFixed(1);
   const areaSqFt = Math.round(project.room.width * project.room.length * 10.764);
+  const currency = project.preferences.currency || 'USD';
   const totalCost = project.furniture.reduce((sum, f) => sum + (f.price || 0), 0);
 
   const handleLaunchStudio = () => {
@@ -221,10 +222,10 @@ function ProjectDetailContent({ params }: ProjectDetailPageProps) {
               Est. Total Cost
             </div>
             <div className="font-display font-medium text-xl text-ink">
-              ${totalCost.toLocaleString()}
+              {totalCost.toLocaleString('en-US')}
             </div>
             <div className="text-xs text-muted font-mono mt-0.5">
-              {project.preferences.currency || 'USD'}
+              {currency}
             </div>
           </div>
         </section>
@@ -286,7 +287,7 @@ function ProjectDetailContent({ params }: ProjectDetailPageProps) {
                   Itemized Furniture ({project.furniture.length})
                 </h3>
                 <span className="text-xs font-mono text-olive">
-                  ${totalCost.toLocaleString()}
+                  {currency} {totalCost.toLocaleString('en-US')}
                 </span>
               </div>
 
@@ -318,7 +319,7 @@ function ProjectDetailContent({ params }: ProjectDetailPageProps) {
 
                       <div className="text-right">
                         <span className="font-mono font-medium text-ink">
-                          ${item.price?.toLocaleString()}
+                          {item.price == null ? 'Price unavailable' : currency + ' ' + item.price.toLocaleString('en-US')}
                         </span>
                         <div className="text-[10px] uppercase tracking-wider text-olive">
                           {item.category}
