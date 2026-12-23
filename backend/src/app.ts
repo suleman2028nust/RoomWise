@@ -31,16 +31,8 @@ export function createApp() {
           callback(null, !origin || origin === config.frontendOrigin);
           return;
         }
-        if (
-          !origin ||
-          origin.startsWith('http://localhost:') ||
-          origin.startsWith('http://127.0.0.1:') ||
-          origin === config.frontendOrigin
-        ) {
-          callback(null, true);
-        } else {
-          callback(null, true);
-        }
+        callback(null, !origin || origin === config.frontendOrigin ||
+          /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(origin));
       },
       credentials: true,
       methods: ['GET', 'POST', 'OPTIONS'],
@@ -53,6 +45,10 @@ export function createApp() {
 
   // Handle JSON parsing errors cleanly
   app.use((err: unknown, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (err instanceof Error && 'status' in err && err.status === 413) {
+      res.status(413).json({ error: 'Request too large. Reduce the size of your reference images.' });
+      return;
+    }
     if (err instanceof SyntaxError && 'status' in err && (err as { status: number }).status === 400) {
       res.status(400).json({ error: 'Malformed JSON request body' });
       return;

@@ -341,8 +341,7 @@ function getUserId(): string {
 }
 const projectsKey = (uid: string) => `roomwise_projects_v2_${uid}`;
 const activeKey = (uid: string) => `roomwise_active_project_v1_${uid}`;
-const settingsKey = (uid: string) => `roomwise_settings_v1_${uid}`;
-const activityKey = (uid: string) => `roomwise_activity_v1_${uid}`;
+const scopedKey = (key: string, uid = getUserId()) => uid === 'guest' ? key : `${key}_${uid}`;
 
 function safeStorageGet<T>(key: string): T | null {
   if (typeof window === 'undefined') return null;
@@ -356,6 +355,8 @@ function safeStorageGet<T>(key: string): T | null {
 
 function safeStorageSet<T>(key: string, value: T): void {
   if (typeof window === 'undefined') return;
+  // The legacy snapshot belongs to guests. Signed-in edits already save to the project list.
+  if (key === STORAGE_KEY && getUserId() !== 'guest') return;
   try {
     localStorage.setItem(key, JSON.stringify(value));
   } catch {
@@ -377,6 +378,8 @@ function saveActiveToStorage(id: string): void {
 
 function resetDesignState() {
   return {
+    isSuggesting: false, suggestionError: null, suggestionReport: null,
+    suggestionGeometryIssues: [], suggestionMeta: null,
     placementMessage: null,
     referenceImages: [], isGenerating: false, generationError: null,
     proposedDesign: null, layoutOptions: [], validationReport: null, generationMeta: null,
@@ -442,36 +445,28 @@ export const useRoomStore = create<RoomState>((set, get) => ({
 
   ...resetDesignState(),
 
-  isSuggesting: false,
-  suggestionError: null,
-  suggestionReport: null,
-  suggestionGeometryIssues: [],
-  suggestionMeta: null,
-
   initFromStorage: () => {
     if (get().hasInitialized) return;
 
     const uid = getUserId();
     const pKey = uid !== 'guest' ? projectsKey(uid) : PROJECTS_STORAGE_KEY;
     const aKey = uid !== 'guest' ? activeKey(uid) : ACTIVE_PROJECT_STORAGE_KEY;
-    const sKey = uid !== 'guest' ? settingsKey(uid) : SETTINGS_STORAGE_KEY;
-    const acKey = uid !== 'guest' ? activityKey(uid) : ACTIVITY_STORAGE_KEY;
+    const sKey = scopedKey(SETTINGS_STORAGE_KEY, uid);
+    const acKey = scopedKey(ACTIVITY_STORAGE_KEY, uid);
 
     // 1. Load Settings
     const savedSettings = safeStorageGet<AppSettings>(sKey);
-    if (savedSettings) {
-      set({ settings: { ...DEFAULT_SETTINGS, ...savedSettings } });
-    }
-
-    // 2. Load Activity History
     const savedActivities = safeStorageGet<ActivityItem[]>(acKey);
-    if (savedActivities && Array.isArray(savedActivities)) {
-      set({ activityHistory: savedActivities });
-    }
+    set({
+      settings: { ...DEFAULT_SETTINGS, ...savedSettings },
+      activityHistory: Array.isArray(savedActivities) ? savedActivities : [],
+      selectedFurnitureId: null,
+      ...resetDesignState(),
+    });
 
     // 3. Load Projects (user-scoped key first, then legacy global key for test user migration)
     let savedProjects = safeStorageGet<RoomProject[]>(pKey);
-    if (!savedProjects || savedProjects.length === 0) {
+    if (!savedProjects) {
       // For test user: migrate old unscoped data on first login
       if (uid === 'user-test') {
         const legacyProjects = safeStorageGet<RoomProject[]>(PROJECTS_STORAGE_KEY);
@@ -885,7 +880,8 @@ export const useRoomStore = create<RoomState>((set, get) => ({
   },
 
   requestAISuggestions: async (question?: string) => {
-    const { room, openings, preferences, furniture } = get();
+    if (get().isSuggesting) return;
+    const { room, openings, preferences, furniture, activeProjectId } = get();
     set({
       isSuggesting: true,
       suggestionError: null,
@@ -893,6 +889,7 @@ export const useRoomStore = create<RoomState>((set, get) => ({
 
     try {
       const response = await suggestAIDesign(room, openings, preferences, furniture, question);
+      if (get().activeProjectId !== activeProjectId || !get().isSuggesting) return;
       set({
         isSuggesting: false,
         suggestionReport: response.report,
@@ -901,6 +898,7 @@ export const useRoomStore = create<RoomState>((set, get) => ({
         backendOnline: true,
       });
     } catch (err) {
+      if (get().activeProjectId !== activeProjectId || !get().isSuggesting) return;
       console.error('[RoomWise] AI Suggestions failed:', err);
       const message = err instanceof Error ? err.message : 'Failed to analyze room layout.';
       set({
@@ -1042,6 +1040,10 @@ export const useRoomStore = create<RoomState>((set, get) => ({
   createProject: ({ name, roomType, width, length, height, style, budget, currency }) => {
     const id = `project-${Date.now()}`;
     const newRoom: RoomDimensions = { width, length, height };
+    const openings: RoomOpening[] = [
+      { id: `op-${Date.now()}-1`, type: 'door', wall: 'south', offsetFromCorner: 0.6, width: 0.9 },
+      { id: `op-${Date.now()}-2`, type: 'window', wall: 'north', offsetFromCorner: Number((width * 0.3).toFixed(1)), width: 1.6 },
+    ];
     const newProject: RoomProject = {
       id,
       name,
@@ -1049,10 +1051,7 @@ export const useRoomStore = create<RoomState>((set, get) => ({
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       room: newRoom,
-      openings: [
-        { id: `op-${Date.now()}-1`, type: 'door', wall: 'south', offsetFromCorner: 0.6, width: 0.9 },
-        { id: `op-${Date.now()}-2`, type: 'window', wall: 'north', offsetFromCorner: Number((width * 0.3).toFixed(1)), width: 1.6 },
-      ],
+      openings: openings.map(opening => fitOpeningToWall(opening, newRoom)),
       furniture: [],
       preferences: {
         roomType,
@@ -1101,7 +1100,7 @@ export const useRoomStore = create<RoomState>((set, get) => ({
   loadProject: (id: string) => {
     get().initFromStorage();
     const { activeProjectId } = get();
-    if (activeProjectId && activeProjectId !== id) {
+    if (activeProjectId !== id && get().projects.some(p => p.id === activeProjectId)) {
       get().saveCurrentProject();
     }
     const proj = get().projects.find((p) => p.id === id);
@@ -1301,7 +1300,7 @@ export const useRoomStore = create<RoomState>((set, get) => ({
   updateSettings: (partial) => {
     set((state) => {
       const newSettings = { ...state.settings, ...partial };
-      safeStorageSet(SETTINGS_STORAGE_KEY, newSettings);
+      safeStorageSet(scopedKey(SETTINGS_STORAGE_KEY), newSettings);
       if (partial.defaultCurrency && partial.defaultCurrency !== state.preferences.currency) {
         const nextPrefs = { ...state.preferences, currency: partial.defaultCurrency };
         const updatedProjects = state.projects.map((p) =>
@@ -1325,7 +1324,7 @@ export const useRoomStore = create<RoomState>((set, get) => ({
         timestamp: new Date().toISOString(),
       };
       const updated = [newItem, ...state.activityHistory.slice(0, 49)]; // keep latest 50
-      safeStorageSet(ACTIVITY_STORAGE_KEY, updated);
+      safeStorageSet(scopedKey(ACTIVITY_STORAGE_KEY), updated);
       return { activityHistory: updated };
     });
   },
@@ -1361,11 +1360,22 @@ export const useRoomStore = create<RoomState>((set, get) => ({
   importProjectsJSON: (jsonStr) => {
     try {
       const parsed = JSON.parse(jsonStr);
-      if (!parsed.projects || !Array.isArray(parsed.projects)) return false;
+      if (!Array.isArray(parsed?.projects)) return false;
+      // Reject incomplete backups before changing either the live room or its saved copy.
+      if (parsed.activityHistory !== undefined && !Array.isArray(parsed.activityHistory)) return false;
+      if (parsed.settings !== undefined && (!parsed.settings || typeof parsed.settings !== 'object' || Array.isArray(parsed.settings))) return false;
+      for (const project of parsed.projects as RoomProject[]) {
+        if (!project?.id || typeof project.id !== 'string' || typeof project.name !== 'string' ||
+          typeof project.preferences?.roomType !== 'string' || typeof project.preferences.style !== 'string' ||
+          ![project.room?.width, project.room?.length, project.room?.height].every(n => Number.isFinite(n) && n > 0) ||
+          !Array.isArray(project.activePalette) || !Array.isArray(project.openings) || !Array.isArray(project.furniture) ||
+          project.furniture.some(f => !f?.id || !f.catalogItemId || !f.position || !f.dimensions)) return false;
+      }
 
       const existing = get().projects;
       const incoming = parsed.projects as typeof existing;
       const incomingMap = new Map(incoming.map((p) => [p.id, p]));
+      if (incomingMap.size !== incoming.length) return false;
       const merged = [
         ...incoming,
         ...existing.filter((p) => !incomingMap.has(p.id)),
@@ -1378,10 +1388,12 @@ export const useRoomStore = create<RoomState>((set, get) => ({
       });
 
       saveProjectsToStorage(merged);
-      if (parsed.settings) safeStorageSet(SETTINGS_STORAGE_KEY, parsed.settings);
-      if (parsed.activityHistory) safeStorageSet(ACTIVITY_STORAGE_KEY, parsed.activityHistory);
+      if (parsed.settings) safeStorageSet(scopedKey(SETTINGS_STORAGE_KEY), parsed.settings);
+      if (parsed.activityHistory) safeStorageSet(scopedKey(ACTIVITY_STORAGE_KEY), parsed.activityHistory);
 
       if (incoming.length > 0) {
+        // Loading must not save the old workspace over a newly restored project.
+        set({ activeProjectId: incoming[0].id });
         get().loadProject(incoming[0].id);
       }
       return true;
@@ -1392,10 +1404,11 @@ export const useRoomStore = create<RoomState>((set, get) => ({
 
   clearAllLocalData: () => {
     if (typeof window !== 'undefined') {
-      localStorage.removeItem(STORAGE_KEY);
-      localStorage.removeItem(PROJECTS_STORAGE_KEY);
-      localStorage.removeItem(SETTINGS_STORAGE_KEY);
-      localStorage.removeItem(ACTIVITY_STORAGE_KEY);
+      if (getUserId() === 'guest') localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(scopedKey(SETTINGS_STORAGE_KEY));
+      localStorage.removeItem(scopedKey(ACTIVITY_STORAGE_KEY));
+      saveProjectsToStorage(DEFAULT_PROJECTS);
+      saveActiveToStorage(DEFAULT_PROJECT_ID);
     }
     set({
       projects: DEFAULT_PROJECTS,

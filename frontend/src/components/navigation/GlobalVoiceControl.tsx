@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
+import { SignOutDialog } from '../AccountDialog';
 import { usePathname, useRouter } from 'next/navigation';
 import { Mic, MicOff, HelpCircle, X, AlertTriangle } from 'lucide-react';
 import { useRoomStore } from '@/store/roomStore';
@@ -255,18 +256,16 @@ export default function GlobalVoiceControl() {
                   showNotice(true, 'Cleared local workspace');
                 },
               },
-              logout: {
-                title: 'Sign Out?',
-                body: 'Voice command requested signing out of your RoomWise account.',
-                confirmLabel: 'Sign Out',
-                onConfirm: () => {
-                  useAuthStore.getState().logout();
-                  voice.stopListening();
-                  router.push('/');
-                  showNotice(true, 'Signed out');
-                },
-              },
+              logout: null,
             }[pendingConfirm.kind];
+
+            if (!modalCopy) return <SignOutDialog onDismiss={() => setPendingConfirm(null)}
+              onConfirm={() => {
+                setPendingConfirm(null);
+                voice.stopListening();
+                useAuthStore.getState().logout();
+                router.push('/');
+              }}/>;
 
             return (
               <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">

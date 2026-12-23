@@ -8,6 +8,7 @@ import { useRoomStore } from '@/store/roomStore';
 import { useAuthStore } from '@/store/authStore';
 import GlobalVoiceControl from './GlobalVoiceControl';
 import ThemeSwitch from '../ThemeSwitch';
+import { SignOutDialog } from '../AccountDialog';
 import {
   FolderKanban,
   Settings,
@@ -33,6 +34,7 @@ export default function AppHeader({ className = '', transparentOnTop = false }: 
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [confirmLogout, setConfirmLogout] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
   const {
@@ -53,6 +55,7 @@ export default function AppHeader({ className = '', transparentOnTop = false }: 
   }, [checkBackend, initAuth]);
 
   const handleLogout = () => {
+    setConfirmLogout(false);
     logout();
     router.push('/');
   };
@@ -138,7 +141,7 @@ export default function AppHeader({ className = '', transparentOnTop = false }: 
                 </Link>
                 <button
                   type="button"
-                  onClick={handleLogout}
+                  onClick={() => setConfirmLogout(true)}
                   className="p-2 rounded-full bg-surface/70 hover:bg-status-red-50 hover:text-status-red-700 hover:border-red-200 border border-ink/10 text-ink/70 transition-all cursor-pointer"
                   title="Sign out"
                   aria-label="Sign out"
@@ -167,6 +170,9 @@ export default function AppHeader({ className = '', transparentOnTop = false }: 
           </div>
         </div>
       </header>
+      {confirmLogout && currentUser && (
+        <SignOutDialog onDismiss={() => setConfirmLogout(false)} onConfirm={handleLogout}/>
+      )}
 
       {/* Mobile Navigation Drawer */}
       <AnimatePresence>

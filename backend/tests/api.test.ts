@@ -43,6 +43,12 @@ test('speech API checks availability and rejects invalid or oversized recordings
 });
 
 test('API Integration: Health and Error Endpoints', async (t) => {
+  await t.test('only the configured frontend and local development origins receive CORS access', async () => {
+    const health = (origin: string) => fetch(`http://127.0.0.1:${port}/api/health`, { headers: { Origin: origin } });
+    const local = 'http://127.0.0.1:3124';
+    assert.equal((await health(local)).headers.get('access-control-allow-origin'), local);
+    assert.equal((await health('https://example.invalid')).headers.get('access-control-allow-origin'), null);
+  });
   await t.test('GET /api/health returns 200 with ok status and model', async () => {
     const res = await fetch(`http://127.0.0.1:${port}/api/health`);
     assert.strictEqual(res.status, 200);

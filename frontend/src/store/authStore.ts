@@ -3,6 +3,7 @@
 import { create } from 'zustand';
 import type { User, AuthState } from '@/types/auth';
 import { SEED_USERS } from '@/data/seedUsers';
+import { useRoomStore } from './roomStore';
 
 const USERS_KEY = 'roomwise_users_v1';
 const SESSION_KEY = 'roomwise_session_v1';
@@ -27,7 +28,14 @@ function safeSet<T>(key: string, value: T): void {
 }
 
 function hashPassword(password: string): string {
+  // Preserve existing demo logins while supporting characters outside Latin-1.
+  if (/[\u0100-\uffff]/.test(password)) return 'utf8:' + btoa(encodeURIComponent(password));
   return btoa(password);
+}
+
+function loadWorkspace() {
+  useRoomStore.setState(useRoomStore.getInitialState());
+  useRoomStore.getState().initFromStorage();
 }
 
 export const useAuthStore = create<AuthState>((set, get) => ({
@@ -71,13 +79,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
     safeSet(SESSION_KEY, user.id);
     set({ currentUser: user, isAuthModalOpen: false });
-    // Re-init room store for this user
-    if (typeof window !== 'undefined') {
-      import('@/store/roomStore').then(({ useRoomStore }) => {
-        useRoomStore.setState({ hasInitialized: false });
-        useRoomStore.getState().initFromStorage();
-      });
-    }
+    loadWorkspace();
     return { success: true };
   },
 
@@ -107,13 +109,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     safeSet(USERS_KEY, updated);
     safeSet(SESSION_KEY, newUser.id);
     set({ currentUser: newUser, isAuthModalOpen: false });
-    // Re-init room store for this new user (they get default projects)
-    if (typeof window !== 'undefined') {
-      import('@/store/roomStore').then(({ useRoomStore }) => {
-        useRoomStore.setState({ hasInitialized: false });
-        useRoomStore.getState().initFromStorage();
-      });
-    }
+    loadWorkspace();
     return { success: true };
   },
 
@@ -122,12 +118,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       localStorage.removeItem(SESSION_KEY);
     }
     set({ currentUser: null });
-    // Reset room store
-    if (typeof window !== 'undefined') {
-      import('@/store/roomStore').then(({ useRoomStore }) => {
-        useRoomStore.setState({ hasInitialized: false, projects: [], isStudioOpen: false });
-      });
-    }
+    useRoomStore.setState({ ...useRoomStore.getInitialState(), projects: [], activityHistory: [] });
   },
 
   updateProfile: (updates: { displayName?: string }) => {

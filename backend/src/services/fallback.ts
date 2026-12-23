@@ -695,7 +695,7 @@ export function generateFallbackDesign(req: GenerateDesignRequest, variation = 0
 
       // Nightstands flanking the bed along the same wall
       if (nightstand) {
-        const offset = b.dimensions.width / 2 + nightstand.dimensions.width / 2 + 0.14;
+        const halfWidths = (b.dimensions.width + nightstand.dimensions.width) / 2;
         // Right/left vector along wall
         const rx = Math.cos(b.rotationY);
         const rz = Math.sin(b.rotationY);
@@ -703,8 +703,14 @@ export function generateFallbackDesign(req: GenerateDesignRequest, variation = 0
         const depthShiftX = bw === 'west' || bw === 'east' ? nsPos.x : b.position.x;
         const depthShiftZ = bw === 'north' || bw === 'south' ? nsPos.z : b.position.z;
 
-        tryAdd(nightstand, depthShiftX - rx * offset, depthShiftZ - rz * offset, b.rotationY, 'L');
-        tryAdd(nightstand, depthShiftX + rx * offset, depthShiftZ + rz * offset, b.rotationY, 'R');
+        for (const side of [-1, 1]) {
+          // Keep a bedside surface when the wider gap would push it through a wall.
+          for (const gap of [0.14, 0.06]) {
+            const offset = side * (halfWidths + gap);
+            if (tryAdd(nightstand, depthShiftX + rx * offset, depthShiftZ + rz * offset,
+              b.rotationY, side < 0 ? 'L' : 'R')) break;
+          }
+        }
       }
 
       // Rug centered under lower half of bed

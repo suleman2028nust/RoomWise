@@ -225,7 +225,12 @@ export async function generateAIDesign(
       try {
         const errJson = await response.json();
         if (errJson.error) {
-          errorMsg = errJson.details ? `${errJson.error}: ${errJson.details}` : errJson.error;
+          const details = errJson.details;
+          const messages = typeof details === 'string' ? [details] : [
+            ...(details?.formErrors ?? []),
+            ...Object.values(details?.fieldErrors ?? {}).flat(),
+          ];
+          errorMsg = [errJson.error, ...messages].join(' ');
         }
       } catch {
         // use default error message

@@ -6,6 +6,24 @@ import { validateGeometry, type OpeningDef } from '../src/geometry.js';
 import { BACKEND_FURNITURE_CATALOG } from '../src/constants/catalog.js';
 import type { GenerateDesignRequest } from '../src/schemas.js';
 
+test('bedroom alternatives keep a bedside surface when the wide gap would cross a wall', () => {
+  const request = makeBaseRequest('Bedroom', [
+    { type: 'door', wall: 'south', offsetFromCorner: 0.6, width: 0.9 },
+    { type: 'window', wall: 'north', offsetFromCorner: 1.4, width: 1.6 },
+  ]);
+  request.room.width = 4.5;
+  request.catalogue = request.catalogue.map(item => {
+    if (item.id === 'bed-queen-01') return { ...item, dimensions: { width: 1.7, depth: 2.1, height: 0.9 } };
+    if (item.id === 'nightstand-01') return { ...item, dimensions: { width: 0.55, depth: 0.45, height: 0.6 } };
+    return item;
+  });
+  for (const variation of [11, 15, 19]) {
+    const { design } = generateFallbackDesign(request, variation);
+    assert.ok(design.furniture.some(item => item.catalogItemId === 'nightstand-01'));
+    assert.deepEqual(validateGeometry(design.furniture, request.room).issues, []);
+  }
+});
+
 function makeBaseRequest(roomType: string, openings: OpeningDef[] = []): GenerateDesignRequest {
   return {
     room: {

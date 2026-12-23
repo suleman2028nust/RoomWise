@@ -7,7 +7,7 @@ test('budget, cupboard edits, dragging, undo, save and distinct layouts', async 
   await page.getByRole('button', { name: 'Start Designing →', exact: true }).click();
   const login = page.getByRole('dialog', { name: 'Sign in to RoomWise' });
   await login.getByRole('textbox', { name: 'Username' }).fill('test');
-  await login.getByRole('textbox', { name: 'Password' }).fill('test123');
+  await login.getByLabel('Password', { exact: true }).fill('test123');
   await login.getByRole('button', { name: 'Sign In', exact: true }).last().click();
   await page.getByRole('button', { name: 'Create New Room' }).click();
   await page.getByPlaceholder(/Master Bedroom Sanctuary/).fill('Studio walkthrough');

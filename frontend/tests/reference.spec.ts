@@ -74,10 +74,22 @@ test('upload a bedroom photo and preview the matching bedside lamps', async ({pa
   await studio.getByRole('button',{name:'Generate AI Design'}).click();
   await expect(studio.getByText(/Photo layout with/)).toBeVisible({timeout:15000});
   await expect(studio.getByText(/Matched from the photo.*Ceramic Table Lamp.*Ceramic Table Lamp/)).toBeVisible();
-  const lamp = studio.locator('g[aria-label="Ceramic Table Lamp"] text').first();
-  const stand = studio.locator('g[aria-label="Bedside Nightstand"] text').first();
-  await expect(lamp).toBeVisible();
-  expect(await lamp.getAttribute('y')).not.toEqual(await stand.getAttribute('y'));
+  // The floor plan now uses furniture symbols instead of printed name labels.
+  const lamps = studio.locator('g[aria-label="Ceramic Table Lamp"] .plan-symbol');
+  const stands = studio.locator('g[aria-label="Bedside Nightstand"] .plan-symbol');
+  await expect(lamps).toHaveCount(2);
+  await expect(stands).toHaveCount(2);
+  const centers = async (items: typeof lamps) => items.evaluateAll(nodes =>
+    nodes.map(node => {
+      const { x, y, width, height } = node.getBoundingClientRect();
+      return { x: x + width / 2, y: y + height / 2 };
+    }).sort((a,b) => a.x - b.x || a.y - b.y));
+  const tables = await centers(stands);
+  for (const [i, lamp] of (await centers(lamps)).entries()) {
+    await expect(lamps.nth(i)).toBeVisible();
+    await expect(stands.nth(i)).toBeVisible();
+    expect(Math.hypot(lamp.x - tables[i].x, lamp.y - tables[i].y)).toBeLessThan(2);
+  }
   await studio.getByText('Compare with uploaded photos').click();
   await expect(studio.getByAltText('Uploaded room photo 1')).toBeVisible();
   await studio.screenshot({path:info.outputPath('bedroom-comparison.png')});

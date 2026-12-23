@@ -1,0 +1,143 @@
+.account-dialog {
+  margin: auto;
+  width: min(900px, 94vw);
+  max-width: none;
+  max-height: 94dvh;
+  padding: 0;
+  border: none;
+  border-radius: 30px;
+  overflow: auto;
+  scrollbar-width: none;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  box-shadow: 0 32px 100px #100c0955;
+  overscroll-behavior: contain;
+}
+.account-dialog::-webkit-scrollbar { display: none; }
+.account-dialog::backdrop { background: rgb(17 15 11 / 65%); backdrop-filter: blur(5px); }
+.account-dialog button { cursor: pointer; transition: background-color .2s, color .2s; }
+.account-frame { display: grid; grid-template-columns: 46% 54%; position: relative; }
+.account-photo {
+  position: relative;
+  overflow: hidden;
+  color: white;
+  background: #574a3e;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 28px;
+}
+.account-photo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(165deg,#18140fc4, transparent 34%),linear-gradient(0deg,#161009c9,transparent 38%);
+}
+.account-brand, .account-caption { position: relative; z-index: 1; letter-spacing: -.045em; font: 500 27px var(--font-display); }
+.account-brand span { color: #efb282; }
+.account-caption { font: italic 30px Georgia, serif; letter-spacing: -.03em; }
+.account-palette { display: flex; margin: 0 0 14px 4px; }
+.account-palette span { width: 25px; height: 25px; margin-left: -4px; border-radius: 50%; border: 1px solid #fff8; }
+.account-close {
+  position: absolute;
+  top: 19px;
+  right: 19px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--color-ink) 12%, transparent);
+  background: var(--color-canvas);
+  width: 36px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+.account-close:hover, .account-secondary:hover { background: var(--color-inset); }
+.account-content { align-self: center; padding: 58px clamp(32px, 4.3vw, 64px) 46px; min-width: 0; }
+.account-title { font: 500 clamp(32px, 4vw, 42px)/1.06 var(--font-display); letter-spacing: -.055em; }
+.account-sub { color: var(--color-muted); font-size: 15px; line-height: 1.5; margin-top: 10px; }
+.account-form { display: grid; gap: 19px; margin: 30px 0 12px; }
+.account-form label { font-size: 14px; font-weight: 500; display: block; margin-bottom: 7px; }
+.account-field {
+  display: flex;
+  align-items: center;
+  background: var(--color-surface);
+  color: var(--color-muted);
+  padding-left: 15px;
+  border: 1px solid color-mix(in srgb, var(--color-ink) 16%, transparent);
+  border-radius: 14px;
+}
+.account-field:focus-within { border-color: var(--color-olive); box-shadow: 0 0 0 3px color-mix(in srgb,var(--color-olive) 15%,transparent); }
+.account-field input { flex: 1; min-width: 0; height: 48px; padding: 0 11px; font-size: 16px; color: var(--color-ink); outline: none; }
+.account-field input::placeholder { font-size: 14px; color: color-mix(in srgb, var(--color-muted) 82%, transparent); }
+.account-field button { padding: 14px; }
+.account-primary, .account-secondary {
+  width: 100%;
+  min-height: 49px;
+  border-radius: 14px;
+  font-size: 15px;
+  font-weight: 500;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+}
+.account-primary { background: var(--color-ink); color: var(--color-canvas); }
+.account-primary:hover { background: var(--color-olive); }
+.account-form .account-primary { margin-top: 5px; }
+.account-secondary { border: 1px solid color-mix(in srgb,var(--color-ink) 20%, transparent); }
+.account-switch { margin-top: 26px; text-align: center; font-size: 14px; color: var(--color-muted); }
+.account-switch button { color: var(--color-olive); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.account-dialog[data-mode="logout"] { width: min(660px,94vw); }
+.account-dialog[data-mode="logout"] .account-frame { grid-template-columns: 36% 64%; }
+.account-dialog[data-mode="logout"] .account-content { padding: 55px 32px 38px; }
+.account-dialog[data-mode="logout"] .account-photo { padding: 19px; }
+@media (max-width: 720px) {
+  .account-frame, .account-dialog[data-mode="logout"] .account-frame { display: block; }
+  .account-dialog, .account-dialog[data-mode="logout"] { width: min(440px,94vw); border-radius: 24px; }
+  .account-photo, .account-dialog[data-mode="logout"] .account-photo { height: clamp(82px,16dvh,148px); padding: 15px; }
+  .account-brand { font-size: 22px; }
+  .account-caption { display: none; }
+  .account-content, .account-dialog[data-mode="logout"] .account-content { padding: 22px 16px 19px; }
+  .account-form { margin-top: 19px; gap: 13px; }
+  .account-switch { margin-top: 18px; }
+  .account-close { top: 16px; right: 16px; }
+}
+@media (max-height: 700px) {
+  .account-content { padding-block: 32px 26px; }
+  .account-title { font-size: 34px; }
+  .account-form { gap: 13px; margin-top: 20px; }
+  .account-switch { margin-top: 16px; }
+  .account-close { top: 12px; right: 12px; }
+}
+@media (max-height: 590px), (max-width: 720px) and (max-height: 700px) {
+  .account-content { padding-block: 20px; }
+  .account-title { font-size: 30px; }
+  .account-sub { margin-top: 6px; font-size: 14px; }
+  .account-form { gap: 10px; margin: 14px 0 9px; }
+  .account-form label { margin-bottom: 4px; }
+  .account-field input { height: 42px; }
+  .account-field button { padding: 12px; }
+  .account-primary, .account-secondary { min-height: 44px; }
+  .account-switch { margin-top: 12px; }
+}
+@media (max-width: 720px) and (max-height: 700px) {
+  .account-photo { height: 70px; }
+}
+@media (min-width: 721px) {
+  .account-dialog:not([data-mode="logout"]) .account-frame {
+    min-height: min(92dvh, 624px);
+  }
+}
+@media (min-width: 721px) and (min-height: 535px) and (max-height: 700px) {
+  .account-dialog[data-mode="login"] .account-title { font-size: clamp(34px, 6.6dvh, 42px); }
+  .account-dialog[data-mode="login"] .account-form { gap: 2.8dvh; margin: 4dvh 0 12px; }
+  .account-dialog[data-mode="login"] .account-switch { margin-top: 3.5dvh; }
+  .account-dialog[data-mode="login"] .account-field input { height: 48px; }
+  .account-dialog[data-mode="login"] .account-form button[type="submit"],
+  .account-dialog[data-mode="login"] .account-secondary { min-height: 49px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .account-dialog[data-reduce="false"][open] { animation: account-enter .32s ease-out; }
+  .account-dialog[data-reduce="false"] .account-formPanel { animation: account-enter .23s ease-out; }
+}
+@keyframes account-enter { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
